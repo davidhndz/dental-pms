@@ -34,7 +34,14 @@ import {
   virtualMinutes,
   virtualStart,
 } from './schedule-columns';
-import { dateTimeInput, displayTime, resolveStart, statusLabel } from './schedule-time';
+import {
+  dateTimeInput,
+  displayAppointmentDate,
+  displayTime,
+  resolveStart,
+  statusLabel,
+} from './schedule-time';
+import { weekdays } from '../practice/practice-api';
 
 type ColumnMode = 'provider' | 'operatory';
 type Notice = { kind: 'info' | 'error'; text: string };
@@ -64,6 +71,9 @@ export function SchedulePage() {
   return <ScheduleWorkspace options={settings.data} />;
 }
 
+type Column = { id: string; name: string; date: DateTime };
+type Slot = { date: string; time: string; resourceId: string };
+
 function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -74,6 +84,10 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
     ? parsed.startOf('day')
     : DateTime.fromISO(options.today, { zone }).startOf('day');
   const currentDate = day.toISODate() ?? options.today;
+  const view: 'day' | 'week' = params.get('view') === 'week' ? 'week' : 'day';
+  const weekStart = day.startOf('week');
+  const rangeStart = view === 'week' ? weekStart : day;
+  const rangeEnd = rangeStart.plus({ days: view === 'week' ? 7 : 1 });
   const incomingPatient = params.get('patient') || undefined;
   const treatmentId = params.get('treatment') || undefined;
   const duration = Number(params.get('minutes'));
@@ -99,12 +113,21 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
     return () => window.clearInterval(interval);
   }, [zone]);
 
+  // The week view follows one provider or operatory, so an empty filter falls back to the first.
+  const weekResourceId =
+    mode === 'provider'
+      ? providerId || options.providers[0]?.id || ''
+      : operatoryId || options.operatories[0]?.id || '';
+  const weekResourceName = (mode === 'provider' ? options.providers : options.operatories).find(
+    (item) => item.id === weekResourceId,
+  )?.name;
   const range = {
-    from: day.toISO() ?? '',
-    to: day.plus({ days: 1 }).toISO() ?? '',
-    providerId,
-    operatoryId,
-    includeOpenVisits: currentDate === options.today,
+    from: rangeStart.toISO() ?? '',
+    to: rangeEnd.toISO() ?? '',
+    providerId: view === 'week' && mode === 'provider' ? weekResourceId : providerId,
+    operatoryId: view === 'week' && mode === 'operatory' ? weekResourceId : operatoryId,
+    includeOpenVisits:
+      options.today >= rangeStart.toISODate()! && options.today < rangeEnd.toISODate()!,
   };
   const appointments = useQuery({
     queryKey: ['appointments', range],
@@ -115,39 +138,89 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
   const selected = items.find((item) => item.id === selectedId);
   const visible = items.filter((item) => item.status !== 'Cancelled' && item.status !== 'NoShow');
 
-  const allColumns =
+  const localDate = (instant: string) => DateTime.fromISO(instant, { zone }).toISODate() ?? '';
+  const practiceOpenDays = new Set(options.practiceHours.map((item) => item.dayOfWeek));
+  const weekDates = Array.from({ length: 7 }, (_, index) => weekStart.plus({ days: index })).filter(
+    (item) =>
+      practiceOpenDays.size === 0 ||
+      practiceOpenDays.has(weekdays[item.weekday - 1]!) ||
+      visible.some((entry) => localDate(entry.scheduledStart) === item.toISODate()),
+  );
+  const resourceColumns = (
     mode === 'provider'
       ? options.providers.filter((item) => !providerId || item.id === providerId)
-      : options.operatories.filter((item) => !operatoryId || item.id === operatoryId);
-  const columns = allColumns.slice(0, MAX_COLUMNS);
+      : options.operatories.filter((item) => !operatoryId || item.id === operatoryId)
+  ).slice(0, MAX_COLUMNS);
+  const columns: Column[] =
+    view === 'week'
+      ? weekDates.map((item) => ({
+          id: item.toISODate() ?? '',
+          name: item.toFormat('ccc d'),
+          date: item,
+        }))
+      : resourceColumns.map((item) => ({ id: item.id, name: item.name, date: day }));
+  const overflow =
+    view === 'day' &&
+    (mode === 'provider' ? options.providers.length : options.operatories.length) > MAX_COLUMNS;
   const providerIndex = (id: string) => options.providers.findIndex((item) => item.id === id);
   const columnOf = (item: Appointment) =>
-    columns.findIndex(
-      (column) => column.id === (mode === 'provider' ? item.providerId : item.operatoryId),
-    );
+    view === 'week'
+      ? columns.findIndex((column) => column.id === localDate(item.scheduledStart))
+      : columns.findIndex(
+          (column) => column.id === (mode === 'provider' ? item.providerId : item.operatoryId),
+        );
+  // Day columns are days of a virtual week; week columns are real dates.
+  const dayKey = (index: number) =>
+    view === 'week' ? (columns[index]?.id ?? '') : virtualDay(index);
+  const place = (instant: string, index: number) =>
+    view === 'week' ? instant : virtualStart(instant, index, zone);
+  const readSlot = (value: string): Slot | null => {
+    if (view === 'week') {
+      const local = DateTime.fromISO(value, { setZone: true });
+      return {
+        date: local.toISODate() ?? '',
+        time: local.toFormat('HH:mm'),
+        resourceId: weekResourceId,
+      };
+    }
+    const { columnIndex, time } = readVirtualStart(value);
+    const column = columns[columnIndex];
+    return column ? { date: currentDate, time, resourceId: column.id } : null;
+  };
 
-  const calendarEvents = (() => {
-    const practiceOpen = openIntervals(options.practiceHours, day);
+  const calendar = (() => {
+    const providerFor = (index: number) =>
+      options.providers.find(
+        (item) => item.id === (view === 'week' ? weekResourceId : columns[index]?.id),
+      );
+    const openFor = (index: number) => {
+      const practiceOpen = openIntervals(options.practiceHours, columns[index]?.date ?? day);
+      const provider = mode === 'provider' ? providerFor(index) : undefined;
+      return provider
+        ? intersect(practiceOpen, openIntervals(provider.hours, columns[index]?.date ?? day))
+        : practiceOpen;
+    };
     const spans = visible.map((item) => ({
       start: toMinutes(dateTimeInput(item.scheduledStart, zone).slice(11)),
       end: toMinutes(dateTimeInput(item.scheduledEnd, zone).slice(11)) || 24 * 60,
     }));
-    const axis = axisRange(practiceOpen, spans);
-    const shading = columns.flatMap((column, index) => {
-      const provider = options.providers.find((item) => item.id === column.id);
-      const open =
-        mode === 'provider' && provider
-          ? intersect(practiceOpen, openIntervals(provider.hours, day))
-          : practiceOpen;
-      return closedIntervals(open, axis.start, axis.end).map((gap) => ({
-        start: `${virtualDay(index)}T${clock(gap.start)}`,
-        end: `${virtualDay(index)}T${clock(gap.end)}`,
+    const axis = axisRange(
+      columns.flatMap((column) => openIntervals(options.practiceHours, column.date)),
+      spans,
+    );
+    const shading = columns.flatMap((_, index) =>
+      closedIntervals(openFor(index), axis.start, axis.end).map((gap) => ({
+        start: `${dayKey(index)}T${clock(gap.start)}`,
+        end: `${dayKey(index)}T${clock(gap.end)}`,
         display: 'background' as const,
         classNames: ['closed-time'],
-      }));
-    });
+      })),
+    );
     const marker =
-      currentDate === options.today && now.hour * 60 >= axis.start && now.hour * 60 < axis.end
+      view === 'day' &&
+      currentDate === options.today &&
+      now.hour * 60 >= axis.start &&
+      now.hour * 60 < axis.end
         ? columns.map((_, index) => ({
             start: `${virtualDay(index)}T${now.toFormat('HH:mm:ss')}`,
             end: `${virtualDay(index)}T${now.plus({ minutes: 1 }).toFormat('HH:mm:ss')}`,
@@ -163,8 +236,8 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
         {
           id: item.id,
           title: `${item.patientName} · ${item.appointmentTypeName}`,
-          start: virtualStart(item.scheduledStart, index, zone),
-          end: virtualStart(item.scheduledEnd, index, zone),
+          start: place(item.scheduledStart, index),
+          end: place(item.scheduledEnd, index),
           editable: item.status === 'Scheduled',
           backgroundColor: color.background,
           borderColor: color.border,
@@ -176,21 +249,30 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
     return { axis, events: [...shading, ...marker, ...appointmentEvents] };
   })();
 
-  function pickDate(next: string) {
-    setParams({ date: next });
+  const hiddenDays = [0, 1, 2, 3, 4, 5, 6].filter(
+    (dow) => !weekDates.some((item) => item.weekday % 7 === dow),
+  );
+
+  function openView(next: 'day' | 'week') {
+    setParams(next === 'week' ? { date: currentDate, view: 'week' } : { date: currentDate });
     setSelected(null);
   }
 
-  function newAppointment(slot?: { column: number; time: string }) {
+  function pickDate(next: string) {
+    setParams(view === 'week' ? { date: next, view: 'week' } : { date: next });
+    setSelected(null);
+  }
+
+  function newAppointment(slot?: Slot) {
     setNotice(null);
     setSelected(null);
-    const column = slot ? columns[slot.column] : undefined;
-    const start = `${currentDate}T${slot?.time ?? '09:00'}`;
+    const start = `${slot?.date ?? currentDate}T${slot?.time ?? '09:00'}`;
+    const resource = slot?.resourceId;
     setEditor({
       start,
       slotInstant: slot ? (resolveStart(start, zone) ?? undefined) : undefined,
-      providerId: mode === 'provider' ? (column?.id ?? providerId) : providerId,
-      operatoryId: mode === 'operatory' ? (column?.id ?? operatoryId) : operatoryId,
+      providerId: mode === 'provider' ? (resource ?? providerId) : providerId,
+      operatoryId: mode === 'operatory' ? (resource ?? operatoryId) : operatoryId,
     });
   }
 
@@ -198,7 +280,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
     const moving = !!editor?.previous;
     const savedDate = DateTime.fromISO(item.scheduledStart, { zone }).toISODate() ?? options.today;
     setEditor(null);
-    setParams({ date: savedDate });
+    setParams(view === 'week' ? { date: savedDate, view: 'week' } : { date: savedDate });
     if (providerId && item.providerId !== providerId) setProvider('');
     if (operatoryId && item.operatoryId !== operatoryId) setOperatory('');
     setSelected(item.id);
@@ -212,10 +294,9 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
 
   async function reschedule(info: EventDropArg | EventResizeDoneArg) {
     const item = items.find((entry) => entry.id === info.event.id);
-    const { columnIndex, time } = readVirtualStart(info.event.startStr);
-    const column = columns[columnIndex];
-    const scheduledStart = resolveStart(`${currentDate}T${time}`, zone);
-    if (!item || !column || !scheduledStart) {
+    const slot = readSlot(info.event.startStr);
+    const scheduledStart = slot ? resolveStart(`${slot.date}T${slot.time}`, zone) : null;
+    if (!item || !slot || !scheduledStart) {
       info.revert();
       setNotice({ kind: 'error', text: 'That time cannot be booked. Choose an unambiguous slot.' });
       return;
@@ -226,8 +307,8 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
         item,
         values: {
           patientId: item.patientId,
-          providerId: mode === 'provider' ? column.id : item.providerId,
-          operatoryId: mode === 'operatory' ? column.id : item.operatoryId,
+          providerId: mode === 'provider' ? slot.resourceId : item.providerId,
+          operatoryId: mode === 'operatory' ? slot.resourceId : item.operatoryId,
           appointmentTypeId: item.appointmentTypeId,
           scheduledStart,
           durationMinutes: virtualMinutes(info.event.startStr, info.event.endStr),
@@ -237,7 +318,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
       await invalidateTreatment(queryClient, saved.patientId);
       setNotice({
         kind: 'info',
-        text: `${saved.patientName} moved to ${displayTime(saved.scheduledStart, zone)}.`,
+        text: `${saved.patientName} moved to ${displayAppointmentDate(saved.scheduledStart, zone)}.`,
       });
     } catch (error) {
       info.revert();
@@ -248,6 +329,35 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
     }
   }
 
+  const stepDays = view === 'week' ? 7 : 1;
+  const heading =
+    view === 'week'
+      ? `${weekStart.toFormat('LLL d')} – ${weekStart.plus({ days: 6 }).toLocaleString(DateTime.DATE_MED)}`
+      : day.toLocaleString(DateTime.DATE_HUGE);
+  const calendarKey =
+    view === 'week'
+      ? `week-${weekStart.toISODate()}-${columns.length}`
+      : `day-${mode}-${columns.map((item) => item.id).join()}`;
+  const viewProps =
+    view === 'week'
+      ? {
+          initialView: 'timeGridWeek',
+          initialDate: weekStart.toISODate() ?? currentDate,
+          hiddenDays,
+          nowIndicator: true,
+        }
+      : {
+          initialView: 'columns',
+          initialDate: '2001-01-01',
+          views: { columns: { type: 'timeGrid', duration: { days: columns.length } } },
+          dayHeaderContent: (arg: { dow: number }) => columns[(arg.dow + 6) % 7]?.name ?? '',
+          dayHeaderDidMount: (arg: { dow: number; el: HTMLElement }) => {
+            // FullCalendar labels the cell with its virtual weekday; name the column instead.
+            const name = columns[(arg.dow + 6) % 7]?.name;
+            if (name) arg.el.querySelector('a')?.setAttribute('aria-label', name);
+          },
+        };
+
   return (
     <main
       className={`workspace-content schedule-workspace${editor || selected ? ' has-drawer' : ''}`}
@@ -256,7 +366,8 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
         <div>
           <h1>Schedule</h1>
           <p className="muted">
-            {day.toLocaleString(DateTime.DATE_HUGE)} · {zone}
+            {heading} · {zone}
+            {view === 'week' && weekResourceName ? ` · ${weekResourceName}` : ''}
           </p>
         </div>
         <button className="primary-button" onClick={() => newAppointment()}>
@@ -275,8 +386,8 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
         <div className="inline-actions">
           <button
             className="secondary-button"
-            aria-label="Previous day"
-            onClick={() => pickDate(day.minus({ days: 1 }).toISODate() ?? currentDate)}
+            aria-label={view === 'week' ? 'Previous week' : 'Previous day'}
+            onClick={() => pickDate(day.minus({ days: stepDays }).toISODate() ?? currentDate)}
           >
             <ChevronLeft size={17} aria-hidden="true" />
           </button>
@@ -285,8 +396,8 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
           </button>
           <button
             className="secondary-button"
-            aria-label="Next day"
-            onClick={() => pickDate(day.plus({ days: 1 }).toISODate() ?? currentDate)}
+            aria-label={view === 'week' ? 'Next week' : 'Next day'}
+            onClick={() => pickDate(day.plus({ days: stepDays }).toISODate() ?? currentDate)}
           >
             <ChevronRight size={17} aria-hidden="true" />
           </button>
@@ -300,6 +411,18 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
               }}
             />
           </label>
+          <div className="segmented" role="group" aria-label="Calendar range">
+            {(['day', 'week'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={view === value}
+                onClick={() => openView(value)}
+              >
+                {value === 'day' ? 'Day' : 'Week'}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="inline-actions">
           <div className="segmented" role="group" aria-label="Calendar columns">
@@ -317,7 +440,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
           <label className="schedule-filter">
             Provider
             <select value={providerId} onChange={(event) => setProvider(event.target.value)}>
-              <option value="">All providers</option>
+              <option value="">{view === 'week' ? 'First provider' : 'All providers'}</option>
               {options.providers.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -328,7 +451,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
           <label className="schedule-filter">
             Operatory
             <select value={operatoryId} onChange={(event) => setOperatory(event.target.value)}>
-              <option value="">All operatories</option>
+              <option value="">{view === 'week' ? 'First operatory' : 'All operatories'}</option>
               {options.operatories.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -355,7 +478,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
           <span className="legend-swatch closed-swatch" /> Closed or unavailable
         </li>
       </ul>
-      {allColumns.length > MAX_COLUMNS && (
+      {overflow && (
         <p className="muted">Showing the first {MAX_COLUMNS} columns. Use a filter to narrow.</p>
       )}
       {appointments.isPending && <p role="status">Loading appointments…</p>}
@@ -367,35 +490,30 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
           </button>
         </p>
       )}
-      <section className="surface schedule-calendar" aria-label="Daily calendar">
+      <section
+        className="surface schedule-calendar"
+        aria-label={view === 'week' ? 'Weekly calendar' : 'Daily calendar'}
+      >
         {columns.length === 0 ? (
           <p className="muted">No active {mode}s to show.</p>
         ) : (
           <FullCalendar
-            key={`${mode}-${columns.map((item) => item.id).join()}`}
+            key={calendarKey}
             plugins={[timeGridPlugin, interactionPlugin, luxonPlugin]}
             timeZone={zone}
-            initialDate="2001-01-01"
-            initialView="columns"
-            views={{ columns: { type: 'timeGrid', duration: { days: columns.length } } }}
+            {...viewProps}
             headerToolbar={false}
             allDaySlot={false}
             height="auto"
-            slotMinTime={clock(calendarEvents.axis.start)}
-            slotMaxTime={clock(calendarEvents.axis.end)}
+            slotMinTime={clock(calendar.axis.start)}
+            slotMaxTime={clock(calendar.axis.end)}
             slotDuration={clock(SLOT_MINUTES)}
             slotLabelInterval="01:00:00"
             editable
             eventOverlap
-            dayHeaderContent={(arg) => columns[(arg.dow + 6) % 7]?.name ?? ''}
-            dayHeaderDidMount={(arg) => {
-              // FullCalendar labels the cell with its virtual weekday; name the column instead.
-              const name = columns[(arg.dow + 6) % 7]?.name;
-              if (name) arg.el.querySelector('a')?.setAttribute('aria-label', name);
-            }}
             dateClick={(info) => {
-              const { columnIndex, time } = readVirtualStart(info.dateStr);
-              newAppointment({ column: columnIndex, time });
+              const slot = readSlot(info.dateStr);
+              if (slot) newAppointment(slot);
             }}
             eventClick={(info) => {
               setEditor(null);
@@ -403,7 +521,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
             }}
             eventDrop={(info) => void reschedule(info)}
             eventResize={(info) => void reschedule(info)}
-            events={calendarEvents.events}
+            events={calendar.events}
             eventContent={(event) => {
               const item = items.find((entry) => entry.id === event.event.id);
               if (!item) return null;

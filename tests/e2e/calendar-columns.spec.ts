@@ -23,13 +23,20 @@ function offsetOn(date: string) {
   return value === "GMT" ? "Z" : value.slice(3);
 }
 
-async function bookViaApi(page: Page, date: string, time: string, patient: number, operatory: string) {
+async function bookViaApi(
+  page: Page,
+  date: string,
+  time: string,
+  patient: number,
+  operatory: string,
+  provider = ELLIS,
+) {
   const csrf = await (await page.request.get("/api/v1/auth/csrf")).json();
   const response = await page.request.post("/api/v1/appointments", {
     headers: { "X-CSRF-TOKEN": csrf.token },
     data: {
       patientId: patientId(patient),
-      providerId: ELLIS,
+      providerId: provider,
       operatoryId: operatory,
       appointmentTypeId: EXAM,
       scheduledStart: `${date}T${time}:00${offsetOn(date)}`,

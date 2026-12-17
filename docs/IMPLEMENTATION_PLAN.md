@@ -276,6 +276,18 @@ Implement ordinary appointments first. Treatment association and cancellation re
 
 Deferred: week view and find-next-available, proposed for a later bounded sprint. **Checkpoint:** Demonstrate booking from a clicked slot, a drag between columns, and a rejected drop.
 
+### S07b — Week view and next available time (P0 refinement, user-authorized)
+
+**Dependencies:** S07a. **SRS:** SCH-01 (weekly view optional), SCH-02, SCH-04, SCH-05. **SAD:** ADR-08, section 6.3. This adds no booking rule. Suggestions only read data, and the booking transaction stays the final authority.
+
+| ID | Task | Exit evidence |
+|---|---|---|
+| 07b.01 | Read-only next-available search: practice and provider hours, unavailable periods, reserved time, the patient's own bookings, and daylight-saving gaps | PostgreSQL tests: suggestions are bookable, ascending, and skip reserved provider and patient time |
+| 07b.02 | Week view for one provider or operatory, with the same shading, drag, resize and drawer as the day view | Chromium: week view renders, and a drag to another day persists |
+| 07b.03 | Find-next-available in the booking drawer that fills provider, operatory and time from a chosen suggestion | Chromium: a suggestion fills the form and saves |
+
+**Checkpoint:** Demonstrate week navigation, a drag to another day, and booking from a suggestion.
+
 ### S08 — P1 manufacturing foundations (H48–52)
 
 **Dependencies:** P0 gate passed, user approves P1 and usage/time allow completion. **SRS:** PRN-01–08. **SAD:** section 11.

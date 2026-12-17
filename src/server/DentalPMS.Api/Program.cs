@@ -41,6 +41,7 @@ builder.Services.AddScoped<StaffCookieEvents>();
 builder.Services.AddScoped<StaffSessionService>();
 builder.Services.AddScoped<ResourceRegistry>();
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<SlotFinder>();
 builder.Services.AddScoped<VisitService>();
 builder.Services.AddScoped<TreatmentBooking>();
 builder.Services.AddScoped<TreatmentDecisions>();

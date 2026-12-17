@@ -44,3 +44,8 @@
 - Booking and visit details open in a non-modal side drawer so the calendar stays visible. Appointment type has no default: the old default was the first type alphabetically, which silently booked the wrong type.
 - The client caches the CSRF token and refreshes it once after a rejection. The server rejected the original request before running it, so the retry cannot repeat a change.
 - Deviation from the SAD: the UI uses hand-written CSS with Tailwind imported, not shadcn/ui components, and no Recharts. Not changed in this sprint.
+
+## S07b week view and next available
+
+- Next-available suggestions come from a read-only search that repeats the booking rules in memory. It does not reserve anything, so booking stays the only authority. It starts from the later of now and the requested time, steps in 15 minutes from each opening time, and returns the first provider and operatory that are free. A skipped or repeated local hour is never suggested.
+- The week view shows one provider or operatory and uses real dates, unlike the day view's virtual columns. Days with no practice hours are hidden unless they hold an appointment.

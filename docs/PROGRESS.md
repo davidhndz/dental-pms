@@ -173,3 +173,30 @@ Two regressions found and fixed during the sprint: the drawer covered the header
 - Not built, proposed for a later bounded sprint: week view, find-next-available, a ghost block while booking, and keyboard shortcuts. The UI also still differs from the SAD's shadcn and Recharts choices (see DECISIONS.md).
 
 Model and effort: Sonnet 5.5 at the session default. No escalation was needed, because no booking transaction or lock changed. Usage telemetry is unknown.
+
+## S07b — Week view and next available time
+
+**Status** Complete locally on branch `sprint/s07b-week-next-available`, branched from S07a. This is P0 refinement only. P1 (S08) has not started, and no booking rule changed.
+
+| Task | Evidence |
+| --- | --- |
+| 07b.01 — Next-available search | Two PostgreSQL cases: suggestions are ascending and 30 minutes long, the first suggestion books successfully, later searches skip the booked provider time, and a patient's own booking removes overlapping suggestions. An unknown appointment type returns a validation error. |
+| 07b.02 — Week view | Chromium: week view renders one provider's weekdays with shading, and a drag to another day persisted. I also checked the drag by hand in the browser pane. |
+| 07b.03 — Find next available in the drawer | Chromium: choosing a suggestion fills provider, operatory and time, and the booking saves. |
+
+The search is a read-only suggestion built from the same rules as booking: practice hours, provider hours, unavailable periods, reserved time, the patient's own bookings, and skipped or repeated daylight-saving times. The booking transaction still decides, so a suggestion taken by someone else first fails with the usual conflict message.
+
+### Verification
+
+- .NET format check and Release tests passed with Docker (27 PostgreSQL cases, 2 added).
+- Frontend lint, formatting, type check, production build and 10 Vitest cases passed.
+- All 13 Chromium scenarios passed on a fresh disposable Compose stack (2 added).
+- Not run: hosted CI and tablet layouts.
+
+### Known limits and next step
+
+- The week view follows one provider or operatory at a time. With no filter it uses the first, and the filter shows "First provider".
+- Suggestions look 28 days ahead, return up to five, and step in 15 minutes. Reschedules don't offer the finder.
+- Still deferred: a ghost block while booking and keyboard shortcuts.
+
+Model and effort: Sonnet 5.5 at the session default. The search only reads data, so no escalation was needed. Usage telemetry is unknown.

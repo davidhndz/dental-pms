@@ -16,6 +16,7 @@ internal static class SchedulingEndpoints
         schedule.MapGet("/appointments/{id:guid}", GetAsync);
         schedule.MapGet("/patients/{id:guid}/appointments", PatientAppointmentsAsync);
         schedule.MapGet("/availability", CheckAvailabilityAsync);
+        schedule.MapGet("/availability/next", NextAvailableAsync);
         schedule.MapPost("/appointments", CreateAsync);
         schedule.MapPut("/appointments/{id:guid}", RescheduleAsync);
         MapAction(schedule, "/check-in", AppointmentStatus.CheckedIn);
@@ -127,6 +128,34 @@ internal static class SchedulingEndpoints
     {
         return bookings.CheckAvailabilityAsync(new AppointmentRequest(patientId, providerId, operatoryId,
             appointmentTypeId, scheduledStart, durationMinutes, null, null), excluding, context, cancellationToken);
+    }
+
+    private static async Task<IResult> NextAvailableAsync(
+        Guid patientId, Guid appointmentTypeId, HttpContext context, SlotFinder finder, CancellationToken cancellationToken,
+        int? durationMinutes = null, Guid? providerId = null, Guid? operatoryId = null, string? from = null,
+        int days = 28, int limit = 5)
+    {
+        DateTimeOffset? start = null;
+        if (from is not null)
+        {
+            if (!ScheduleTime.TryInstant(from, out var parsed))
+            {
+                return ApiProblem.Invalid(context, "Enter a search start time with a UTC offset.");
+            }
+
+            start = parsed;
+        }
+
+        if (durationMinutes is < 1 or > 1440 || days is < 1 or > 60 || limit is < 1 or > 10)
+        {
+            return ApiProblem.Invalid(context, "Enter a duration up to 1440 minutes, up to 60 days, and up to 10 results.");
+        }
+
+        var result = await finder.FindAsync(new SlotSearch(
+            patientId, appointmentTypeId, durationMinutes, providerId, operatoryId, start, days, limit), cancellationToken);
+        return result is null
+            ? ApiProblem.Invalid(context, "Select an active patient and appointment type.")
+            : Results.Ok(result);
     }
 
     private static Task<IResult> CreateAsync(

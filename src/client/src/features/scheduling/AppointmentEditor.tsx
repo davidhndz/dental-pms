@@ -4,8 +4,15 @@ import { useForm } from 'react-hook-form';
 import { ApiError } from '../../lib/http';
 import { getPatient, searchPatients } from '../patients/patient-api';
 import { invalidateTreatment, schedulingChoices, treatmentKeys } from '../treatments/treatment-api';
-import { saveAppointment, type Appointment, type ScheduleOptions } from './schedule-api';
-import { dateTimeInput, resolveStart } from './schedule-time';
+import {
+  getNextAvailable,
+  saveAppointment,
+  type Appointment,
+  type ScheduleOptions,
+  type SlotSearch,
+  type SuggestedSlot,
+} from './schedule-api';
+import { dateTimeInput, displayAppointmentDate, displayTime, resolveStart } from './schedule-time';
 
 type FormValues = {
   providerId: string;
@@ -72,7 +79,7 @@ export function AppointmentEditor({
   const treatments = [...linked, ...(choices.data ?? [])];
   const unavailableSelection =
     choices.isSuccess && treatmentIds.some((id) => !treatments.some((item) => item.id === id));
-  const { register, handleSubmit, setValue } = useForm<FormValues>({
+  const { register, handleSubmit, setValue, getValues } = useForm<FormValues>({
     defaultValues: {
       providerId: previous?.providerId ?? input.providerId ?? '',
       operatoryId: previous?.operatoryId ?? input.operatoryId ?? '',
@@ -83,6 +90,39 @@ export function AppointmentEditor({
         : (input.treatmentMinutes ?? 30),
     },
   });
+  const [pickedInstant, setPickedInstant] = useState<string>();
+  const [search, setSearch] = useState<SlotSearch | null>(null);
+  const suggestions = useQuery({
+    queryKey: ['next-available', search],
+    queryFn: ({ signal }) => getNextAvailable(search as SlotSearch, signal),
+    enabled: !!search,
+  });
+
+  function findTimes() {
+    const values = getValues();
+    if (!selection || !values.appointmentTypeId || !(values.durationMinutes >= 1)) {
+      setValidation('Select a patient and appointment type to find available times.');
+      return;
+    }
+
+    setValidation('');
+    setSearch({
+      patientId: selection.id,
+      appointmentTypeId: values.appointmentTypeId,
+      durationMinutes: values.durationMinutes,
+      providerId: values.providerId,
+      operatoryId: values.operatoryId,
+    });
+  }
+
+  function applySuggestion(slot: SuggestedSlot) {
+    setValue('providerId', slot.providerId);
+    setValue('operatoryId', slot.operatoryId);
+    setValue('localStart', dateTimeInput(slot.start, options.timezone));
+    setPickedInstant(slot.start);
+    setValidation('');
+  }
+
   const mutation = useMutation({
     mutationFn: (values: Parameters<typeof saveAppointment>[0]) =>
       saveAppointment(values, previous),
@@ -105,7 +145,7 @@ export function AppointmentEditor({
     const scheduledStart = resolveStart(
       values.localStart,
       options.timezone,
-      previous?.scheduledStart ?? input.slotInstant,
+      previous?.scheduledStart ?? pickedInstant ?? input.slotInstant,
     );
     if (!scheduledStart) {
       setValidation(
@@ -234,6 +274,46 @@ export function AppointmentEditor({
             />
           </div>
         </div>
+        {!previous && selection && (
+          <fieldset className="schedule-fields">
+            <legend>Next available</legend>
+            <p className="muted">
+              Uses the selected provider and operatory, or any if left blank, and the duration
+              above.
+            </p>
+            <button className="secondary-button" type="button" onClick={findTimes}>
+              Find next available
+            </button>
+            {search && suggestions.isPending && <p role="status">Searching…</p>}
+            {suggestions.isError && (
+              <p className="error" role="alert">
+                Unable to search for available times.
+              </p>
+            )}
+            {suggestions.data?.length === 0 && (
+              <p className="muted">No openings in the next 28 days for these choices.</p>
+            )}
+            {!!suggestions.data?.length && (
+              <ul className="record-list">
+                {suggestions.data.map((slot) => (
+                  <li key={`${slot.start}-${slot.providerId}-${slot.operatoryId}`}>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => applySuggestion(slot)}
+                    >
+                      {displayAppointmentDate(slot.start, options.timezone)} –{' '}
+                      {displayTime(slot.end, options.timezone)}
+                    </button>
+                    <span className="record-reference">
+                      {slot.providerName} · {slot.operatoryName}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </fieldset>
+        )}
         {selection && (
           <fieldset className="schedule-fields">
             <legend>Accepted treatment</legend>

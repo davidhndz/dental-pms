@@ -122,3 +122,37 @@ export function getPatientAppointments(id: string, signal: AbortSignal) {
     signal,
   );
 }
+
+const suggestedSlot = z.object({
+  start: z.string(),
+  end: z.string(),
+  providerId: z.uuid(),
+  providerName: z.string(),
+  operatoryId: z.uuid(),
+  operatoryName: z.string(),
+});
+export type SuggestedSlot = z.infer<typeof suggestedSlot>;
+export type SlotSearch = {
+  patientId: string;
+  appointmentTypeId: string;
+  durationMinutes: number;
+  providerId: string;
+  operatoryId: string;
+};
+
+export async function getNextAvailable(search: SlotSearch, signal: AbortSignal) {
+  const parameters = new URLSearchParams({
+    patientId: search.patientId,
+    appointmentTypeId: search.appointmentTypeId,
+    durationMinutes: String(search.durationMinutes),
+    limit: '5',
+  });
+  if (search.providerId) parameters.set('providerId', search.providerId);
+  if (search.operatoryId) parameters.set('operatoryId', search.operatoryId);
+  const result = await getJson(
+    `/availability/next?${parameters}`,
+    z.object({ slots: z.array(suggestedSlot) }),
+    signal,
+  );
+  return result.slots;
+}

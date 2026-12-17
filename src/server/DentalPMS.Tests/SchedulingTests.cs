@@ -224,6 +224,46 @@ public sealed class SchedulingTests(PmsTestHost host) : IClassFixture<PmsTestHos
         Assert.All(providers, provider => Assert.NotEmpty(provider.GetProperty("hours").EnumerateArray()));
     }
 
+    [Fact]
+    public async Task NextAvailable_SuggestsBookableTimes_AndSkipsReservedProviderTime()
+    {
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var first = await SearchAsync(desk, Id(7, 3), providerId: Id(4, 2));
+
+        Assert.Equal(3, first.Slots.Count);
+        Assert.Equal(first.Slots.OrderBy(slot => slot.Start), first.Slots);
+        var slot = first.Slots[0];
+        Assert.Equal(TimeSpan.FromMinutes(30), slot.End - slot.Start);
+        var booked = await BookAsync(desk, new AppointmentRequest(
+            Id(7, 3), slot.ProviderId, slot.OperatoryId, Id(9, 1), slot.Start.ToString("O"), null, null, null));
+
+        var second = await SearchAsync(desk, Id(7, 5), providerId: Id(4, 2));
+        Assert.All(second.Slots, next => Assert.True(next.Start >= booked.ScheduledEnd || next.End <= booked.ScheduledStart));
+    }
+
+    [Fact]
+    public async Task NextAvailable_ExcludesTimesWhenThePatientIsAlreadyBooked()
+    {
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var provider = await SearchAsync(desk, Id(7, 4), providerId: Id(4, 2), limit: 1);
+        var slot = provider.Slots.Single();
+        var booked = await BookAsync(desk, new AppointmentRequest(
+            Id(7, 4), slot.ProviderId, slot.OperatoryId, Id(9, 1), slot.Start.ToString("O"), null, null, null));
+
+        var other = await SearchAsync(desk, Id(7, 4), providerId: Id(4, 1));
+        Assert.All(other.Slots, next => Assert.True(next.Start >= booked.ScheduledEnd || next.End <= booked.ScheduledStart));
+
+        using var invalid = await desk.GetAsync(
+            $"/api/v1/availability/next?patientId={Id(7, 4)}&appointmentTypeId={Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
+    private static async Task<SlotSearchResult> SearchAsync(HttpClient client, Guid patient, Guid providerId, int limit = 3)
+    {
+        var url = $"/api/v1/availability/next?patientId={patient}&appointmentTypeId={Id(9, 1)}&providerId={providerId}&limit={limit}";
+        return (await client.GetFromJsonAsync<SlotSearchResult>(url, Json))!;
+    }
+
     private static Guid Id(int group, int number)
     {
         return Guid.Parse($"da100000-0000-4000-8{group:x3}-{number:D12}");

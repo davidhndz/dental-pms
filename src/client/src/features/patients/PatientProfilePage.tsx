@@ -1,0 +1,179 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ShieldAlert } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useParams } from 'react-router';
+import { ApiError } from '../../lib/http';
+import { MedicalHistoryPanel } from './MedicalHistoryPanel';
+import { PatientForm } from './PatientForm';
+import { deactivatePatient, getPatient, loadMedicalHistory, type Patient } from './patient-api';
+
+export function PatientProfilePage({ edit = false }: { edit?: boolean }) {
+  const { id } = useParams();
+  const patient = useQuery({
+    queryKey: ['patient', id],
+    queryFn: ({ signal }) => getPatient(id ?? '', signal),
+    enabled: !!id,
+  });
+
+  if (patient.isPending)
+    return (
+      <main className="workspace-content" role="status">
+        Loading patient…
+      </main>
+    );
+  if (patient.isError)
+    return (
+      <main className="workspace-content">
+        <Link className="back-link" to="/patients">
+          ← Patients
+        </Link>
+        <p className="error" role="alert">
+          {patient.error instanceof ApiError && patient.error.status === 404
+            ? 'Patient record not found.'
+            : 'Unable to load this patient.'}
+        </p>
+        <button className="secondary-button" onClick={() => void patient.refetch()}>
+          Try again
+        </button>
+      </main>
+    );
+  return edit ? (
+    <PatientForm patient={patient.data} key={patient.data.id} />
+  ) : (
+    <PatientOverview patient={patient.data} key={patient.data.id} />
+  );
+}
+
+function PatientOverview({ patient }: { patient: Patient }) {
+  const [medical, setMedical] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const queryClient = useQueryClient();
+  const history = useQuery({
+    queryKey: ['medical-history', patient.id, false, 1],
+    queryFn: ({ signal }) => loadMedicalHistory(patient.id, false, 1, signal),
+  });
+  const deactivate = useMutation({
+    mutationFn: () => deactivatePatient(patient),
+    onSuccess: async () => {
+      setConfirming(false);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['patient', patient.id] }),
+        queryClient.invalidateQueries({ queryKey: ['patients'] }),
+      ]);
+    },
+  });
+  const fields = [
+    ['Date of birth', patient.birthDate],
+    ['Primary provider', patient.primaryProviderName],
+    ['Phone', patient.phone],
+    ['Email', patient.email],
+    ['Responsible party', patient.responsibleParty],
+    ['Insurance carrier', patient.insuranceCarrier],
+    ['Insurance member reference', patient.insuranceMemberReference],
+  ];
+
+  return (
+    <main className="workspace-content">
+      <Link to="/patients" className="back-link">
+        ← Patients
+      </Link>
+      <div className="page-heading">
+        <div>
+          <h1>
+            {patient.firstName} {patient.lastName}
+          </h1>
+          <p className="muted">
+            {patient.patientNumber} · {patient.active ? 'Active' : 'Inactive'}
+          </p>
+        </div>
+        <Link className="secondary-button" to={`/patients/${patient.id}/edit`}>
+          Edit patient
+        </Link>
+      </div>
+      {history.data && history.data.activeAlertCount > 0 && (
+        <aside className="alert-banner" aria-label="Clinical alerts">
+          <ShieldAlert aria-hidden="true" size={22} />
+          <div>
+            <strong>
+              {history.data.activeAlertCount} active clinical{' '}
+              {history.data.activeAlertCount === 1 ? 'alert' : 'alerts'}
+            </strong>
+            {history.data.activeAlerts.map((alert) => (
+              <p className="record-text" key={alert.id}>
+                {alert.text}
+              </p>
+            ))}
+            <button className="text-button" onClick={() => setMedical(true)}>
+              Open medical history
+            </button>
+          </div>
+        </aside>
+      )}
+      {history.isError && (
+        <p className="error" role="alert">
+          Unable to check clinical alerts.
+        </p>
+      )}
+      <nav aria-label="Patient workspace" className="workspace-tabs">
+        <button
+          className={!medical ? 'selected' : ''}
+          aria-pressed={!medical}
+          onClick={() => setMedical(false)}
+        >
+          Overview
+        </button>
+        <button
+          className={medical ? 'selected' : ''}
+          aria-pressed={medical}
+          onClick={() => setMedical(true)}
+        >
+          Medical history
+        </button>
+      </nav>
+      {medical ? (
+        <MedicalHistoryPanel patient={patient} />
+      ) : (
+        <section className="surface form-surface">
+          <h2>Patient details</h2>
+          <dl className="detail-grid">
+            {fields.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value ?? '—'}</dd>
+              </div>
+            ))}
+          </dl>
+          {patient.active &&
+            (confirming ? (
+              <div className="sub-form">
+                <p>Deactivate this patient? Their record will remain available in the directory.</p>
+                <div className="inline-actions">
+                  <button
+                    className="danger-button"
+                    disabled={deactivate.isPending}
+                    onClick={() => deactivate.mutate()}
+                  >
+                    Confirm deactivation
+                  </button>
+                  <button className="secondary-button" onClick={() => setConfirming(false)}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button className="text-button danger-text" onClick={() => setConfirming(true)}>
+                Deactivate patient
+              </button>
+            ))}
+          {deactivate.isError && (
+            <p className="error" role="alert">
+              {deactivate.error instanceof ApiError
+                ? deactivate.error.message
+                : 'Unable to deactivate this patient.'}
+            </p>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}

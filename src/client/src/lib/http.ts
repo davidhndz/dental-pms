@@ -48,9 +48,27 @@ export async function getJson<Output>(
 }
 
 export async function post(path: string, body?: object): Promise<Response> {
+  return sendMutation(path, 'POST', body);
+}
+
+export async function writeJson<Output>(
+  path: string,
+  method: 'POST' | 'PUT',
+  body: object,
+  schema: z.ZodType<Output>,
+): Promise<Output> {
+  const response = await sendMutation(path, method, body);
+  return schema.parse(await response.json());
+}
+
+async function sendMutation(
+  path: string,
+  method: 'POST' | 'PUT',
+  body?: object,
+): Promise<Response> {
   const { token } = await getJson('/auth/csrf', z.object({ token: z.string() }));
   return send(path, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
     body: body ? JSON.stringify(body) : undefined,
   });

@@ -2,6 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Navigate, Route, Routes } from 'react-router';
 import { LoginPage } from '../features/auth/LoginPage';
 import { loadSession, STAFF_SESSION_KEY } from '../features/auth/staff-session';
+import { PatientForm } from '../features/patients/PatientForm';
+import { PatientListPage } from '../features/patients/PatientListPage';
+import { PatientProfilePage } from '../features/patients/PatientProfilePage';
+import { SettingsPage } from '../features/practice/SettingsPage';
 import { StaffShell } from './StaffShell';
 
 export function App() {
@@ -17,7 +21,7 @@ export function App() {
         Checking staff session…
       </main>
     );
-  if (session.isError) {
+  if (session.isError)
     return (
       <main className="workspace-content">
         <p className="error" role="alert">
@@ -28,17 +32,34 @@ export function App() {
         </button>
       </main>
     );
-  }
 
   return (
     <Routes>
-      <Route path="/login" element={session.data ? <Navigate to="/" replace /> : <LoginPage />} />
       <Route
-        path="/"
+        path="/login"
+        element={session.data ? <Navigate to="/patients" replace /> : <LoginPage />}
+      />
+      <Route
         element={
           session.data ? <StaffShell session={session.data} /> : <Navigate to="/login" replace />
         }
-      />
+      >
+        <Route index element={<Navigate to="/patients" replace />} />
+        <Route path="patients" element={<PatientListPage />} />
+        <Route path="patients/new" element={<PatientForm />} />
+        <Route path="patients/:id" element={<PatientProfilePage />} />
+        <Route path="patients/:id/edit" element={<PatientProfilePage edit />} />
+        <Route
+          path="settings"
+          element={
+            session.data?.roles.includes('Administrator') ? (
+              <SettingsPage />
+            ) : (
+              <Navigate to="/patients" replace />
+            )
+          }
+        />
+      </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

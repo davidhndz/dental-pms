@@ -28,3 +28,26 @@ S01 partially exercised A09. The complete A09 gate still requires an unauthorize
 Usage and reset times for the five-hour, daily and weekly windows were unavailable. Codex handled this sprint. The exact model and reasoning setting were not exposed to the workspace.
 
 S02 is the next proposed sprint, covering practice configuration and the patient workspace.
+
+## S02 — Practice configuration and patient workspace
+
+**Status** Complete locally. Authorized December 16, 2026 at approximately 8:12 p.m. Pacific. Final browser verification passed roughly 12 minutes later.
+
+| Task | Evidence |
+| --- | --- |
+| 02.01 — Practice and scheduling resources | PostgreSQL migration applied to the existing S01 database. Prior staff IDs persisted. Provider integration coverage verifies that each provider uses its staff resource. |
+| 02.02 — Admin practice settings | Practice details, working hours, unavailable periods, staff, providers, operatories, appointment types and procedure catalog are accessible through Settings. Tests verify admin authorization, interval validation, UTC conversion, stale versions and inactive providers. |
+| 02.03 — Patient registration and search | Backend and Chromium cover registration, case- and accent-insensitive search, editing and deactivation. PostgreSQL checks verify that deactivation preserves the patient and deactivates its scheduling resource. |
+| 02.04 — Medical history and alerts | Backend verifies that amendments preserve prior attributed history. Browser tests verify that front desk sees an alert count while an active provider sees details. |
+| 02.05 — Patient workspace and seed | The upgraded demo seeded 12 patients, two providers, three operatories and nine procedures. Staff can navigate from the patient directory to the profile and medical-history section. |
+
+### Verification
+
+- .NET formatting and Release build passed with zero warnings or errors. All 10 PostgreSQL integration tests passed.
+- Frontend lint, formatting, type check, two Vitest tests and production build passed. The production bundle still emits the upstream Zod annotation warnings described under S01.
+- All five Playwright scenarios passed against the Compose demo. The first S02 browser run exposed a test that started navigation before sign-out finished. The test now waits for the sign-in screen before switching roles.
+- Hosted GitHub Actions execution is pending. Account usage windows and exact Codex model and effort remain unavailable to the workspace.
+
+A01 now has evidence for registration, search and persisted patient records. Booking completes its acceptance scenario in S03. A09 still requires a clinical signing attempt, and A10 still requires the complete P0 workflow. All formal phase gates remain NOT RUN.
+
+**Next** S03, resource-backed appointment booking and visit statuses.

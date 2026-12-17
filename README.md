@@ -1,6 +1,6 @@
 # Dental PMS
 
-A staff-facing dental practice management prototype for one practice. The current S01 checkpoint covers local startup and staff sign-in with synthetic accounts.
+A staff-facing dental practice management prototype for one practice. The S02 checkpoint adds practice settings, patient registration and search, and role-filtered medical history to the staff workspace.
 
 ## Run the demo
 
@@ -16,9 +16,11 @@ Open [Dental PMS](http://localhost:8080). Compose binds the application to loopb
 | --- | --- |
 | `admin` | Administrator |
 | `frontdesk` | Front desk |
-| `provider` | Clinical provider |
+| `provider`, `provider2` | Clinical providers |
 
-The synthetic demo password is `DentalDemo!2026` for all three accounts. Copy `.env.example` to `.env` to change the local port or the seed settings before initial startup. Existing accounts retain their passwords if you change the seed configuration later. Use HTTPS and your own credentials for any nonlocal deployment.
+The synthetic demo password is `DentalDemo!2026` for the seeded accounts. Copy `.env.example` to `.env` to change the local port or the seed settings before initial startup. Existing accounts retain their passwords if you change the seed configuration later. Use HTTPS and your own credentials for any nonlocal deployment.
+
+Sign in as `frontdesk` to register a patient or search for `garcia`. Open Ana García's profile to see the alert count. Sign in as `provider` to see the alert details and medical history. Sign in as `admin` to edit practice hours, provider availability, operatories, appointment types, staff accounts, and the procedure catalog.
 
 Liveness is available at `/health/live`, readiness at `/health/ready`, and the local demo OpenAPI document at `/openapi/v1.json`. `docker compose down` stops the demo and preserves the database and cookie keys in named volumes. To start a separate empty demo, pass a new Compose project name and a free port. `docker compose down --volumes` deletes the data and keys for the selected project. Use it only when intentionally resetting disposable demo data.
 
@@ -54,4 +56,4 @@ npx playwright test
 
 For a local frontend development server, run `npm run dev` in `src/client`. Vite proxies API requests to a backend listening on `http://localhost:5000`. Set `ConnectionStrings__Pms` to a reachable development database and `Demo__LoopbackHttp=true` for local HTTP. Run `dotnet run --project src/server/DentalPMS.Api -- --migrate` from the repository root to apply migrations. Set `Demo__Password` for that process if you want synthetic staff seeded. Run the API without `--migrate` to serve requests.
 
-See [progress](docs/PROGRESS.md), [requirements](docs/DENTAL_PMS_LEAN_REQUIREMENTS.md), and the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for the phase gates. Practice setup, patients, appointments, clinical records and billing are later P0 sprints.
+See [progress](docs/PROGRESS.md), [requirements](docs/DENTAL_PMS_LEAN_REQUIREMENTS.md), and the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for the phase gates. Appointment booking, dental charting, treatment, visit notes, and billing are later P0 sprints.

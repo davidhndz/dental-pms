@@ -1,11 +1,17 @@
 using System.Text.Json.Serialization;
 using DentalPMS.Api.Features.Auth;
+using DentalPMS.Api.Features.Patients;
+using DentalPMS.Api.Features.Practice;
+using DentalPMS.Api.Features.Scheduling;
+using DentalPMS.Api.Features.Treatments;
 using DentalPMS.Api.Infrastructure.Persistence;
+using DentalPMS.Api.Shared;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 var migrateOnly = args.Contains("--migrate", StringComparer.Ordinal);
 var builder = WebApplication.CreateBuilder(args.Where(argument => argument != "--migrate").ToArray());
@@ -30,6 +36,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
 
 builder.Services.AddScoped<StaffCookieEvents>();
 builder.Services.AddScoped<StaffSessionService>();
+builder.Services.AddScoped<ResourceRegistry>();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.EventsType = typeof(StaffCookieEvents);
@@ -51,6 +59,8 @@ builder.Services.AddAntiforgery(options =>
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
     .AddPolicy("ManagePractice", policy => policy.RequireRole(StaffRoles.Administrator))
+    .AddPolicy("ManagePatientDemographics", policy => policy.RequireRole(
+        StaffRoles.Administrator, StaffRoles.FrontDesk, StaffRoles.ClinicalProvider))
     .AddPolicy("ManageAppointments", policy => policy.RequireRole(
         StaffRoles.Administrator, StaffRoles.FrontDesk, StaffRoles.ClinicalProvider))
     .AddPolicy("RecordPayments", policy => policy.RequireRole(StaffRoles.Administrator, StaffRoles.FrontDesk));
@@ -108,6 +118,7 @@ app.UseAuthorization();
 var api = app.MapGroup("/api/v1").AddEndpointFilter(async (invocation, next) =>
 {
     var context = invocation.HttpContext;
+    context.Response.Headers.CacheControl = "no-store";
     var method = context.Request.Method;
     if (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method))
     {
@@ -121,9 +132,24 @@ var api = app.MapGroup("/api/v1").AddEndpointFilter(async (invocation, next) =>
         }
     }
 
-    return await next(invocation);
+    try
+    {
+        return await next(invocation);
+    }
+    catch (DbUpdateConcurrencyException)
+    {
+        return ApiProblem.Stale(context);
+    }
+    catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+    { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_procedure_code" })
+    {
+        return ApiProblem.Result(context, 409, "That procedure code is already in use.", "PROCEDURE_CODE_EXISTS");
+    }
 });
 api.MapStaffAuth();
+api.MapPracticeEndpoints();
+api.MapProcedureCatalog();
+api.MapPatientEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
 app.MapGet("/health/ready", async (PmsDbContext database, CancellationToken cancellationToken) =>

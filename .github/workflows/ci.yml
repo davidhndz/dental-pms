@@ -38,7 +38,7 @@ jobs:
         run: |
           docker compose up --build -d
           curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://localhost:8080/health/ready
-      - name: Verify staff sign-in in Chromium
+      - name: Verify staff workflows in Chromium
         working-directory: tests/e2e
         run: |
           npm ci

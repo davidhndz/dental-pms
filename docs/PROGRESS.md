@@ -127,3 +127,21 @@ S05 supplied candidate evidence for A06 and A08. Final P0 verification remains i
 The .NET Release build, 24 PostgreSQL tests, frontend lint and formatting, type check, two Vitest tests, and nine isolated Chromium scenarios passed. EF found no pending model changes. Hosted CI and account usage telemetry were unavailable.
 
 S06 supplied candidate evidence for A07 and A09. All P0 implementation sprints are complete. S07 is the formal A01–A10 verification gate before any P1 work.
+
+## S07 — P0 acceptance gate
+
+**Status** A01–A10 passed locally. Locked .NET restore, formatting, 24 PostgreSQL tests, frontend lint, formatting, type check, 2 Vitest tests, and 9 Chromium scenarios passed. Hosted CI is pending.
+
+
+| Gate | Result | Evidence |
+| --- | --- | --- |
+| A01 | PASS | Chromium patient registration, search, booking from the patient profile, and linked appointment history. |
+| A02 | PASS | PostgreSQL rejects overlap for patient, provider and operatory. Concurrent requests produce one booking. Adjacent slots are allowed. |
+| A03 | PASS | Chromium checks in a patient, verifies the dashboard waiting queue, and starts the visit as the assigned provider. |
+| A04 | PASS | Chromium records a tooth #30 finding, reloads it, and records treatment acceptance. The accepted item appears on the worklist. |
+| A05 | PASS | Chromium books accepted treatment, cancels its appointment, and verifies it returns to the worklist. |
+| A06 | PASS | Concurrent PostgreSQL completion requests produce one completed procedure and one $250 charge. A forced charge failure rolls back the procedure and chart changes. |
+| A07 | PASS | PostgreSQL rejects changes to the signed note. Chromium verifies that an attributed addendum survives reload. |
+| A08 | PASS | PostgreSQL verifies a $150 balance after $100 payment against a $250 charge, with production unchanged and net collections up by $100. Reversal restores the original balance. |
+| A09 | PASS | PostgreSQL rejects signing from front desk, administrator, and a clinical user who did not author the note. |
+| A10 | PASS | A fresh disposable Compose stack is restarted and reseeded. Patient, appointment, treatment, clinical, and ledger records matched before and after. The dashboard and signed-in session persisted. |

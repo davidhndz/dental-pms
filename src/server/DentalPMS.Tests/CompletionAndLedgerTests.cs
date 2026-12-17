@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -78,6 +79,9 @@ public sealed class CompletionAndLedgerTests(PmsTestHost host) : IClassFixture<P
         Assert.Equal("250.00", ledger.GetProperty("balance").GetString());
         Assert.Single(ledger.GetProperty("entries").EnumerateArray());
 
+        using var admin = await host.SignInAsAsync("admin");
+        var beforePayment = (await admin.GetFromJsonAsync<JsonElement>("/api/v1/dashboard")).GetProperty("financial");
+
         var paymentRequest = new { requestId = Guid.NewGuid(), amount = "100.00", method = "Cash" };
         var payments = await Task.WhenAll(SendAsync(desk, $"/api/v1/patients/{patient}/payments", paymentRequest),
             SendAsync(secondDesk, $"/api/v1/patients/{patient}/payments", paymentRequest with { amount = "100" }));
@@ -88,6 +92,11 @@ public sealed class CompletionAndLedgerTests(PmsTestHost host) : IClassFixture<P
         var paymentId = IdOf(await paid.Content.ReadFromJsonAsync<JsonElement>());
         Assert.Equal(paymentId, IdOf(await paidAgain.Content.ReadFromJsonAsync<JsonElement>()));
         Assert.Equal("150.00", await BalanceAsync(desk, patient));
+        var afterPayment = (await admin.GetFromJsonAsync<JsonElement>("/api/v1/dashboard")).GetProperty("financial");
+        Assert.Equal(beforePayment.GetProperty("production").GetString(), afterPayment.GetProperty("production").GetString());
+        var beforeCollections = decimal.Parse(beforePayment.GetProperty("collections").GetString()!, CultureInfo.InvariantCulture);
+        var afterCollections = decimal.Parse(afterPayment.GetProperty("collections").GetString()!, CultureInfo.InvariantCulture);
+        Assert.Equal(100m, afterCollections - beforeCollections);
         var reversal = new { requestId = Guid.NewGuid(), reason = "Duplicate payment record" };
         var reversed = await PostAsync(desk, $"/api/v1/ledger/{paymentId}/reverse", reversal);
         Assert.Equal(IdOf(reversed), IdOf(await PostAsync(desk, $"/api/v1/ledger/{paymentId}/reverse", reversal)));

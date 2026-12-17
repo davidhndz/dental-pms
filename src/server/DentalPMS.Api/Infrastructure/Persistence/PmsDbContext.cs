@@ -1,4 +1,10 @@
 using DentalPMS.Api.Features.Auth;
+using DentalPMS.Api.Features.Billing;
+using DentalPMS.Api.Features.Clinical;
+using DentalPMS.Api.Features.Patients;
+using DentalPMS.Api.Features.Practice;
+using DentalPMS.Api.Features.Scheduling;
+using DentalPMS.Api.Features.Treatments;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +16,31 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
 {
     public DbSet<StaffMember> Staff => Set<StaffMember>();
     public DbSet<SchedulableResource> Resources => Set<SchedulableResource>();
+    public DbSet<PracticeProfile> Practice => Set<PracticeProfile>();
+    public DbSet<PracticeHours> PracticeHours => Set<PracticeHours>();
+    public DbSet<Provider> Providers => Set<Provider>();
+    public DbSet<Operatory> Operatories => Set<Operatory>();
+    public DbSet<AppointmentType> AppointmentTypes => Set<AppointmentType>();
+    public DbSet<ResourceAvailability> ResourceAvailability => Set<ResourceAvailability>();
+    public DbSet<ResourceUnavailability> ResourceUnavailability => Set<ResourceUnavailability>();
+    public DbSet<ProcedureCatalogItem> Procedures => Set<ProcedureCatalogItem>();
+    public DbSet<Patient> Patients => Set<Patient>();
+    public DbSet<MedicalHistoryEntry> MedicalHistory => Set<MedicalHistoryEntry>();
+    public DbSet<Appointment> Appointments => Set<Appointment>();
+    public DbSet<AppointmentStatusEvent> AppointmentEvents => Set<AppointmentStatusEvent>();
+    public DbSet<ResourceReservation> Reservations => Set<ResourceReservation>();
+    public DbSet<ToothExamination> ToothExaminations => Set<ToothExamination>();
+    public DbSet<ToothFinding> ToothFindings => Set<ToothFinding>();
+    public DbSet<TreatmentPlan> TreatmentPlans => Set<TreatmentPlan>();
+    public DbSet<TreatmentItem> TreatmentItems => Set<TreatmentItem>();
+    public DbSet<TreatmentDecision> TreatmentDecisions => Set<TreatmentDecision>();
+    public DbSet<AppointmentTreatment> AppointmentTreatments => Set<AppointmentTreatment>();
+
+    public DbSet<CompletedProcedure> CompletedProcedures => Set<CompletedProcedure>();
+    public DbSet<LedgerTransaction> LedgerTransactions => Set<LedgerTransaction>();
+
+    public DbSet<VisitNote> VisitNotes => Set<VisitNote>();
+    public DbSet<VisitNoteAddendum> VisitNoteAddenda => Set<VisitNoteAddendum>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -30,11 +61,22 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
             entity.Property(staff => staff.ResourceId).HasColumnName("resource_id");
             entity.Property(staff => staff.Name).HasColumnName("name").HasMaxLength(200);
             entity.Property(staff => staff.Active).HasColumnName("active");
+            entity.MapVersion();
 
             entity.HasOne<ApplicationUser>().WithOne().HasForeignKey<StaffMember>(staff => staff.IdentityUserId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<SchedulableResource>().WithOne().HasForeignKey<StaffMember>(staff => staff.ResourceId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+        builder.MapPractice();
+        builder.MapAvailability();
+        builder.MapAppointments();
+        builder.MapProcedures();
+        builder.MapPatients();
+        builder.MapChart();
+        builder.MapVisitNotes();
+        builder.MapTreatmentPlans();
+        builder.MapCompletedProcedures();
+        builder.MapLedger();
     }
 }

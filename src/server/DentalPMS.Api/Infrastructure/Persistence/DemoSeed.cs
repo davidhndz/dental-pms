@@ -10,14 +10,17 @@ public static class DemoSeed
     [
         new("admin", "Practice Administrator", StaffRoles.Administrator, 1),
         new("frontdesk", "Front Desk", StaffRoles.FrontDesk, 2),
-        new("provider", "Clinical Provider", StaffRoles.ClinicalProvider, 3)
+        new("provider", "Clinical Provider", StaffRoles.ClinicalProvider, 3),
+        new("provider2", "Clinical Provider Two", StaffRoles.ClinicalProvider, 4)
     ];
 
-    public static async Task ApplyAsync(IServiceProvider services, string password, CancellationToken cancellationToken)
+    public static async Task ApplyAsync(
+        IServiceProvider services, string password, CancellationToken cancellationToken, bool seedSchedule = true)
     {
         var database = services.GetRequiredService<PmsDbContext>();
         var users = services.GetRequiredService<UserManager<ApplicationUser>>();
         var roles = services.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+        var clock = services.GetRequiredService<TimeProvider>();
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         foreach (var account in Accounts)
@@ -39,22 +42,31 @@ public static class DemoSeed
 
             var resource = new SchedulableResource { Id = DemoId(3, account.Number), Type = "Staff" };
             database.Resources.Add(resource);
-            database.Staff.Add(new StaffMember
+            var staff = new StaffMember
             {
                 Id = staffId,
                 IdentityUserId = user.Id,
                 ResourceId = resource.Id,
                 Name = account.Name
-            });
+            };
+            staff.Initialize(null, clock.GetUtcNow());
+            database.Staff.Add(staff);
             await database.SaveChangesAsync(cancellationToken);
+        }
+
+        await PracticeDemoSeed.ApplyAsync(database, clock, cancellationToken);
+        if (seedSchedule)
+        {
+            await SchedulingDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
+            await WorkflowDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private static Guid DemoId(int group, int number)
+    internal static Guid DemoId(int group, int number)
     {
-        return Guid.Parse($"da100000-0000-4000-800{group}-{number:D12}");
+        return Guid.Parse($"da100000-0000-4000-8{group:x3}-{number:D12}");
     }
 
     private static void RequireSuccess(IdentityResult result)

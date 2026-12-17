@@ -1,0 +1,210 @@
+using DentalPMS.Api.Features.Patients;
+using DentalPMS.Api.Features.Practice;
+using DentalPMS.Api.Features.Scheduling;
+using DentalPMS.Api.Features.Treatments;
+using Microsoft.EntityFrameworkCore;
+
+namespace DentalPMS.Api.Infrastructure.Persistence;
+
+internal static class PracticeDemoSeed
+{
+    public static async Task ApplyAsync(PmsDbContext database, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        if (await database.Patients.AnyAsync(patient => patient.Id == DemoSeed.DemoId(7, 1), cancellationToken))
+        {
+            return;
+        }
+
+        var now = clock.GetUtcNow();
+        var providers = await AddProvidersAsync(database, now, cancellationToken);
+        AddOperatories(database, now);
+        AddCatalog(database, now);
+        await AddHoursAsync(database, providers, cancellationToken);
+        AddPatients(database, providers, now);
+        await database.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task<Provider[]> AddProvidersAsync(
+        PmsDbContext database, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var providers = new Provider[2];
+        var names = new[] { "Dr. Morgan Ellis", "Dr. Avery Hart" };
+        for (var index = 0; index < providers.Length; index++)
+        {
+            var staffId = DemoSeed.DemoId(1, index + 3);
+            var staff = await database.Staff.SingleAsync(member => member.Id == staffId, cancellationToken);
+            var provider = await database.Providers.SingleOrDefaultAsync(item => item.StaffId == staffId, cancellationToken);
+            if (provider is null)
+            {
+                provider = new Provider
+                {
+                    Id = DemoSeed.DemoId(4, index + 1),
+                    StaffId = staff.Id,
+                    Staff = staff,
+                    DisplayName = names[index],
+                    Active = staff.Active
+                };
+                provider.Initialize(null, now);
+                database.Providers.Add(provider);
+            }
+
+            providers[index] = provider;
+        }
+
+        return providers;
+    }
+
+    private static void AddOperatories(PmsDbContext database, DateTimeOffset now)
+    {
+        for (var index = 1; index <= 3; index++)
+        {
+            var resource = new SchedulableResource { Id = DemoSeed.DemoId(5, index), Type = "Operatory" };
+            var room = new Operatory
+            {
+                Id = DemoSeed.DemoId(6, index),
+                ResourceId = resource.Id,
+                Resource = resource,
+                Name = $"Operatory {index}"
+            };
+            room.Initialize(null, now);
+            database.Operatories.Add(room);
+        }
+    }
+
+    private static void AddCatalog(PmsDbContext database, DateTimeOffset now)
+    {
+        (string Code, string Name, int Minutes)[] appointmentTypes =
+        [
+            ("EXAM", "Exam", 30), ("HYG", "Hygiene", 45), ("TREAT", "Treatment", 60), ("FIT", "Appliance fit", 30)
+        ];
+        foreach (var (entry, index) in appointmentTypes.Select((entry, index) => (entry, index + 1)))
+        {
+            var type = new AppointmentType
+            {
+                Id = DemoSeed.DemoId(9, index),
+                Name = entry.Name,
+                DefaultDurationMinutes = entry.Minutes
+            };
+            type.Initialize(null, now);
+            database.AppointmentTypes.Add(type);
+        }
+
+        (string Code, string Name, decimal Fee, int Minutes, bool Tooth, bool Surface)[] procedures =
+        [
+            ("EXAM", "Comprehensive exam", 85m, 30, false, false),
+            ("RECALL", "Periodic exam", 65m, 20, false, false),
+            ("CLEAN", "Adult cleaning", 110m, 45, false, false),
+            ("FILL", "Composite restoration", 250m, 40, true, true),
+            ("CROWN", "Crown", 950m, 70, true, false),
+            ("EXT", "Simple extraction", 220m, 40, true, false),
+            ("GUARD", "Night guard", 375m, 30, false, false),
+            ("FIT", "Appliance delivery", 80m, 25, false, false),
+            ("REVIEW", "Post-treatment review", 0m, 15, false, false)
+        ];
+        foreach (var (entry, index) in procedures.Select((entry, index) => (entry, index + 1)))
+        {
+            var procedure = new ProcedureCatalogItem
+            {
+                Id = DemoSeed.DemoId(10, index),
+                Code = entry.Code,
+                Name = entry.Name,
+                Fee = entry.Fee,
+                DurationMinutes = entry.Minutes,
+                RequiresTooth = entry.Tooth,
+                RequiresSurface = entry.Surface
+            };
+            procedure.Initialize(null, now);
+            database.Procedures.Add(procedure);
+        }
+    }
+
+    private static async Task AddHoursAsync(PmsDbContext database, Provider[] providers, CancellationToken cancellationToken)
+    {
+        var days = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday };
+        var start = new TimeOnly(8, 0);
+        var end = new TimeOnly(17, 0);
+        if (!await database.PracticeHours.AnyAsync(cancellationToken))
+        {
+            foreach (var day in days)
+            {
+                database.PracticeHours.Add(new PracticeHours
+                {
+                    Id = DemoSeed.DemoId(11, (int)day),
+                    PracticeId = PracticeProfile.SingletonId,
+                    DayOfWeek = day,
+                    LocalStart = start,
+                    LocalEnd = end
+                });
+            }
+        }
+
+        foreach (var provider in providers)
+        {
+            if (await database.ResourceAvailability.AnyAsync(item => item.ResourceId == provider.Staff.ResourceId, cancellationToken))
+            {
+                continue;
+            }
+
+            foreach (var day in days)
+            {
+                database.ResourceAvailability.Add(new ResourceAvailability
+                {
+                    Id = Guid.NewGuid(),
+                    ResourceId = provider.Staff.ResourceId,
+                    DayOfWeek = day,
+                    LocalStart = start,
+                    LocalEnd = end
+                });
+            }
+        }
+    }
+
+    private static void AddPatients(PmsDbContext database, Provider[] providers, DateTimeOffset now)
+    {
+        (string First, string Last)[] names =
+        [
+            ("Ana", "García"), ("Theo", "Brooks"), ("Mina", "Park"), ("Riley", "Chen"),
+            ("Nora", "Rivera"), ("Eli", "Patel"), ("Maya", "Kim"), ("Sam", "Bennett"),
+            ("Leah", "Reyes"), ("Jonah", "Stone"), ("Casey", "Nguyen"), ("Iris", "Wells")
+        ];
+        for (var index = 0; index < names.Length; index++)
+        {
+            var number = index + 1;
+            var (firstName, lastName) = names[index];
+            var resource = new SchedulableResource { Id = DemoSeed.DemoId(8, number), Type = "Patient" };
+            var provider = providers[index % providers.Length];
+            var patient = new Patient
+            {
+                Id = DemoSeed.DemoId(7, number),
+                ResourceId = resource.Id,
+                Resource = resource,
+                PatientNumber = $"DEMO-{number:D3}",
+                FirstName = firstName,
+                LastName = lastName,
+                SearchName = PatientSearch.Normalize($"{firstName} {lastName}"),
+                BirthDate = new DateOnly(1975 + index * 3, index + 1, 12),
+                Phone = $"555-010-{1000 + number}",
+                Email = $"patient{number}@example.test",
+                PrimaryProviderId = provider.Id,
+                PrimaryProvider = provider
+            };
+            patient.Initialize(null, now);
+            database.Patients.Add(patient);
+
+            if (index < 2)
+            {
+                database.MedicalHistory.Add(new MedicalHistoryEntry
+                {
+                    Id = DemoSeed.DemoId(12, number),
+                    PatientId = patient.Id,
+                    AuthorId = provider.StaffId,
+                    Type = MedicalHistoryType.Alert,
+                    Text = "Synthetic allergy alert. Review the patient's reported history.",
+                    Active = true,
+                    RecordedAt = now,
+                    ReviewedById = provider.StaffId
+                });
+            }
+        }
+    }
+}

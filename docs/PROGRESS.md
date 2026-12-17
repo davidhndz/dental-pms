@@ -28,3 +28,175 @@ S01 partially exercised A09. The complete A09 gate still requires an unauthorize
 Usage and reset times for the five-hour, daily and weekly windows were unavailable. Codex handled this sprint. The exact model and reasoning setting were not exposed to the workspace.
 
 S02 is the next proposed sprint, covering practice configuration and the patient workspace.
+
+## S02 — Practice configuration and patient workspace
+
+**Status** Complete locally. Authorized December 16, 2026 at approximately 8:12 p.m. Pacific. Final browser verification passed roughly 12 minutes later.
+
+| Task | Evidence |
+| --- | --- |
+| 02.01 — Practice and scheduling resources | PostgreSQL migration applied to the existing S01 database. Prior staff IDs persisted. Provider integration coverage verifies that each provider uses its staff resource. |
+| 02.02 — Admin practice settings | Practice details, working hours, unavailable periods, staff, providers, operatories, appointment types and procedure catalog are accessible through Settings. Tests verify admin authorization, interval validation, UTC conversion, stale versions and inactive providers. |
+| 02.03 — Patient registration and search | Backend and Chromium cover registration, case- and accent-insensitive search, editing and deactivation. PostgreSQL checks verify that deactivation preserves the patient and deactivates its scheduling resource. |
+| 02.04 — Medical history and alerts | Backend verifies that amendments preserve prior attributed history. Browser tests verify that front desk sees an alert count while an active provider sees details. |
+| 02.05 — Patient workspace and seed | The upgraded demo seeded 12 patients, two providers, three operatories and nine procedures. Staff can navigate from the patient directory to the profile and medical-history section. |
+
+### Verification
+
+- .NET formatting and Release build passed with zero warnings or errors. All 10 PostgreSQL integration tests passed.
+- Frontend lint, formatting, type check, two Vitest tests and production build passed. The production bundle still emits the upstream Zod annotation warnings described under S01.
+- All five Playwright scenarios passed against the Compose demo. The first S02 browser run exposed a test that started navigation before sign-out finished. The test now waits for the sign-in screen before switching roles.
+- Hosted GitHub Actions execution is pending. Account usage windows and exact Codex model and effort remain unavailable to the workspace.
+
+A01 now has evidence for registration, search and persisted patient records. Booking completes its acceptance scenario in S03. A09 still requires a clinical signing attempt, and A10 still requires the complete P0 workflow. All formal phase gates remain NOT RUN.
+
+**Next** S03, resource-backed appointment booking and visit statuses.
+
+## S03 — Scheduling and visit lifecycle
+
+**Status** Complete locally. The demo is running on [localhost:8080](http://localhost:8080).
+
+| Task | Evidence |
+| --- | --- |
+| 03.01 — Appointment and reservation schema | Compose applied the migration with PostgreSQL's `btree_gist` exclusion constraint. A PostgreSQL test verified that an overlapping insert fails even outside the booking handler. |
+| 03.02 — Booking and resource availability | Tests covered patient, provider, and operatory overlap, adjacent slots, competing requests, closed hours, a repeated daylight-saving hour, and atomic rollback when rescheduling fails. Configuration edits reject conflicts with upcoming appointments. |
+| 03.03 — Visit lifecycle | The assigned clinical provider starts and completes the visit. Tests verified authorization, actual timestamps, checkout, and capacity release on cancellation. |
+| 03.04 — Daily calendar | FullCalendar renders in the practice timezone with provider and operatory filters, slot selection, and booking and rescheduling forms. Chromium verified that the booking form retains input after a conflict. |
+| 03.05 — Patient flow and appointment history | Chromium covered registration, booking, check-in, treatment, checkout, and viewing the persisted visit from the patient's profile. The first scheduling migration seeded ordinary demo appointments. |
+
+### Verification and next sprint
+
+- .NET formatting and Release build passed. The PostgreSQL suite covered 16 cases, including 6 added for scheduling. Frontend lint, formatting, type check, 2 Vitest tests, and production build passed.
+- All 6 Chromium scenarios passed on the Compose demo. The browser suite exposed a calendar read-query translation issue that was fixed and covered in the PostgreSQL suite. Vite still reports the upstream Zod annotation warnings.
+- The user authorized High effort for the transaction and concurrency work. Light is sufficient for routine UI work. Account usage limits and hosted CI results remain unavailable.
+
+S03 supplied candidate evidence for A01–A03. Final P0 gate verification remains in S07. S04 covers the dental chart and treatment planning, including linking and releasing accepted treatment items when appointments are scheduled or cancelled.
+
+## S04 — Dental chart and treatment planning
+
+**Status** Complete locally. The [demo](http://localhost:8080) was upgraded from S03 with all five existing appointments intact.
+
+| Task | Evidence |
+| --- | --- |
+| 04.01 — Examinations and findings | PostgreSQL tests cover clinical access, tooth and surface validation, examination timestamps, and attributed finding revisions. |
+| 04.02 — Odontogram | All 32 permanent teeth can be selected by keyboard. Chromium recorded and reloaded a tooth #30 finding with an occlusal surface. |
+| 04.03 — Treatment plans and decisions | Tests cover patient and finding ownership, fee snapshots, and concurrent decisions. A live front-desk check verified that clinical plan names and fees are withheld. |
+| 04.04 — Appointment associations | PostgreSQL tests cover competing bookings, same-patient linkage, preservation on reschedule, and release on cancellation and no-show. |
+| 04.05 — Worklist and patient treatment tab | Chromium covered finding → proposal → acceptance → booking → cancellation → accepted worklist. |
+
+### Verification and next sprint
+
+- A clean .NET Release build passed with zero warnings or errors. All 19 PostgreSQL integration cases passed. EF found no pending model changes after the migration.
+- Frontend lint, formatting, type check, two Vitest cases, and production build passed. All seven Chromium scenarios passed on the upgraded demo. The upstream Zod annotation warnings remain.
+- The user authorized High effort for the transaction and concurrency work. Light was sufficient for UI wiring. Account usage limits and hosted CI results were unavailable.
+
+S04 supplied candidate evidence for A04 and A05. Final P0 gate verification remains in S07. S05 is procedure completion and the ledger, including a single financial charge for a completed billable procedure.
+
+### Browser test isolation
+
+Earlier local browser runs created timestamped synthetic patients in the demo database. The seven confirmed active test patients were archived through the patient API so their histories are preserved. Playwright now starts a separate Compose project with disposable database and session volumes, and hosted CI uses the same test setup.
+
+## S05 — Procedure completion and patient ledger
+
+**Status** Complete locally. The [demo](http://localhost:8080) upgraded with 12 active patients, nine appointments, and two treatment items preserved. Both ledger triggers were verified in the demo database.
+
+| Task | Evidence |
+| --- | --- |
+| 05.01 — Procedure and ledger schema | PostgreSQL enforces distinct request IDs, one performed record per planned item, one charge per procedure, and one reversal per payment. The ledger source and immutability triggers are installed. |
+| 05.02 — Procedure completion | The assigned provider can complete a scheduled plan item, link and complete an accepted item for the active visit, or record an unplanned service. Concurrent retries produce one completed procedure and one charge. An injected charge failure rolls back the completion, link, and chart change. |
+| 05.03 — Ledger operations | Payment, debit or credit adjustment, and reversal append attributed rows. The test workflow produced a $150 balance after a $250 charge and $100 payment. Reversal restored $250. |
+| 05.04 — Clinical and billing screens | Chromium exercised the confirmed tooth #30 restoration, posted charge, patient Billing tab, payment, and reversal. |
+| 05.05 — Edge cases | Tests covered zero-fee completion, the accepted price after a catalog price change, unauthorized access, request mismatch, duplicate reversal, append-only enforcement, and negative balances. |
+
+The .NET Release build, 22 PostgreSQL integration cases, frontend lint and formatting, type check, two Vitest cases, and all eight isolated Chromium scenarios passed. The demo database remained separate from browser test data. Hosted CI and account usage limits were unavailable.
+
+S05 supplied candidate evidence for A06 and A08. Final P0 verification remains in S07. S06 adds visit notes and the daily dashboard.
+
+## S06 — Visit notes and daily dashboard
+
+**Status** Complete locally. The [demo](http://localhost:8080/dashboard) upgraded with all 12 active patients and nine prior appointments preserved. The new synthetic workflow seeded one signed note, one completed procedure, and two ledger entries. Rerunning the seed preserved those counts.
+
+| Task | Evidence |
+| --- | --- |
+| 06.01 — SOAP notes and signature protections | PostgreSQL tests covered competing signatures on one draft version, stale and unauthorized signatures, signed-note immutability, visible signed history, and attributed addenda. |
+| 06.02 — Encounter documentation and checkout | The visit links to its note. Authorized providers can review and sign saved SOAP content, and front desk can see the patient balance and open the ledger at checkout. |
+| 06.03 — Dashboard read models | Tests verified the practice-local day across a daylight-saving boundary, production from actual completion, collections net of reversals, positive outstanding balances, and administrator-only financial results. |
+| 06.04 — Dashboard UI | Staff can open schedule entries, waiting and treatment queues, completed visits, and the accepted-treatment worklist. The administrator report shows seven days of production and collections. |
+| 06.05 — Demonstration workflow | Chromium covered registration, booking, check-in, a signed note with a persisted addendum, procedure completion, checkout, payment, and administrator dashboard visibility. |
+
+The .NET Release build, 24 PostgreSQL tests, frontend lint and formatting, type check, two Vitest tests, and nine isolated Chromium scenarios passed. EF found no pending model changes. Hosted CI and account usage telemetry were unavailable.
+
+S06 supplied candidate evidence for A07 and A09. All P0 implementation sprints are complete. S07 is the formal A01–A10 verification gate before any P1 work.
+
+## S07 — P0 acceptance gate
+
+**Status** A01–A10 passed locally. Locked .NET restore, formatting, 24 PostgreSQL tests, frontend lint, formatting, type check, 2 Vitest tests, and 9 Chromium scenarios passed. Hosted CI is pending.
+
+
+| Gate | Result | Evidence |
+| --- | --- | --- |
+| A01 | PASS | Chromium patient registration, search, booking from the patient profile, and linked appointment history. |
+| A02 | PASS | PostgreSQL rejects overlap for patient, provider and operatory. Concurrent requests produce one booking. Adjacent slots are allowed. |
+| A03 | PASS | Chromium checks in a patient, verifies the dashboard waiting queue, and starts the visit as the assigned provider. |
+| A04 | PASS | Chromium records a tooth #30 finding, reloads it, and records treatment acceptance. The accepted item appears on the worklist. |
+| A05 | PASS | Chromium books accepted treatment, cancels its appointment, and verifies it returns to the worklist. |
+| A06 | PASS | Concurrent PostgreSQL completion requests produce one completed procedure and one $250 charge. A forced charge failure rolls back the procedure and chart changes. |
+| A07 | PASS | PostgreSQL rejects changes to the signed note. Chromium verifies that an attributed addendum survives reload. |
+| A08 | PASS | PostgreSQL verifies a $150 balance after $100 payment against a $250 charge, with production unchanged and net collections up by $100. Reversal restores the original balance. |
+| A09 | PASS | PostgreSQL rejects signing from front desk, administrator, and a clinical user who did not author the note. |
+| A10 | PASS | A fresh disposable Compose stack is restarted and reseeded. Patient, appointment, treatment, clinical, and ledger records matched before and after. The dashboard and signed-in session persisted. |
+
+## S07a — Calendar and scheduling usability
+
+**Status** Complete locally on branch `sprint/s07a-calendar-ux`. This is P0 refinement only. P1 (S08) has not started. It was added at the user's request after a code review of the S07 candidate, and it changes no booking rule.
+
+| Task | Evidence |
+| --- | --- |
+| 07a.01 — Hours in scheduling options | A PostgreSQL case checks that options include practice and provider weekly hours. |
+| 07a.02 — Provider and operatory columns | A browser check showed two provider columns, the by-operatory toggle, a fully shaded closed Saturday and provider colors. Chromium finds both column headers by name. |
+| 07a.03 — Side drawer and booking defaults | Chromium: a slot click opens the drawer with that column's provider selected and the calendar still visible. Patient search runs as you type. Appointment type is now chosen explicitly. |
+| 07a.04 — Drag and resize | Chromium: a drag to another provider column persisted the new provider, and a drop onto a booked time reverted with the server's reason and left the stored time unchanged. |
+| 07a.05 — CSRF token caching | Two Vitest cases: one token request for two mutations, and one retry after a rejected token. |
+
+Two regressions found and fixed during the sprint: the drawer covered the header's Sign out button, and the page heading's Book appointment button. The header is now sticky above the drawer, and page content narrows beside it on wide screens. Choosing an appointment type no longer overwrites a duration set by a linked treatment.
+
+### Verification
+
+- .NET format check and Release tests passed with Docker (25 PostgreSQL cases, 1 added). No local .NET SDK was installed, so the official SDK image ran them.
+- Frontend lint, formatting, type check, production build and 10 Vitest cases passed (8 added).
+- All 11 Chromium scenarios passed on a fresh disposable Compose stack (2 added, 2 updated for the drawer and explicit type).
+- Not run: hosted CI, and an iPad or phone layout check.
+
+### Known limits and next step
+
+- The calendar caps at seven columns. One-off provider exceptions are enforced on save but not shaded.
+- Not built, proposed for a later bounded sprint: week view, find-next-available, a ghost block while booking, and keyboard shortcuts. The UI also still differs from the SAD's shadcn and Recharts choices (see DECISIONS.md).
+
+Model and effort: Sonnet 5.5 at the session default. No escalation was needed, because no booking transaction or lock changed. Usage telemetry is unknown.
+
+## S07b — Week view and next available time
+
+**Status** Complete locally on branch `sprint/s07b-week-next-available`, branched from S07a. This is P0 refinement only. P1 (S08) has not started, and no booking rule changed.
+
+| Task | Evidence |
+| --- | --- |
+| 07b.01 — Next-available search | Two PostgreSQL cases: suggestions are ascending and 30 minutes long, the first suggestion books successfully, later searches skip the booked provider time, and a patient's own booking removes overlapping suggestions. An unknown appointment type returns a validation error. |
+| 07b.02 — Week view | Chromium: week view renders one provider's weekdays with shading, and a drag to another day persisted. I also checked the drag by hand in the browser pane. |
+| 07b.03 — Find next available in the drawer | Chromium: choosing a suggestion fills provider, operatory and time, and the booking saves. |
+
+The search is a read-only suggestion built from the same rules as booking: practice hours, provider hours, unavailable periods, reserved time, the patient's own bookings, and skipped or repeated daylight-saving times. The booking transaction still decides, so a suggestion taken by someone else first fails with the usual conflict message.
+
+### Verification
+
+- .NET format check and Release tests passed with Docker (27 PostgreSQL cases, 2 added).
+- Frontend lint, formatting, type check, production build and 10 Vitest cases passed.
+- All 13 Chromium scenarios passed on a fresh disposable Compose stack (2 added).
+- Not run: hosted CI and tablet layouts.
+
+### Known limits and next step
+
+- The week view follows one provider or operatory at a time. With no filter it uses the first, and the filter shows "First provider".
+- Suggestions look 28 days ahead, return up to five, and step in 15 minutes. Reschedules don't offer the finder.
+- Still deferred: a ghost block while booking and keyboard shortcuts.
+
+Model and effort: Sonnet 5.5 at the session default. The search only reads data, so no escalation was needed. Usage telemetry is unknown.

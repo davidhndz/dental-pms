@@ -9,6 +9,10 @@ const staffSessionSchema = z.object({
 
 export type StaffSession = z.infer<typeof staffSessionSchema>;
 
+export function canRecordPayments(session: StaffSession | null | undefined) {
+  return !!session?.roles.some((role) => role === 'Administrator' || role === 'FrontDesk');
+}
+
 export const loginSchema = z.object({
   username: z.string().trim().min(1, 'Enter your username.').max(256),
   password: z.string().min(1, 'Enter your password.').max(256),

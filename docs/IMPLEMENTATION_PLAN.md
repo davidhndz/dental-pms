@@ -262,6 +262,32 @@ Implement ordinary appointments first. Treatment association and cancellation re
 
 **Hard gate:** If ANY required acceptance is FAIL or NOT RUN, stay on P0. Reassign S08/S09/S10 to core fixes as needed. Show the user an independently runnable core before requesting P1 authorization. Do not mark functional success merely because a screen exists.
 
+### S07a — Calendar and scheduling usability (P0 refinement, user-authorized after the S07 review)
+
+**Dependencies:** S07 gate passed. **SRS:** SCH-01, SCH-02, SCH-04, SCH-06, CFG-02. **SAD:** ADR-05, section 6.3. This sprint refines P0 presentation and interaction only. It adds no P1/P2 scope, keeps S08 reserved for manufacturing, and changes no domain rule: the server remains the only authority for conflicts.
+
+| ID | Task | Exit evidence |
+|---|---|---|
+| 07a.01 | Return practice hours and each provider's weekly availability with the scheduling options | PostgreSQL test of the options payload |
+| 07a.02 | Calendar columns per provider or operatory, hours-bound time axis, shaded closed and unavailable time, provider colors | Chromium shows columns and shaded hours |
+| 07a.03 | Booking and visit details in a side drawer with defaults from the clicked column, slot and filter; type-ahead patient search | Calendar stays visible while booking; existing booking flow passes |
+| 07a.04 | Drag to move (including between columns) and resize, through the existing reschedule endpoint; revert and explain on conflict | Chromium drag moves an appointment; conflict reverts |
+| 07a.05 | Cache the CSRF token in the client and refresh once on rejection | Unit test; mutations make one request |
+
+Deferred: week view and find-next-available, proposed for a later bounded sprint. **Checkpoint:** Demonstrate booking from a clicked slot, a drag between columns, and a rejected drop.
+
+### S07b — Week view and next available time (P0 refinement, user-authorized)
+
+**Dependencies:** S07a. **SRS:** SCH-01 (weekly view optional), SCH-02, SCH-04, SCH-05. **SAD:** ADR-08, section 6.3. This adds no booking rule. Suggestions only read data, and the booking transaction stays the final authority.
+
+| ID | Task | Exit evidence |
+|---|---|---|
+| 07b.01 | Read-only next-available search: practice and provider hours, unavailable periods, reserved time, the patient's own bookings, and daylight-saving gaps | PostgreSQL tests: suggestions are bookable, ascending, and skip reserved provider and patient time |
+| 07b.02 | Week view for one provider or operatory, with the same shading, drag, resize and drawer as the day view | Chromium: week view renders, and a drag to another day persists |
+| 07b.03 | Find-next-available in the booking drawer that fills provider, operatory and time from a chosen suggestion | Chromium: a suggestion fills the form and saves |
+
+**Checkpoint:** Demonstrate week navigation, a drag to another day, and booking from a suggestion.
+
 ### S08 — P1 manufacturing foundations (H48–52)
 
 **Dependencies:** P0 gate passed, user approves P1 and usage/time allow completion. **SRS:** PRN-01–08. **SAD:** section 11.

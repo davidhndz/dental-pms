@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HeartPulse, LogOut } from 'lucide-react';
+import { NavLink, Outlet } from 'react-router';
 import { signOut, STAFF_SESSION_KEY, type StaffSession } from '../features/auth/staff-session';
 
 const roleLabels = {
@@ -25,29 +26,39 @@ export function StaffShell({ session }: { session: StaffSession }) {
   return (
     <>
       <header className="workspace-header">
-        <div className="brand-lockup">
+        <NavLink to="/patients" className="brand-lockup">
           <HeartPulse size={22} aria-hidden="true" /> Dental PMS
+        </NavLink>
+        <nav className="primary-nav" aria-label="Primary navigation">
+          <NavLink to="/dashboard">Dashboard</NavLink>
+          <NavLink to="/patients">Patients</NavLink>
+          <NavLink to="/schedule">Schedule</NavLink>
+          <NavLink to="/treatments">Treatments</NavLink>
+          {session.roles.includes('Administrator') && <NavLink to="/settings">Settings</NavLink>}
+        </nav>
+        <div className="session-controls">
+          <div className="staff-context">
+            <strong>{session.name}</strong>
+            {session.roles.length > 0 && (
+              <span>{session.roles.map((role) => roleLabels[role]).join(', ')}</span>
+            )}
+          </div>
+          <button
+            className="secondary-button"
+            onClick={() => logout.mutate()}
+            disabled={logout.isPending}
+          >
+            <LogOut size={16} aria-hidden="true" />
+            {logout.isPending ? 'Signing out…' : 'Sign out'}
+          </button>
         </div>
-        <button
-          className="secondary-button"
-          onClick={() => logout.mutate()}
-          disabled={logout.isPending}
-        >
-          <LogOut size={16} aria-hidden="true" />
-          {logout.isPending ? 'Signing out…' : 'Sign out'}
-        </button>
       </header>
-      <main className="workspace-content">
-        <h1>{session.name}</h1>
-        {session.roles.length > 0 && (
-          <p className="muted">{session.roles.map((role) => roleLabels[role]).join(', ')}</p>
-        )}
-        {logout.isError && (
-          <p className="error" role="alert">
-            Unable to sign out. Please try again.
-          </p>
-        )}
-      </main>
+      {logout.isError && (
+        <p className="workspace-content error" role="alert">
+          Unable to sign out. Please try again.
+        </p>
+      )}
+      <Outlet />
     </>
   );
 }

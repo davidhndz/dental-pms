@@ -1,0 +1,172 @@
+using DentalPMS.Api.Features.Auth;
+using DentalPMS.Api.Features.Practice;
+using DentalPMS.Api.Infrastructure.Persistence;
+using DentalPMS.Api.Shared;
+using Microsoft.EntityFrameworkCore;
+
+namespace DentalPMS.Api.Features.Scheduling;
+
+internal static class SchedulingEndpoints
+{
+    public static void MapScheduling(this RouteGroupBuilder api)
+    {
+        var schedule = api.MapGroup("").RequireAuthorization("ManageAppointments").WithTags("Scheduling");
+        schedule.MapGet("/scheduling/options", OptionsAsync);
+        schedule.MapGet("/appointments", ListAsync);
+        schedule.MapGet("/appointments/{id:guid}", GetAsync);
+        schedule.MapGet("/patients/{id:guid}/appointments", PatientAppointmentsAsync);
+        schedule.MapGet("/availability", CheckAvailabilityAsync);
+        schedule.MapGet("/availability/next", NextAvailableAsync);
+        schedule.MapPost("/appointments", CreateAsync);
+        schedule.MapPut("/appointments/{id:guid}", RescheduleAsync);
+        MapAction(schedule, "/check-in", AppointmentStatus.CheckedIn);
+        MapAction(schedule, "/start", AppointmentStatus.InTreatment);
+        MapAction(schedule, "/complete", AppointmentStatus.Completed);
+        MapAction(schedule, "/check-out", AppointmentStatus.CheckedOut);
+        MapAction(schedule, "/cancel", AppointmentStatus.Cancelled);
+        MapAction(schedule, "/no-show", AppointmentStatus.NoShow);
+    }
+
+    private static void MapAction(RouteGroupBuilder group, string path, AppointmentStatus status)
+    {
+        group.MapPost("/appointments/{id:guid}" + path,
+            (Guid id, VisitActionRequest request, HttpContext context, VisitService visits, CancellationToken cancellationToken) =>
+                visits.TransitionAsync(id, status, request, context, cancellationToken));
+    }
+
+    private static async Task<IResult> OptionsAsync(
+        HttpContext context, PmsDbContext database, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var timezone = await database.Practice.Select(item => item.Timezone).SingleAsync(cancellationToken);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timezone)).DateTime);
+        var practiceHours = await database.PracticeHours.AsNoTracking().OrderBy(item => item.DayOfWeek)
+            .ThenBy(item => item.LocalStart).Select(item => new WeeklyHours(item.DayOfWeek, item.LocalStart, item.LocalEnd))
+            .ToListAsync(cancellationToken);
+        var providerRows = await database.Providers.AsNoTracking().Where(item => item.Active && item.Staff.Active)
+            .OrderBy(item => item.DisplayName).Select(item => new { item.Id, item.DisplayName, item.Staff.ResourceId })
+            .ToListAsync(cancellationToken);
+        var providerHours = await database.ResourceAvailability.AsNoTracking()
+            .Where(item => providerRows.Select(row => row.ResourceId).Contains(item.ResourceId))
+            .OrderBy(item => item.DayOfWeek).ThenBy(item => item.LocalStart)
+            .Select(item => new { item.ResourceId, Hours = new WeeklyHours(item.DayOfWeek, item.LocalStart, item.LocalEnd) })
+            .ToListAsync(cancellationToken);
+        var providers = providerRows.Select(row => new ProviderOption(row.Id, row.DisplayName,
+            providerHours.Where(item => item.ResourceId == row.ResourceId).Select(item => item.Hours).ToList())).ToList();
+        var operatories = await database.Operatories.AsNoTracking().Where(item => item.Active).OrderBy(item => item.Name)
+            .Select(item => new ScheduleOption(item.Id, item.Name)).ToListAsync(cancellationToken);
+        var types = await database.AppointmentTypes.AsNoTracking().Where(item => item.Active).OrderBy(item => item.Name)
+            .Select(item => new AppointmentTypeOption(item.Id, item.Name, item.DefaultDurationMinutes)).ToListAsync(cancellationToken);
+        var actor = ApiProblem.ActorId(context);
+        Guid? clinicalProviderId = context.User.IsInRole(StaffRoles.ClinicalProvider)
+            ? await database.Providers.Where(item => item.StaffId == actor && item.Active && item.Staff.Active)
+                .Select(item => (Guid?)item.Id).SingleOrDefaultAsync(cancellationToken)
+            : null;
+        return Results.Ok(new ScheduleOptions(timezone, today, practiceHours, providers, operatories, types, clinicalProviderId));
+    }
+
+    private static async Task<IResult> ListAsync(
+        string from, string to, HttpContext context, PmsDbContext database, CancellationToken cancellationToken,
+        Guid? providerId = null, Guid? operatoryId = null, bool includeOpenVisits = false, int page = 1, int pageSize = 100)
+    {
+        if (!ScheduleTime.TryInstant(from, out var start) || !ScheduleTime.TryInstant(to, out var end) ||
+            end <= start || end - start > TimeSpan.FromDays(32) || page is < 1 or > 10000 || pageSize is < 1 or > 100)
+        {
+            return ApiProblem.Invalid(context, "Enter a calendar range of up to 32 days and a valid page.");
+        }
+
+        var appointments = database.Appointments.Where(item =>
+            (item.ScheduledStart < end && item.ScheduledEnd > start) ||
+            (includeOpenVisits && item.ScheduledStart < end &&
+                (item.Status == AppointmentStatus.CheckedIn || item.Status == AppointmentStatus.InTreatment)));
+        if (providerId is Guid provider)
+        {
+            appointments = appointments.Where(item => item.ProviderId == provider);
+        }
+
+        if (operatoryId is Guid room)
+        {
+            appointments = appointments.Where(item => item.OperatoryId == room);
+        }
+
+        var pageQuery = appointments.OrderBy(item => item.ScheduledStart).ThenBy(item => item.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize + 1);
+        var results = await AppointmentQueries.Project(database, pageQuery).ToListAsync(cancellationToken);
+        return Results.Ok(new
+        {
+            items = results.OrderBy(item => item.ScheduledStart).ThenBy(item => item.Id).Take(pageSize),
+            hasMore = results.Count > pageSize
+        });
+    }
+
+    private static async Task<IResult> GetAsync(Guid id, PmsDbContext database, CancellationToken cancellationToken)
+    {
+        var appointment = await AppointmentQueries.FindAsync(database, id, cancellationToken);
+        return appointment is null ? Results.NotFound() : Results.Ok(appointment);
+    }
+
+    private static async Task<IResult> PatientAppointmentsAsync(
+        Guid id, PmsDbContext database, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        if (!await database.Patients.AnyAsync(item => item.Id == id, cancellationToken))
+        {
+            return Results.NotFound();
+        }
+
+        var now = clock.GetUtcNow();
+        var visits = database.Appointments.Where(item => item.PatientId == id);
+        var nextVisit = visits.Where(item => item.ScheduledStart >= now && item.Status == AppointmentStatus.Scheduled)
+            .OrderBy(item => item.ScheduledStart).ThenBy(item => item.Id).Take(1);
+        var next = await AppointmentQueries.Project(database, nextVisit).SingleOrDefaultAsync(cancellationToken);
+        var recentVisits = visits.OrderByDescending(item => item.ScheduledStart).ThenBy(item => item.Id).Take(25);
+        var recent = await AppointmentQueries.Project(database, recentVisits).ToListAsync(cancellationToken);
+        return Results.Ok(new { next, recent = recent.OrderByDescending(item => item.ScheduledStart).ThenBy(item => item.Id) });
+    }
+
+    private static Task<IResult> CheckAvailabilityAsync(
+        Guid patientId, Guid providerId, Guid operatoryId, Guid appointmentTypeId, string scheduledStart,
+        HttpContext context, BookingService bookings, CancellationToken cancellationToken, int? durationMinutes = null, Guid? excluding = null)
+    {
+        return bookings.CheckAvailabilityAsync(new AppointmentRequest(patientId, providerId, operatoryId,
+            appointmentTypeId, scheduledStart, durationMinutes, null, null), excluding, context, cancellationToken);
+    }
+
+    private static async Task<IResult> NextAvailableAsync(
+        Guid patientId, Guid appointmentTypeId, HttpContext context, SlotFinder finder, CancellationToken cancellationToken,
+        int? durationMinutes = null, Guid? providerId = null, Guid? operatoryId = null, string? from = null,
+        int days = 28, int limit = 5)
+    {
+        DateTimeOffset? start = null;
+        if (from is not null)
+        {
+            if (!ScheduleTime.TryInstant(from, out var parsed))
+            {
+                return ApiProblem.Invalid(context, "Enter a search start time with a UTC offset.");
+            }
+
+            start = parsed;
+        }
+
+        if (durationMinutes is < 1 or > 1440 || days is < 1 or > 60 || limit is < 1 or > 10)
+        {
+            return ApiProblem.Invalid(context, "Enter a duration up to 1440 minutes, up to 60 days, and up to 10 results.");
+        }
+
+        var result = await finder.FindAsync(new SlotSearch(
+            patientId, appointmentTypeId, durationMinutes, providerId, operatoryId, start, days, limit), cancellationToken);
+        return result is null
+            ? ApiProblem.Invalid(context, "Select an active patient and appointment type.")
+            : Results.Ok(result);
+    }
+
+    private static Task<IResult> CreateAsync(
+        AppointmentRequest request, HttpContext context, BookingService bookings, CancellationToken cancellationToken)
+    {
+        return bookings.SaveAsync(null, request, context, cancellationToken);
+    }
+
+    private static Task<IResult> RescheduleAsync(
+        Guid id, AppointmentRequest request, HttpContext context, BookingService bookings, CancellationToken cancellationToken)
+    {
+        return bookings.SaveAsync(id, request, context, cancellationToken);
+    }
+}

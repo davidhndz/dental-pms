@@ -11,14 +11,17 @@ public sealed class StaffCookieEvents(
     public override async Task ValidatePrincipal(CookieValidatePrincipalContext context)
     {
         var user = await signIn.ValidateSecurityStampAsync(context.Principal);
-        if (user is null ||
-            await staffSessions.FindActiveStaffAsync(user.Id, context.HttpContext.RequestAborted) is null)
+        var staff = user is null
+            ? null
+            : await staffSessions.FindActiveStaffAsync(user.Id, context.HttpContext.RequestAborted);
+        if (user is null || staff is null)
         {
             context.RejectPrincipal();
             await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
             return;
         }
 
+        context.HttpContext.Features.Set(staff);
         // Refresh the request's roles without extending the original session expiry.
         context.ReplacePrincipal(await signIn.CreateUserPrincipalAsync(user));
     }

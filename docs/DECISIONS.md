@@ -2,3 +2,50 @@
 
 - Use Docker Desktop for the local PostgreSQL service. The .NET 10 SDK can be used from an isolated tool directory for development and is supplied by the container build for evaluator startup.
 - Use Codex for S01. The selected session model and available allowance are not exposed in the workspace.
+
+## S02 patient workspace
+
+- Generate an immutable patient number at registration. Search matches patient numbers or normalized name terms in any order and ignores case and diacritics.
+- Front desk sees the count of active clinical alerts and can manage its own unreviewed patient-reported entries. Administrators can also see the text of active alerts. Active clinical providers can view the full record, revise entries, and confirm clinical review. A revision retains the original entry and records the author and time.
+- Weekly hours use practice-local wall time. The availability editor accepts explicitly offset timestamps for individual unavailable periods, and the API stores UTC instants. Booking uses this configuration starting in S03.
+
+## S03 appointment scheduling
+
+- P0 reserves the patient, clinician's existing staff resource, and operatory for the entire appointment. Adjacent intervals can share a boundary. Cancellation and no-show release capacity, and completed visits retain their planned reservation history.
+- Booking checks practice hours, provider hours, unavailability, active records, and existing bookings. Rescheduling locks the old and new resources in UUID order. PostgreSQL independently enforces the overlap invariant. Practice-hours and resource configuration updates reject changes that would invalidate an upcoming appointment.
+- The assigned active provider starts and completes the clinical visit. Front desk can check in and out. Scheduled and actual timestamps are stored separately.
+
+## S04 dental chart and treatment planning
+
+- Only staff with an active clinical provider mapping can access the dental chart or create treatment proposals. Staff who coordinate scheduling see the procedure, estimated duration, status, and appointment link. Clinical plan names, tooth and finding details, and quoted fees are limited to active clinical providers in the treatment view.
+- A finding revision is a new attributed record linked to the previous finding. A resolution keeps the original condition and surfaces, and current chart projections exclude superseded or resolved findings. Examinations are recorded separately.
+- Each proposal snapshots the catalog name, fee, and duration. Staff record acceptance, decline, or cancellation as attributed decisions. Catalog changes leave existing quotes intact.
+- Treatment assignment and release share the appointment transaction and the patient resource lock. Omitting treatment IDs on reschedule retains the active links. An explicit selection can release or add eligible items. Once an appointment has treatment history, it retains the same patient. Cancellation and no-show retain the historical link and restore scheduled items to the accepted, unscheduled worklist.
+
+## S05 procedure completion and ledger
+
+- The assigned active provider records procedures during an in-treatment visit. A planned procedure uses the accepted quote. An unplanned procedure captures the active catalog fee at completion. An accepted unscheduled item can be linked to the current visit as part of the same transaction.
+- Completion, the optional provider-confirmed finding revision, and the charge are committed together. A zero-fee procedure has no charge. A matching request ID returns the original completion, and a unique treatment-item reference blocks a second completion even with a new request ID.
+- PostgreSQL enforces one charge per procedure, one reversal per payment, valid source amounts, and immutable posted ledger rows. Staff correct the balance with new attributed entries. Ledger API values are decimal strings, and a negative account balance represents a credit.
+- Payments without an explicit date use the recording time. An explicit earlier date is interpreted in the practice timezone, alongside the separate recorded-at timestamp.
+
+## S06 visit notes and dashboard
+
+- Each encounter can have one SOAP note. The assigned active provider drafts and signs it. Active clinicians can read signed notes and append attributed corrections. Draft visibility and edit permissions stay with the author. Signing checks the saved draft version.
+- PostgreSQL rejects changes to signed notes and updates or deletes of addenda. The note remains the original signed record after an addendum. Matching addendum retries return the original correction.
+- The dashboard groups visits, production, and collections by the practice timezone. Production uses actual completion timestamps. Net collections subtract payment reversals by ledger date. Outstanding totals add positive patient balances. Only administrators receive practice-level financial results.
+- The synthetic completed-visit seed uses a separate appointment in a previously open, unreserved slot and stable IDs. It gives the demo a signed note and ledger history while preserving existing records.
+
+## S07a calendar usability
+
+- The calendar shows one column per provider or operatory without a paid FullCalendar resource view. Each column is a day of a fixed virtual week (starting 2001-01-01), and only wall-clock time and column index are read back from drag, resize and click events. The real date comes from the page, and the time is converted with the practice timezone. A repeated or skipped local time is rejected before the request. The server still decides hours, conflicts and versions. The view is limited to seven columns.
+- Closed and unavailable time is shaded from the practice and provider weekly hours returned with the scheduling options. One-off exceptions are still enforced on save but not yet drawn. The time axis spans practice hours, widened for any appointment outside them.
+- Drag and resize reuse the existing reschedule request with the appointment's version. A rejected change reverts on screen and shows the server's reason. Only scheduled appointments are draggable.
+- Booking and visit details open in a non-modal side drawer so the calendar stays visible. Appointment type has no default: the old default was the first type alphabetically, which silently booked the wrong type.
+- The client caches the CSRF token and refreshes it once after a rejection. The server rejected the original request before running it, so the retry cannot repeat a change.
+- Deviation from the SAD: the UI uses hand-written CSS with Tailwind imported, not shadcn/ui components, and no Recharts. Not changed in this sprint.
+
+## S07b week view and next available
+
+- Next-available suggestions come from a read-only search that repeats the booking rules in memory. It does not reserve anything, so booking stays the only authority. It starts from the later of now and the requested time, steps in 15 minutes from each opening time, and returns the first provider and operatory that are free. A skipped or repeated local hour is never suggested.
+- The week view shows one provider or operatory and uses real dates, unlike the day view's virtual columns. Days with no practice hours are hidden unless they hold an appointment.

@@ -1,8 +1,33 @@
 import { useQuery } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { LoginPage } from '../features/auth/LoginPage';
 import { loadSession, STAFF_SESSION_KEY } from '../features/auth/staff-session';
+import { PatientForm } from '../features/patients/PatientForm';
+import { PatientListPage } from '../features/patients/PatientListPage';
+import { SettingsPage } from '../features/practice/SettingsPage';
 import { StaffShell } from './StaffShell';
+
+const DashboardPage = lazy(() =>
+  import('../features/dashboard/DashboardPage').then((module) => ({
+    default: module.DashboardPage,
+  })),
+);
+const SchedulePage = lazy(() =>
+  import('../features/scheduling/SchedulePage').then((module) => ({
+    default: module.SchedulePage,
+  })),
+);
+const TreatmentWorklistPage = lazy(() =>
+  import('../features/treatments/TreatmentWorklistPage').then((module) => ({
+    default: module.TreatmentWorklistPage,
+  })),
+);
+const PatientProfilePage = lazy(() =>
+  import('../features/patients/PatientProfilePage').then((module) => ({
+    default: module.PatientProfilePage,
+  })),
+);
 
 export function App() {
   const session = useQuery({
@@ -17,7 +42,7 @@ export function App() {
         Checking staff session…
       </main>
     );
-  if (session.isError) {
+  if (session.isError)
     return (
       <main className="workspace-content">
         <p className="error" role="alert">
@@ -28,18 +53,46 @@ export function App() {
         </button>
       </main>
     );
-  }
 
   return (
-    <Routes>
-      <Route path="/login" element={session.data ? <Navigate to="/" replace /> : <LoginPage />} />
-      <Route
-        path="/"
-        element={
-          session.data ? <StaffShell session={session.data} /> : <Navigate to="/login" replace />
-        }
-      />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <Suspense
+      fallback={
+        <main className="workspace-content" role="status">
+          Loading workspace…
+        </main>
+      }
+    >
+      <Routes>
+        <Route
+          path="/login"
+          element={session.data ? <Navigate to="/patients" replace /> : <LoginPage />}
+        />
+        <Route
+          element={
+            session.data ? <StaffShell session={session.data} /> : <Navigate to="/login" replace />
+          }
+        >
+          <Route index element={<Navigate to="/patients" replace />} />
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="patients" element={<PatientListPage />} />
+          <Route path="patients/new" element={<PatientForm />} />
+          <Route path="patients/:id" element={<PatientProfilePage />} />
+          <Route path="patients/:id/edit" element={<PatientProfilePage edit />} />
+          <Route path="schedule" element={<SchedulePage />} />
+          <Route path="treatments" element={<TreatmentWorklistPage />} />
+          <Route
+            path="settings"
+            element={
+              session.data?.roles.includes('Administrator') ? (
+                <SettingsPage />
+              ) : (
+                <Navigate to="/patients" replace />
+              )
+            }
+          />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 }

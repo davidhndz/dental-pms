@@ -618,6 +618,156 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("provider", (string)null);
                 });
 
+            modelBuilder.Entity("DentalPMS.Api.Features.Scheduling.Appointment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ActualArrival")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actual_arrival");
+
+                    b.Property<DateTimeOffset?>("ActualCheckout")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actual_checkout");
+
+                    b.Property<DateTimeOffset?>("ActualEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actual_end");
+
+                    b.Property<DateTimeOffset?>("ActualStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actual_start");
+
+                    b.Property<Guid>("AppointmentTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("appointment_type_id");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("cancellation_reason");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid>("OperatoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operatory_id");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("patient_id");
+
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provider_id");
+
+                    b.Property<DateTimeOffset>("ScheduledEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scheduled_end");
+
+                    b.Property<DateTimeOffset>("ScheduledStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scheduled_start");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_id");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("version")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentTypeId");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("OperatoryId");
+
+                    b.HasIndex("ScheduledStart");
+
+                    b.HasIndex("UpdatedById");
+
+                    b.HasIndex("PatientId", "ScheduledStart");
+
+                    b.HasIndex("ProviderId", "ScheduledStart");
+
+                    b.HasIndex("Status", "ScheduledStart");
+
+                    b.ToTable("appointment", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_appointment_interval", "scheduled_end > scheduled_start");
+
+                            t.HasCheckConstraint("ck_appointment_status", "status IN ('Scheduled','CheckedIn','InTreatment','Completed','CheckedOut','Cancelled','NoShow')");
+                        });
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Scheduling.AppointmentStatusEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("appointment_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<Guid>("ChangedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("changed_by_id");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("new_status");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("previous_status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId");
+
+                    b.HasIndex("ChangedById");
+
+                    b.ToTable("appointment_status_event", (string)null);
+                });
+
             modelBuilder.Entity("DentalPMS.Api.Features.Scheduling.ResourceAvailability", b =>
                 {
                     b.Property<Guid>("Id")
@@ -650,6 +800,45 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("resource_availability", null, t =>
                         {
                             t.HasCheckConstraint("ck_resource_availability_interval", "local_end > local_start");
+                        });
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Scheduling.ResourceReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AppointmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("appointment_id");
+
+                    b.Property<DateTimeOffset>("EndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_at");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
+
+                    b.Property<DateTimeOffset>("StartAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId");
+
+                    b.HasIndex("ResourceId");
+
+                    b.ToTable("resource_reservation", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_reservation_interval", "end_at > start_at");
                         });
                 });
 
@@ -1087,8 +1276,75 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.Navigation("Staff");
                 });
 
+            modelBuilder.Entity("DentalPMS.Api.Features.Scheduling.Appointment", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Practice.AppointmentType", null)
+                        .WithMany()
+                        .HasForeignKey("AppointmentTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Practice.Operatory", null)
+                        .WithMany()
+                        .HasForeignKey("OperatoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalPMS.Api.Features.Patients.Patient", null)
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalPMS.Api.Features.Practice.Provider", null)
+                        .WithMany()
+                        .HasForeignKey("ProviderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Scheduling.AppointmentStatusEvent", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Scheduling.Appointment", null)
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DentalPMS.Api.Features.Scheduling.ResourceAvailability", b =>
                 {
+                    b.HasOne("DentalPMS.Api.Infrastructure.Persistence.SchedulableResource", null)
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Scheduling.ResourceReservation", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Scheduling.Appointment", null)
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DentalPMS.Api.Infrastructure.Persistence.SchedulableResource", null)
                         .WithMany()
                         .HasForeignKey("ResourceId")

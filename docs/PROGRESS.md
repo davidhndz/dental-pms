@@ -51,3 +51,23 @@ S02 is the next proposed sprint, covering practice configuration and the patient
 A01 now has evidence for registration, search and persisted patient records. Booking completes its acceptance scenario in S03. A09 still requires a clinical signing attempt, and A10 still requires the complete P0 workflow. All formal phase gates remain NOT RUN.
 
 **Next** S03, resource-backed appointment booking and visit statuses.
+
+## S03 — Scheduling and visit lifecycle
+
+**Status** Complete locally. The demo is running on [localhost:8080](http://localhost:8080).
+
+| Task | Evidence |
+| --- | --- |
+| 03.01 — Appointment and reservation schema | Compose applied the migration with PostgreSQL's `btree_gist` exclusion constraint. A PostgreSQL test verified that an overlapping insert fails even outside the booking handler. |
+| 03.02 — Booking and resource availability | Tests covered patient, provider, and operatory overlap, adjacent slots, competing requests, closed hours, a repeated daylight-saving hour, and atomic rollback when rescheduling fails. Configuration edits reject conflicts with upcoming appointments. |
+| 03.03 — Visit lifecycle | The assigned clinical provider starts and completes the visit. Tests verified authorization, actual timestamps, checkout, and capacity release on cancellation. |
+| 03.04 — Daily calendar | FullCalendar renders in the practice timezone with provider and operatory filters, slot selection, and booking and rescheduling forms. Chromium verified that the booking form retains input after a conflict. |
+| 03.05 — Patient flow and appointment history | Chromium covered registration, booking, check-in, treatment, checkout, and viewing the persisted visit from the patient's profile. The first scheduling migration seeded ordinary demo appointments. |
+
+### Verification and next sprint
+
+- .NET formatting and Release build passed. The PostgreSQL suite covered 16 cases, including 6 added for scheduling. Frontend lint, formatting, type check, 2 Vitest tests, and production build passed.
+- All 6 Chromium scenarios passed on the Compose demo. The browser suite exposed a calendar read-query translation issue that was fixed and covered in the PostgreSQL suite. Vite still reports the upstream Zod annotation warnings.
+- The user authorized High effort for the transaction and concurrency work. Light is sufficient for routine UI work. Account usage limits and hosted CI results remain unavailable.
+
+S03 supplied candidate evidence for A01–A03. Final P0 gate verification remains in S07. S04 covers the dental chart and treatment planning, including linking and releasing accepted treatment items when appointments are scheduled or cancelled.

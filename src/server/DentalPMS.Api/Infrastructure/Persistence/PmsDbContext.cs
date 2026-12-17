@@ -24,6 +24,9 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<ProcedureCatalogItem> Procedures => Set<ProcedureCatalogItem>();
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<MedicalHistoryEntry> MedicalHistory => Set<MedicalHistoryEntry>();
+    public DbSet<Appointment> Appointments => Set<Appointment>();
+    public DbSet<AppointmentStatusEvent> AppointmentEvents => Set<AppointmentStatusEvent>();
+    public DbSet<ResourceReservation> Reservations => Set<ResourceReservation>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -53,6 +56,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         });
         builder.MapPractice();
         builder.MapAvailability();
+        builder.MapAppointments();
         builder.MapProcedures();
         builder.MapPatients();
     }

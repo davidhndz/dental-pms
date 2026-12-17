@@ -1,0 +1,94 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function signIn(page: Page, username: string) {
+  await page.goto("/login");
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password").fill(process.env.PMS_DEMO_PASSWORD ?? "DentalDemo!2026");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Patients", exact: true })).toBeVisible();
+}
+
+async function signOut(page: Page) {
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Staff sign in" })).toBeVisible();
+}
+
+test("staff book a patient, keep the form on conflict, and complete the visit handoff", async ({ page }) => {
+  await signIn(page, "frontdesk");
+  const lastName = `Schedule${Date.now()}`;
+  await page.getByRole("link", { name: "Register patient" }).click();
+  await page.getByLabel("First name").fill("Cameron");
+  await page.getByLabel("Last name").fill(lastName);
+  await page.getByLabel("Date of birth").fill("1992-04-10");
+  await page.getByRole("button", { name: "Register patient" }).click();
+  await expect(page.getByRole("heading", { name: `Cameron ${lastName}` })).toBeVisible();
+  await page.getByRole("link", { name: "Book appointment" }).click();
+  const optionResponse = await page.request.get("/api/v1/scheduling/options");
+  expect(optionResponse.ok()).toBeTruthy();
+  const schedule = await optionResponse.json();
+  const day = new Date(`${schedule.today}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 8 - day.getUTCDay());
+  let date = day.toISOString().slice(0, 10);
+  for (let attempt = 0; attempt < 8; attempt++) {
+    date = day.toISOString().slice(0, 10);
+    const next = new Date(day);
+    next.setUTCDate(day.getUTCDate() + 1);
+    const query = new URLSearchParams({ from: day.toISOString(), to: next.toISOString() });
+    const availability = await page.request.get(`/api/v1/appointments?${query}`);
+    expect(availability.ok()).toBeTruthy();
+    if ((await availability.json()).items.length === 0) break;
+    day.setUTCDate(day.getUTCDate() + 7);
+  }
+
+  const editor = page.getByRole("heading", { name: "Book appointment", exact: true });
+  await expect(editor).toBeVisible();
+  await page.locator("#schedule-provider").selectOption({ label: "Dr. Morgan Ellis" });
+  await page.locator("#schedule-operatory").selectOption({ label: "Operatory 1" });
+  await page.locator("#schedule-type").selectOption({ label: "Exam" });
+  await expect(page.getByLabel("Duration (minutes)")).toHaveValue("30");
+  await page.getByLabel("Start time").fill(`${date}T13:00`);
+  await page.getByRole("button", { name: "Save appointment" }).click();
+  await expect(page.getByText("Appointment booked.")).toBeVisible();
+
+  const flow = page.getByRole("region", { name: "Appointment and patient flow list" });
+  const name = `Cameron ${lastName}`;
+  await page.getByRole("button", { name: "Book appointment", exact: true }).click();
+  await page.getByLabel("Find a patient").fill(lastName);
+  await page.getByRole("button", { name: "Find patient" }).click();
+  await page.getByRole("button", { name: new RegExp(`^${name} · P-`) }).click();
+  await page.locator("#schedule-provider").selectOption({ label: "Dr. Morgan Ellis" });
+  await page.locator("#schedule-operatory").selectOption({ label: "Operatory 1" });
+  await page.locator("#schedule-type").selectOption({ label: "Exam" });
+  await page.getByLabel("Start time").fill(`${date}T13:00`);
+  await page.getByRole("button", { name: "Save appointment" }).click();
+  await expect(page.getByRole("alert")).toContainText("already has an appointment");
+  await expect(page.getByLabel("Start time")).toHaveValue(`${date}T13:00`);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await flow.getByRole("button", { name }).click();
+  await page.getByRole("button", { name: "Check in", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Selected appointment" })).toContainText("Checked in");
+  await expect(page.getByRole("button", { name: "Start visit" })).toHaveCount(0);
+
+  await signOut(page);
+  await signIn(page, "provider");
+  await page.goto(`/schedule?date=${date}`);
+  await flow.getByRole("button", { name }).click();
+  await page.getByRole("button", { name: "Start visit" }).click();
+  await page.getByRole("button", { name: "Complete visit" }).click();
+  await expect(page.getByRole("region", { name: "Selected appointment" })).toContainText("Completed");
+
+  await signOut(page);
+  await signIn(page, "frontdesk");
+  await page.goto(`/schedule?date=${date}`);
+  await flow.getByRole("button", { name }).click();
+  await page.getByRole("button", { name: "Check out", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Selected appointment" })).toContainText("Checked out");
+  await page.getByRole("link", { name: "Open patient profile" }).click();
+  await page.getByRole("button", { name: "Appointments", exact: true }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Appointment history" })
+      .or(page.getByRole("heading", { name: "Appointment history" })),
+  ).toBeVisible();
+  await expect(page.getByText(/Dr\. Morgan Ellis · Operatory 1 · Checked out/)).toBeVisible();
+});

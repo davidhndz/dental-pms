@@ -34,7 +34,7 @@ public sealed class PmsTestHost : IAsyncLifetime
         await using var scope = Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         await services.GetRequiredService<PmsDbContext>().Database.MigrateAsync();
-        await DemoSeed.ApplyAsync(services, Password, CancellationToken.None);
+        await DemoSeed.ApplyAsync(services, Password, CancellationToken.None, seedSchedule: false);
     }
 
     public async Task DisposeAsync()

@@ -136,8 +136,14 @@ internal static class PatientEndpoints
             return ApiProblem.Stale(context);
         }
 
+        var now = clock.GetUtcNow();
+        if (await BookingConfiguration.UpcomingFor(database, patient.ResourceId, now).AnyAsync(cancellationToken))
+        {
+            return BookingConfiguration.HasBookings(context);
+        }
+
         patient.Deactivate();
-        patient.MarkChanged(ApiProblem.ActorId(context), clock.GetUtcNow());
+        patient.MarkChanged(ApiProblem.ActorId(context), now);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Results.NoContent();

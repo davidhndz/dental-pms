@@ -14,7 +14,8 @@ public static class DemoSeed
         new("provider2", "Clinical Provider Two", StaffRoles.ClinicalProvider, 4)
     ];
 
-    public static async Task ApplyAsync(IServiceProvider services, string password, CancellationToken cancellationToken)
+    public static async Task ApplyAsync(
+        IServiceProvider services, string password, CancellationToken cancellationToken, bool seedSchedule = true)
     {
         var database = services.GetRequiredService<PmsDbContext>();
         var users = services.GetRequiredService<UserManager<ApplicationUser>>();
@@ -54,6 +55,11 @@ public static class DemoSeed
         }
 
         await PracticeDemoSeed.ApplyAsync(database, clock, cancellationToken);
+        if (seedSchedule)
+        {
+            await SchedulingDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
     }
 

@@ -37,6 +37,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
 builder.Services.AddScoped<StaffCookieEvents>();
 builder.Services.AddScoped<StaffSessionService>();
 builder.Services.AddScoped<ResourceRegistry>();
+builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<VisitService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.ConfigureApplicationCookie(options =>
 {
@@ -150,6 +152,7 @@ api.MapStaffAuth();
 api.MapPracticeEndpoints();
 api.MapProcedureCatalog();
 api.MapPatientEndpoints();
+api.MapScheduling();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
 app.MapGet("/health/ready", async (PmsDbContext database, CancellationToken cancellationToken) =>

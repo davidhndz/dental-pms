@@ -97,6 +97,12 @@ internal static class StaffAdministration
                 return ApiProblem.Invalid(context, "Your account must remain an active administrator.");
             }
 
+            if (!request.Active && await BookingConfiguration.UpcomingFor(database, staff.ResourceId, now)
+                .AnyAsync(cancellationToken))
+            {
+                return BookingConfiguration.HasBookings(context);
+            }
+
             if (request.Role != StaffRoles.ClinicalProvider &&
                 await database.Providers.AnyAsync(provider => provider.StaffId == id && provider.Active, cancellationToken))
             {

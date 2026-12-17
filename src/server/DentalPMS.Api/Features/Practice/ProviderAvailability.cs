@@ -27,6 +27,8 @@ internal static class ProviderAvailability
         }
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT id FROM practice WHERE id = {PracticeProfile.SingletonId} FOR SHARE", cancellationToken);
         await resources.LockAsync(id, cancellationToken);
         var provider = await database.Providers.SingleOrDefaultAsync(item => item.Staff.ResourceId == id, cancellationToken);
         if (provider is null)
@@ -37,6 +39,16 @@ internal static class ProviderAvailability
         if (provider.Version != request.ExpectedVersion)
         {
             return ApiProblem.Stale(context);
+        }
+
+        var now = clock.GetUtcNow();
+        var timezone = await database.Practice.Select(item => item.Timezone).SingleAsync(cancellationToken);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(timezone);
+        var upcoming = await BookingConfiguration.UpcomingFor(database, id, now).ToListAsync(cancellationToken);
+        if (upcoming.Any(item => !ScheduleTime.Covers(request.Hours, item.ScheduledStart, item.ScheduledEnd, zone) ||
+            exceptions.Any(period => period.StartAt < item.ScheduledEnd && period.EndAt > item.ScheduledStart)))
+        {
+            return BookingConfiguration.HasBookings(context);
         }
 
         database.ResourceAvailability.RemoveRange(await database.ResourceAvailability.Where(hours => hours.ResourceId == id)
@@ -52,7 +64,7 @@ internal static class ProviderAvailability
             LocalEnd = hours.LocalEnd
         }));
         database.ResourceUnavailability.AddRange(exceptions);
-        provider.MarkChanged(ApiProblem.ActorId(context), clock.GetUtcNow());
+        provider.MarkChanged(ApiProblem.ActorId(context), now);
         await database.SaveChangesAsync(cancellationToken);
         var response = await ReadAsync(id, provider.Version, database, cancellationToken);
         await transaction.CommitAsync(cancellationToken);

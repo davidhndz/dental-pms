@@ -3,6 +3,12 @@ import { ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../../lib/http';
+import {
+  AppointmentLink,
+  PatientAppointments,
+  usePatientAppointments,
+} from '../scheduling/PatientAppointments';
+import { getScheduleOptions } from '../scheduling/schedule-api';
 import { MedicalHistoryPanel } from './MedicalHistoryPanel';
 import { PatientForm } from './PatientForm';
 import { deactivatePatient, getPatient, loadMedicalHistory, type Patient } from './patient-api';
@@ -45,7 +51,12 @@ export function PatientProfilePage({ edit = false }: { edit?: boolean }) {
 }
 
 function PatientOverview({ patient }: { patient: Patient }) {
-  const [medical, setMedical] = useState(false);
+  const [tab, setTab] = useState<'Overview' | 'Medical history' | 'Appointments'>('Overview');
+  const appointments = usePatientAppointments(patient.id);
+  const schedule = useQuery({
+    queryKey: ['schedule-options'],
+    queryFn: ({ signal }) => getScheduleOptions(signal),
+  });
   const [confirming, setConfirming] = useState(false);
   const queryClient = useQueryClient();
   const history = useQuery({
@@ -103,7 +114,7 @@ function PatientOverview({ patient }: { patient: Patient }) {
                 {alert.text}
               </p>
             ))}
-            <button className="text-button" onClick={() => setMedical(true)}>
+            <button className="text-button" onClick={() => setTab('Medical history')}>
               Open medical history
             </button>
           </div>
@@ -115,25 +126,44 @@ function PatientOverview({ patient }: { patient: Patient }) {
         </p>
       )}
       <nav aria-label="Patient workspace" className="workspace-tabs">
-        <button
-          className={!medical ? 'selected' : ''}
-          aria-pressed={!medical}
-          onClick={() => setMedical(false)}
-        >
-          Overview
-        </button>
-        <button
-          className={medical ? 'selected' : ''}
-          aria-pressed={medical}
-          onClick={() => setMedical(true)}
-        >
-          Medical history
-        </button>
+        {(['Overview', 'Medical history', 'Appointments'] as const).map((label) => (
+          <button
+            key={label}
+            className={tab === label ? 'selected' : ''}
+            aria-pressed={tab === label}
+            onClick={() => setTab(label)}
+          >
+            {label}
+          </button>
+        ))}
       </nav>
-      {medical ? (
+      {tab === 'Medical history' ? (
         <MedicalHistoryPanel patient={patient} />
+      ) : tab === 'Appointments' ? (
+        <PatientAppointments patientId={patient.id} active={patient.active} />
       ) : (
         <section className="surface form-surface">
+          <div className="section-heading">
+            <h2>Next appointment</h2>
+            {patient.active && (
+              <Link className="secondary-button" to={`/schedule?patient=${patient.id}`}>
+                Book appointment
+              </Link>
+            )}
+          </div>
+          {appointments.isPending && <p role="status">Loading next appointment…</p>}
+          {appointments.isError && (
+            <p className="error" role="alert">
+              Unable to check the next appointment.
+            </p>
+          )}
+          {appointments.data &&
+            (appointments.data.next && schedule.data ? (
+              <AppointmentLink item={appointments.data.next} timezone={schedule.data.timezone} />
+            ) : !appointments.data.next ? (
+              <p className="muted">No upcoming appointment.</p>
+            ) : null)}
+          <hr className="profile-divider" />
           <h2>Patient details</h2>
           <dl className="detail-grid">
             {fields.map(([label, value]) => (

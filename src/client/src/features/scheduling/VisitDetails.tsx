@@ -1,0 +1,147 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import { ApiError } from '../../lib/http';
+import {
+  changeVisit,
+  type Appointment,
+  type ScheduleOptions,
+  type VisitAction,
+} from './schedule-api';
+import { displayAppointmentDate, displayTime, statusLabel } from './schedule-time';
+
+export function VisitDetails({
+  item,
+  options,
+  edit,
+  close,
+}: {
+  item: Appointment;
+  options: ScheduleOptions;
+  edit: () => void;
+  close: () => void;
+}) {
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: ({ action, reason }: { action: VisitAction; reason?: string }) =>
+      changeVisit(item, action, reason),
+    onSuccess: async () => {
+      setConfirmCancel(false);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+        queryClient.invalidateQueries({ queryKey: ['patient-appointments'] }),
+      ]);
+    },
+  });
+  const assigned = options.clinicalProviderId === item.providerId;
+  const available: [VisitAction, string][] = [];
+  if (item.status === 'Scheduled')
+    available.push(['check-in', 'Check in'], ['no-show', 'Mark no show']);
+  if (item.status === 'CheckedIn' && assigned) available.push(['start', 'Start visit']);
+  if (item.status === 'InTreatment' && assigned) available.push(['complete', 'Complete visit']);
+  if (item.status === 'Completed') available.push(['check-out', 'Check out']);
+  const times = [
+    ['Arrived', item.actualArrival],
+    ['Started', item.actualStart],
+    ['Ended', item.actualEnd],
+    ['Checked out', item.actualCheckout],
+  ];
+
+  function cancel(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const reason = new FormData(event.currentTarget).get('reason');
+    mutation.mutate({ action: 'cancel', reason: typeof reason === 'string' ? reason : undefined });
+  }
+
+  return (
+    <section className="surface form-surface scheduling-editor" aria-label="Selected appointment">
+      <div className="section-heading">
+        <h2>{item.patientName}</h2>
+        <button className="secondary-button" onClick={close}>
+          Close visit
+        </button>
+      </div>
+      <p>
+        <strong>{statusLabel[item.status]}</strong> · {item.appointmentTypeName}
+      </p>
+      <p className="muted">
+        {displayAppointmentDate(item.scheduledStart, options.timezone)}
+        {' – '}
+        {displayTime(item.scheduledEnd, options.timezone)} · {item.providerName} ·{' '}
+        {item.operatoryName}
+      </p>
+      <Link className="text-button" to={`/patients/${item.patientId}`}>
+        Open patient profile
+      </Link>
+      {times.some(([, value]) => value) && (
+        <dl className="detail-grid">
+          {times.map(
+            ([label, value]) =>
+              value && (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{displayAppointmentDate(value, options.timezone)}</dd>
+                </div>
+              ),
+          )}
+        </dl>
+      )}
+      {item.cancellationReason && (
+        <p className="record-text">Cancellation reason: {item.cancellationReason}</p>
+      )}
+      {(item.status === 'CheckedIn' || item.status === 'InTreatment') && !assigned && (
+        <p className="muted">The assigned provider manages treatment for this visit.</p>
+      )}
+      {mutation.isError && (
+        <p className="error" role="alert">
+          {mutation.error instanceof ApiError
+            ? mutation.error.message
+            : 'Unable to update the visit.'}
+        </p>
+      )}
+      <div className="inline-actions visit-actions">
+        {available.map(([action, label]) => (
+          <button
+            className="secondary-button"
+            key={action}
+            disabled={mutation.isPending}
+            onClick={() => mutation.mutate({ action })}
+          >
+            {label}
+          </button>
+        ))}
+        {item.status === 'Scheduled' && (
+          <button className="secondary-button" onClick={edit}>
+            Reschedule
+          </button>
+        )}
+        {(item.status === 'Scheduled' || item.status === 'CheckedIn') && !confirmCancel && (
+          <button className="text-button danger-text" onClick={() => setConfirmCancel(true)}>
+            Cancel appointment
+          </button>
+        )}
+      </div>
+      {confirmCancel && (
+        <form className="sub-form" onSubmit={cancel}>
+          <div className="field">
+            <label htmlFor="cancel-reason">Reason (optional)</label>
+            <input id="cancel-reason" name="reason" maxLength={200} />
+          </div>
+          <div className="inline-actions">
+            <button className="danger-button" disabled={mutation.isPending}>
+              Confirm cancellation
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => setConfirmCancel(false)}
+            >
+              Keep appointment
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

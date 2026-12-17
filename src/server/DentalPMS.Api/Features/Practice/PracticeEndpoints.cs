@@ -1,4 +1,5 @@
 using DentalPMS.Api.Features.Auth;
+using DentalPMS.Api.Features.Scheduling;
 using DentalPMS.Api.Infrastructure.Persistence;
 using DentalPMS.Api.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -56,6 +57,9 @@ public static class PracticeEndpoints
             return ApiProblem.Invalid(context, "Enter a valid practice name, IANA timezone, contact details and non-overlapping hours.");
         }
 
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT id FROM practice WHERE id = {PracticeProfile.SingletonId} FOR UPDATE", cancellationToken);
         var practice = await database.Practice.SingleOrDefaultAsync(cancellationToken);
         if (practice is null)
         {
@@ -67,11 +71,35 @@ public static class PracticeEndpoints
             return ApiProblem.Stale(context);
         }
 
+        var now = clock.GetUtcNow();
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(request.Timezone.Trim());
+        var upcoming = await BookingConfiguration.Upcoming(database, now).ToListAsync(cancellationToken);
+        if (upcoming.Any(item => !ScheduleTime.Covers(request.Hours, item.ScheduledStart, item.ScheduledEnd, zone)))
+        {
+            return BookingConfiguration.HasBookings(context);
+        }
+
+        if (request.Timezone.Trim() != practice.Timezone && upcoming.Count > 0)
+        {
+            var providerIds = upcoming.Select(item => item.ProviderId).Distinct().ToArray();
+            var providerHours = await (from provider in database.Providers
+                                       join hours in database.ResourceAvailability on provider.Staff.ResourceId equals hours.ResourceId
+                                       where providerIds.Contains(provider.Id)
+                                       select new { provider.Id, hours.DayOfWeek, hours.LocalStart, hours.LocalEnd })
+                .ToListAsync(cancellationToken);
+            var byProvider = providerHours.ToLookup(item => item.Id,
+                item => new WeeklyHours(item.DayOfWeek, item.LocalStart, item.LocalEnd));
+            if (upcoming.Any(item => !ScheduleTime.Covers(byProvider[item.ProviderId], item.ScheduledStart, item.ScheduledEnd, zone)))
+            {
+                return BookingConfiguration.HasBookings(context);
+            }
+        }
+
         practice.Name = request.Name.Trim();
         practice.Timezone = request.Timezone.Trim();
         practice.Phone = FieldValues.TrimmedOrNull(request.Phone);
         practice.Email = FieldValues.TrimmedOrNull(request.Email);
-        practice.MarkChanged(ApiProblem.ActorId(context), clock.GetUtcNow());
+        practice.MarkChanged(ApiProblem.ActorId(context), now);
         database.PracticeHours.RemoveRange(await database.PracticeHours.ToListAsync(cancellationToken));
         database.PracticeHours.AddRange(request.Hours.Select(period => new PracticeHours
         {
@@ -82,6 +110,7 @@ public static class PracticeEndpoints
             LocalEnd = period.LocalEnd
         }));
         await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Results.Ok(ToResponse(practice, request.Hours));
     }
 

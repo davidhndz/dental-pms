@@ -31,6 +31,7 @@ export function StaffShell({ session }: { session: StaffSession }) {
         </NavLink>
         <nav className="primary-nav" aria-label="Primary navigation">
           <NavLink to="/patients">Patients</NavLink>
+          <NavLink to="/schedule">Schedule</NavLink>
           {session.roles.includes('Administrator') && <NavLink to="/settings">Settings</NavLink>}
         </nav>
         <div className="session-controls">

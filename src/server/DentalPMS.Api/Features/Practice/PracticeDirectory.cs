@@ -100,9 +100,15 @@ internal static class PracticeDirectory
             return ApiProblem.Invalid(context, "An active provider must retain its active clinical staff account.");
         }
 
+        var now = clock.GetUtcNow();
+        if (!request.Active && await BookingConfiguration.UpcomingFor(database, resourceId.Value, now).AnyAsync(cancellationToken))
+        {
+            return BookingConfiguration.HasBookings(context);
+        }
+
         provider.DisplayName = request.DisplayName.Trim();
         provider.Active = request.Active;
-        provider.MarkChanged(ApiProblem.ActorId(context), clock.GetUtcNow());
+        provider.MarkChanged(ApiProblem.ActorId(context), now);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Results.Ok(ProviderResponseFor(provider));
@@ -163,10 +169,16 @@ internal static class PracticeDirectory
             return ApiProblem.Stale(context);
         }
 
+        var now = clock.GetUtcNow();
+        if (!request.Active && await BookingConfiguration.UpcomingFor(database, room.ResourceId, now).AnyAsync(cancellationToken))
+        {
+            return BookingConfiguration.HasBookings(context);
+        }
+
         room.Name = request.Name.Trim();
         room.Active = request.Active;
         room.Resource.Active = request.Active;
-        room.MarkChanged(ApiProblem.ActorId(context), clock.GetUtcNow());
+        room.MarkChanged(ApiProblem.ActorId(context), now);
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Results.Ok(OperatoryResponseFor(room));

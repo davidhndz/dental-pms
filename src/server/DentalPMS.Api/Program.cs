@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using DentalPMS.Api.Features.Auth;
 using DentalPMS.Api.Features.Billing;
 using DentalPMS.Api.Features.Clinical;
+using DentalPMS.Api.Features.Dashboard;
 using DentalPMS.Api.Features.Patients;
 using DentalPMS.Api.Features.Practice;
 using DentalPMS.Api.Features.Scheduling;
@@ -44,6 +45,7 @@ builder.Services.AddScoped<VisitService>();
 builder.Services.AddScoped<TreatmentBooking>();
 builder.Services.AddScoped<TreatmentDecisions>();
 builder.Services.AddScoped<ProcedureCompletion>();
+builder.Services.AddScoped<VisitNoteService>();
 builder.Services.AddScoped<LedgerPosting>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.ConfigureApplicationCookie(options =>
@@ -161,9 +163,11 @@ api.MapProcedureCatalog();
 api.MapPatientEndpoints();
 api.MapScheduling();
 api.MapChartEndpoints();
+api.MapVisitNoteEndpoints();
 api.MapTreatmentEndpoints();
 api.MapProcedureCompletion();
 api.MapLedgerEndpoints();
+api.MapDashboard();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
 app.MapGet("/health/ready", async (PmsDbContext database, CancellationToken cancellationToken) =>

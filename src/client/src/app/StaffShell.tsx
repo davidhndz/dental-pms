@@ -30,6 +30,7 @@ export function StaffShell({ session }: { session: StaffSession }) {
           <HeartPulse size={22} aria-hidden="true" /> Dental PMS
         </NavLink>
         <nav className="primary-nav" aria-label="Primary navigation">
+          <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/patients">Patients</NavLink>
           <NavLink to="/schedule">Schedule</NavLink>
           <NavLink to="/treatments">Treatments</NavLink>

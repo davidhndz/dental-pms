@@ -67,7 +67,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
         }
       : null,
   );
-  const [selectedId, setSelected] = useState<string | null>(null);
+  const [selectedId, setSelected] = useState<string | null>(() => params.get('visit'));
   const [message, setMessage] = useState('');
   const range = {
     from: day.toISO() ?? '',

@@ -62,13 +62,7 @@ internal static class TreatmentEndpoints
         }
 
         const int pageSize = 50;
-        var rows = await (from item in database.TreatmentItems.AsNoTracking()
-                          join patient in database.Patients on item.Plan.PatientId equals patient.Id
-                          where item.Status == TreatmentStatus.Accepted && patient.Active &&
-                              (patientId == null || patient.Id == patientId)
-                          orderby item.UpdatedAt descending, item.Id
-                          select new TreatmentWorklistItem(item.Id, patient.Id, patient.FirstName + " " + patient.LastName,
-                              item.ProcedureName, item.DurationMinutes))
+        var rows = await TreatmentWorklist.Query(database, patientId)
             .Skip((page - 1) * pageSize).Take(pageSize + 1).ToListAsync(cancellationToken);
         return Results.Ok(new { items = rows.Take(pageSize), hasMore = rows.Count > pageSize });
     }

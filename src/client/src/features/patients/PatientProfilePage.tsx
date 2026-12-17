@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../../lib/http';
 import { canRecordPayments, loadSession, STAFF_SESSION_KEY } from '../auth/staff-session';
+import { VisitNotesPanel } from '../notes/VisitNotesPanel';
+import { getLedger, usd } from '../billing/ledger-api';
 import { LedgerPanel } from '../billing/LedgerPanel';
 import { ChartPanel, type ChartTreatment } from '../clinical/ChartPanel';
 import { TreatmentPanel } from '../treatments/TreatmentPanel';
@@ -57,13 +59,30 @@ export function PatientProfilePage({ edit = false }: { edit?: boolean }) {
 function PatientOverview({ patient }: { patient: Patient }) {
   const [params] = useSearchParams();
   const [tab, setTab] = useState<
-    'Overview' | 'Medical history' | 'Appointments' | 'Dental chart' | 'Treatments' | 'Billing'
-  >(() => (params.get('tab') === 'billing' ? 'Billing' : 'Overview'));
+    | 'Overview'
+    | 'Medical history'
+    | 'Appointments'
+    | 'Dental chart'
+    | 'Treatments'
+    | 'Notes'
+    | 'Billing'
+  >(() =>
+    params.get('tab') === 'billing'
+      ? 'Billing'
+      : params.get('tab') === 'notes'
+        ? 'Notes'
+        : 'Overview',
+  );
   const session = useQuery({
     queryKey: STAFF_SESSION_KEY,
     queryFn: ({ signal }) => loadSession(signal),
   });
   const billing = canRecordPayments(session.data);
+  const ledger = useQuery({
+    queryKey: ['ledger', patient.id, 1],
+    queryFn: ({ signal }) => getLedger(patient.id, 1, signal),
+    enabled: billing && tab === 'Overview',
+  });
   const [source, setSource] = useState<ChartTreatment>();
   const appointments = usePatientAppointments(patient.id);
   const schedule = useQuery({
@@ -147,10 +166,11 @@ function PatientOverview({ patient }: { patient: Patient }) {
             'Appointments',
             'Dental chart',
             'Treatments',
+            'Notes',
             'Billing',
           ] as const
         )
-          .filter((label) => label !== 'Dental chart' || clinical)
+          .filter((label) => (label !== 'Dental chart' && label !== 'Notes') || clinical)
           .filter((label) => label !== 'Billing' || billing)
           .map((label) => (
             <button
@@ -186,6 +206,12 @@ function PatientOverview({ patient }: { patient: Patient }) {
           clinical={clinical}
           source={source}
         />
+      ) : tab === 'Notes' && clinical ? (
+        <VisitNotesPanel
+          patientId={patient.id}
+          appointmentId={params.get('visit') ?? undefined}
+          timezone={schedule.data?.timezone ?? 'UTC'}
+        />
       ) : tab === 'Billing' && billing ? (
         <LedgerPanel patientId={patient.id} timezone={schedule.data?.timezone} />
       ) : (
@@ -210,6 +236,28 @@ function PatientOverview({ patient }: { patient: Patient }) {
             ) : !appointments.data.next ? (
               <p className="muted">No upcoming appointment.</p>
             ) : null)}
+          {billing && (
+            <>
+              <hr className="profile-divider" />
+              <div className="section-heading">
+                <h2>Account balance</h2>
+                <button className="text-button" onClick={() => setTab('Billing')}>
+                  View ledger
+                </button>
+              </div>
+              {ledger.data && (
+                <p>
+                  <strong>{usd(ledger.data.balance)}</strong>
+                </p>
+              )}
+              {ledger.isPending && <p role="status">Loading account balance…</p>}
+              {ledger.isError && (
+                <p className="error" role="alert">
+                  Unable to load the account balance.
+                </p>
+              )}
+            </>
+          )}
           <hr className="profile-divider" />
           <h2>Patient details</h2>
           <dl className="detail-grid">

@@ -8,6 +8,11 @@ import { PatientListPage } from '../features/patients/PatientListPage';
 import { SettingsPage } from '../features/practice/SettingsPage';
 import { StaffShell } from './StaffShell';
 
+const DashboardPage = lazy(() =>
+  import('../features/dashboard/DashboardPage').then((module) => ({
+    default: module.DashboardPage,
+  })),
+);
 const SchedulePage = lazy(() =>
   import('../features/scheduling/SchedulePage').then((module) => ({
     default: module.SchedulePage,
@@ -68,6 +73,7 @@ export function App() {
           }
         >
           <Route index element={<Navigate to="/patients" replace />} />
+          <Route path="dashboard" element={<DashboardPage />} />
           <Route path="patients" element={<PatientListPage />} />
           <Route path="patients/new" element={<PatientForm />} />
           <Route path="patients/:id" element={<PatientProfilePage />} />

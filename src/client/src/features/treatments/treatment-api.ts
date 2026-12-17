@@ -113,6 +113,7 @@ export async function invalidateTreatment(client: QueryClient, patientId: string
     client.invalidateQueries({ queryKey: treatmentKeys.worklist }),
     client.invalidateQueries({ queryKey: ['chart', patientId] }),
     client.invalidateQueries({ queryKey: ['appointments'] }),
+    client.invalidateQueries({ queryKey: ['dashboard'] }),
     client.invalidateQueries({ queryKey: ['patient-appointments', patientId] }),
   ]);
 }

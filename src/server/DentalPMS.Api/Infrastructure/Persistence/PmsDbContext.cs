@@ -39,6 +39,9 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<CompletedProcedure> CompletedProcedures => Set<CompletedProcedure>();
     public DbSet<LedgerTransaction> LedgerTransactions => Set<LedgerTransaction>();
 
+    public DbSet<VisitNote> VisitNotes => Set<VisitNote>();
+    public DbSet<VisitNoteAddendum> VisitNoteAddenda => Set<VisitNoteAddendum>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -71,6 +74,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         builder.MapProcedures();
         builder.MapPatients();
         builder.MapChart();
+        builder.MapVisitNotes();
         builder.MapTreatmentPlans();
         builder.MapCompletedProcedures();
         builder.MapLedger();

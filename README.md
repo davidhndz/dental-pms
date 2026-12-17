@@ -1,6 +1,6 @@
 # Dental PMS
 
-A staff-facing dental practice management prototype for one practice. The S05 checkpoint adds performed procedures, clinician-confirmed chart changes, and the patient ledger.
+A staff-facing dental practice management prototype for one practice. The S06 checkpoint adds signed visit notes, a daily dashboard, and a walkthrough from patient registration through payment.
 
 ## Run the demo
 
@@ -27,6 +27,8 @@ In **Schedule**, filter by provider or operatory, select a time or choose **Book
 As `provider`, open a patient's **Dental chart**, mark tooth #30 examined, add a finding, and propose a procedure from that finding. In the patient's **Treatments** tab, record the patient's acceptance. Open the **Treatments** worklist to book the accepted item. Cancelling the appointment or marking it no show releases the treatment to that worklist.
 
 Once a visit is in treatment, the assigned provider can choose **Record procedure** from the visit. If the service is billable, saving completion posts one charge at the recorded fee. Authorized front-desk staff can open **Billing** on the patient profile to record demo payments, make adjustments, or reverse a payment with a reason. A $250 charge and $100 payment result in a $150 balance.
+
+Open **Visit note** from an encounter as its assigned provider. Save the SOAP draft and sign the version you reviewed. The patient’s **Notes** tab shows signed notes and their dated addenda. **Dashboard** shows appointments, patient flow, and accepted treatment awaiting booking. Sign in as `admin` to see production, net collections, and outstanding balances. Iris Wells has a synthetic completed visit with linked chart, note, treatment, and ledger records when a suitable demo slot is available.
 
 Liveness is available at `/health/live`, readiness at `/health/ready`, and the local demo OpenAPI document at `/openapi/v1.json`. `docker compose down` stops the demo and preserves the database and cookie keys in named volumes. To start a separate empty demo, pass a new Compose project name and a free port. `docker compose down --volumes` deletes the data and keys for the selected project. Use it only when intentionally resetting disposable demo data.
 
@@ -62,4 +64,4 @@ npx playwright test
 
 For a local frontend development server, run `npm run dev` in `src/client`. Vite proxies API requests to a backend listening on `http://localhost:5000`. Set `ConnectionStrings__Pms` to a reachable development database and `Demo__LoopbackHttp=true` for local HTTP. Run `dotnet run --project src/server/DentalPMS.Api -- --migrate` from the repository root to apply migrations. Set `Demo__Password` for that process if you want synthetic staff seeded. Run the API without `--migrate` to serve requests.
 
-See [progress](docs/PROGRESS.md), [requirements](docs/DENTAL_PMS_LEAN_REQUIREMENTS.md), and the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for the phase gates. Visit notes and the daily dashboard are in S06.
+See [progress](docs/PROGRESS.md), [requirements](docs/DENTAL_PMS_LEAN_REQUIREMENTS.md), and the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for the phase gates. S07 is the full P0 verification gate.

@@ -649,3 +649,89 @@ td {
 .ledger-balance strong {
   font-size: 1.5rem;
 }
+
+.visit-note-picker {
+  max-width: 32rem;
+}
+
+.visit-note-entry {
+  padding: 1rem 0;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid #d5e1d9;
+}
+
+.dashboard,
+.dashboard-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.dashboard-summary,
+.dashboard-columns {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.dashboard-summary {
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}
+
+.dashboard-columns {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.dashboard-metric {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.9rem 1rem;
+}
+
+.dashboard-metric span {
+  color: #435b55;
+}
+
+.dashboard-metric strong {
+  font-size: 1.45rem;
+}
+
+.dashboard-financial .dashboard-summary {
+  margin-bottom: 0.85rem;
+}
+
+.dashboard-report {
+  min-width: 30rem;
+}
+
+.dashboard-money {
+  display: grid;
+  grid-template-columns: minmax(5rem, 1fr) minmax(6rem, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-track {
+  position: relative;
+  height: 0.65rem;
+  background: linear-gradient(to right, #edf2ef 49%, #a9beb3 49%, #a9beb3 51%, #edf2ef 51%);
+  border-radius: 0.25rem;
+}
+
+.dashboard-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #287461;
+  border-radius: 0.2rem;
+}
+
+.dashboard-bar.collections {
+  background: #3d648c;
+}
+
+@media (max-width: 800px) {
+  .dashboard-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

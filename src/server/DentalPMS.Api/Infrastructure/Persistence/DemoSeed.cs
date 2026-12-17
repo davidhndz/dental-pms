@@ -58,6 +58,7 @@ public static class DemoSeed
         if (seedSchedule)
         {
             await SchedulingDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
+            await WorkflowDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);

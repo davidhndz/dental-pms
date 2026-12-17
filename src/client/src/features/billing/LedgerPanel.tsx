@@ -77,7 +77,10 @@ export function LedgerPanel({ patientId, timezone }: { patientId: string; timezo
           editor={editor}
           close={() => setEditor(null)}
           saved={async (text) => {
-            await queryClient.invalidateQueries({ queryKey: ['ledger', patientId] });
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: ['ledger', patientId] }),
+              queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+            ]);
             setPage(1);
             setEditor(null);
             setMessage(text);

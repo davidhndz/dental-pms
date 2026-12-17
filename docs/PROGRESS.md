@@ -111,3 +111,19 @@ Earlier local browser runs created timestamped synthetic patients in the demo da
 The .NET Release build, 22 PostgreSQL integration cases, frontend lint and formatting, type check, two Vitest cases, and all eight isolated Chromium scenarios passed. The demo database remained separate from browser test data. Hosted CI and account usage limits were unavailable.
 
 S05 supplied candidate evidence for A06 and A08. Final P0 verification remains in S07. S06 adds visit notes and the daily dashboard.
+
+## S06 — Visit notes and daily dashboard
+
+**Status** Complete locally. The [demo](http://localhost:8080/dashboard) upgraded with all 12 active patients and nine prior appointments preserved. The new synthetic workflow seeded one signed note, one completed procedure, and two ledger entries. Rerunning the seed preserved those counts.
+
+| Task | Evidence |
+| --- | --- |
+| 06.01 — SOAP notes and signature protections | PostgreSQL tests covered competing signatures on one draft version, stale and unauthorized signatures, signed-note immutability, visible signed history, and attributed addenda. |
+| 06.02 — Encounter documentation and checkout | The visit links to its note. Authorized providers can review and sign saved SOAP content, and front desk can see the patient balance and open the ledger at checkout. |
+| 06.03 — Dashboard read models | Tests verified the practice-local day across a daylight-saving boundary, production from actual completion, collections net of reversals, positive outstanding balances, and administrator-only financial results. |
+| 06.04 — Dashboard UI | Staff can open schedule entries, waiting and treatment queues, completed visits, and the accepted-treatment worklist. The administrator report shows seven days of production and collections. |
+| 06.05 — Demonstration workflow | Chromium covered registration, booking, check-in, a signed note with a persisted addendum, procedure completion, checkout, payment, and administrator dashboard visibility. |
+
+The .NET Release build, 24 PostgreSQL tests, frontend lint and formatting, type check, two Vitest tests, and nine isolated Chromium scenarios passed. EF found no pending model changes. Hosted CI and account usage telemetry were unavailable.
+
+S06 supplied candidate evidence for A07 and A09. All P0 implementation sprints are complete. S07 is the formal A01–A10 verification gate before any P1 work.

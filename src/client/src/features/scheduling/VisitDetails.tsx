@@ -89,6 +89,17 @@ export function VisitDetails({
       <Link className="text-button" to={`/patients/${item.patientId}`}>
         Open patient profile
       </Link>
+      {!!options.clinicalProviderId &&
+        ['InTreatment', 'Completed', 'CheckedOut'].includes(item.status) && (
+          <p>
+            <Link
+              className="text-button"
+              to={`/patients/${item.patientId}?tab=notes&visit=${item.id}`}
+            >
+              Open visit note
+            </Link>
+          </p>
+        )}
       {canRecordPayments(session.data) &&
         (item.status === 'Completed' || item.status === 'CheckedOut') && (
           <p>

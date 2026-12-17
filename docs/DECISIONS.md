@@ -28,3 +28,10 @@
 - Completion, the optional provider-confirmed finding revision, and the charge are committed together. A zero-fee procedure has no charge. A matching request ID returns the original completion, and a unique treatment-item reference blocks a second completion even with a new request ID.
 - PostgreSQL enforces one charge per procedure, one reversal per payment, valid source amounts, and immutable posted ledger rows. Staff correct the balance with new attributed entries. Ledger API values are decimal strings, and a negative account balance represents a credit.
 - Payments without an explicit date use the recording time. An explicit earlier date is interpreted in the practice timezone, alongside the separate recorded-at timestamp.
+
+## S06 visit notes and dashboard
+
+- Each encounter can have one SOAP note. The assigned active provider drafts and signs it. Active clinicians can read signed notes and append attributed corrections. Draft visibility and edit permissions stay with the author. Signing checks the saved draft version.
+- PostgreSQL rejects changes to signed notes and updates or deletes of addenda. The note remains the original signed record after an addendum. Matching addendum retries return the original correction.
+- The dashboard groups visits, production, and collections by the practice timezone. Production uses actual completion timestamps. Net collections subtract payment reversals by ledger date. Outstanding totals add positive patient balances. Only administrators receive practice-level financial results.
+- The synthetic completed-visit seed uses a separate appointment in a previously open, unreserved slot and stable IDs. It gives the demo a signed note and ledger history while preserving existing records.

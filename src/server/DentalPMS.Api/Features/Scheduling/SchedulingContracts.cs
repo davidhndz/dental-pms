@@ -1,3 +1,5 @@
+using DentalPMS.Api.Features.Practice;
+
 namespace DentalPMS.Api.Features.Scheduling;
 
 public sealed record AppointmentRequest(
@@ -16,7 +18,9 @@ public sealed record AppointmentResponse(
 public sealed record AppointmentTreatmentResponse(Guid Id, string ProcedureName, int DurationMinutes, bool Active);
 
 public sealed record ScheduleOption(Guid Id, string Name);
+public sealed record ProviderOption(Guid Id, string Name, IReadOnlyList<WeeklyHours> Hours);
 public sealed record AppointmentTypeOption(Guid Id, string Name, int DefaultDurationMinutes);
 public sealed record ScheduleOptions(
-    string Timezone, DateOnly Today, IReadOnlyList<ScheduleOption> Providers, IReadOnlyList<ScheduleOption> Operatories,
-    IReadOnlyList<AppointmentTypeOption> AppointmentTypes, Guid? ClinicalProviderId);
+    string Timezone, DateOnly Today, IReadOnlyList<WeeklyHours> PracticeHours, IReadOnlyList<ProviderOption> Providers,
+    IReadOnlyList<ScheduleOption> Operatories, IReadOnlyList<AppointmentTypeOption> AppointmentTypes,
+    Guid? ClinicalProviderId);

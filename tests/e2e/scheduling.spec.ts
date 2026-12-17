@@ -54,7 +54,6 @@ test("staff book a patient, keep the form on conflict, and complete the visit ha
   const name = `Cameron ${lastName}`;
   await page.getByRole("button", { name: "Book appointment", exact: true }).click();
   await page.getByLabel("Find a patient").fill(lastName);
-  await page.getByRole("button", { name: "Find patient" }).click();
   await page.getByRole("button", { name: new RegExp(`^${name} · P-`) }).click();
   await page.locator("#schedule-provider").selectOption({ label: "Dr. Morgan Ellis" });
   await page.locator("#schedule-operatory").selectOption({ label: "Operatory 1" });

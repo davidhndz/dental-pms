@@ -262,6 +262,20 @@ Implement ordinary appointments first. Treatment association and cancellation re
 
 **Hard gate:** If ANY required acceptance is FAIL or NOT RUN, stay on P0. Reassign S08/S09/S10 to core fixes as needed. Show the user an independently runnable core before requesting P1 authorization. Do not mark functional success merely because a screen exists.
 
+### S07a — Calendar and scheduling usability (P0 refinement, user-authorized after the S07 review)
+
+**Dependencies:** S07 gate passed. **SRS:** SCH-01, SCH-02, SCH-04, SCH-06, CFG-02. **SAD:** ADR-05, section 6.3. This sprint refines P0 presentation and interaction only. It adds no P1/P2 scope, keeps S08 reserved for manufacturing, and changes no domain rule: the server remains the only authority for conflicts.
+
+| ID | Task | Exit evidence |
+|---|---|---|
+| 07a.01 | Return practice hours and each provider's weekly availability with the scheduling options | PostgreSQL test of the options payload |
+| 07a.02 | Calendar columns per provider or operatory, hours-bound time axis, shaded closed and unavailable time, provider colors | Chromium shows columns and shaded hours |
+| 07a.03 | Booking and visit details in a side drawer with defaults from the clicked column, slot and filter; type-ahead patient search | Calendar stays visible while booking; existing booking flow passes |
+| 07a.04 | Drag to move (including between columns) and resize, through the existing reschedule endpoint; revert and explain on conflict | Chromium drag moves an appointment; conflict reverts |
+| 07a.05 | Cache the CSRF token in the client and refresh once on rejection | Unit test; mutations make one request |
+
+Deferred: week view and find-next-available, proposed for a later bounded sprint. **Checkpoint:** Demonstrate booking from a clicked slot, a drag between columns, and a rejected drop.
+
 ### S08 — P1 manufacturing foundations (H48–52)
 
 **Dependencies:** P0 gate passed, user approves P1 and usage/time allow completion. **SRS:** PRN-01–08. **SAD:** section 11.

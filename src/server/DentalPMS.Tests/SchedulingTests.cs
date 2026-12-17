@@ -212,6 +212,18 @@ public sealed class SchedulingTests(PmsTestHost host) : IClassFixture<PmsTestHos
         return new AppointmentRequest(Id(7, 1), Id(4, 1), Id(6, 1), Id(9, 1), At(week, 9), null, null, null);
     }
 
+    [Fact]
+    public async Task SchedulingOptions_IncludePracticeAndProviderWeeklyHours()
+    {
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var options = await desk.GetFromJsonAsync<JsonElement>("/api/v1/scheduling/options");
+
+        Assert.NotEmpty(options.GetProperty("practiceHours").EnumerateArray());
+        var providers = options.GetProperty("providers").EnumerateArray().ToList();
+        Assert.NotEmpty(providers);
+        Assert.All(providers, provider => Assert.NotEmpty(provider.GetProperty("hours").EnumerateArray()));
+    }
+
     private static Guid Id(int group, int number)
     {
         return Guid.Parse($"da100000-0000-4000-8{group:x3}-{number:D12}");

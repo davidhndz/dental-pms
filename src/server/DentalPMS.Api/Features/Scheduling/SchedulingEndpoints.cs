@@ -1,4 +1,5 @@
 using DentalPMS.Api.Features.Auth;
+using DentalPMS.Api.Features.Practice;
 using DentalPMS.Api.Infrastructure.Persistence;
 using DentalPMS.Api.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -37,9 +38,19 @@ internal static class SchedulingEndpoints
     {
         var timezone = await database.Practice.Select(item => item.Timezone).SingleAsync(cancellationToken);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(timezone)).DateTime);
-        var providers = await database.Providers.AsNoTracking().Where(item => item.Active && item.Staff.Active)
-            .OrderBy(item => item.DisplayName).Select(item => new ScheduleOption(item.Id, item.DisplayName))
+        var practiceHours = await database.PracticeHours.AsNoTracking().OrderBy(item => item.DayOfWeek)
+            .ThenBy(item => item.LocalStart).Select(item => new WeeklyHours(item.DayOfWeek, item.LocalStart, item.LocalEnd))
             .ToListAsync(cancellationToken);
+        var providerRows = await database.Providers.AsNoTracking().Where(item => item.Active && item.Staff.Active)
+            .OrderBy(item => item.DisplayName).Select(item => new { item.Id, item.DisplayName, item.Staff.ResourceId })
+            .ToListAsync(cancellationToken);
+        var providerHours = await database.ResourceAvailability.AsNoTracking()
+            .Where(item => providerRows.Select(row => row.ResourceId).Contains(item.ResourceId))
+            .OrderBy(item => item.DayOfWeek).ThenBy(item => item.LocalStart)
+            .Select(item => new { item.ResourceId, Hours = new WeeklyHours(item.DayOfWeek, item.LocalStart, item.LocalEnd) })
+            .ToListAsync(cancellationToken);
+        var providers = providerRows.Select(row => new ProviderOption(row.Id, row.DisplayName,
+            providerHours.Where(item => item.ResourceId == row.ResourceId).Select(item => item.Hours).ToList())).ToList();
         var operatories = await database.Operatories.AsNoTracking().Where(item => item.Active).OrderBy(item => item.Name)
             .Select(item => new ScheduleOption(item.Id, item.Name)).ToListAsync(cancellationToken);
         var types = await database.AppointmentTypes.AsNoTracking().Where(item => item.Active).OrderBy(item => item.Name)
@@ -49,7 +60,7 @@ internal static class SchedulingEndpoints
             ? await database.Providers.Where(item => item.StaffId == actor && item.Active && item.Staff.Active)
                 .Select(item => (Guid?)item.Id).SingleOrDefaultAsync(cancellationToken)
             : null;
-        return Results.Ok(new ScheduleOptions(timezone, today, providers, operatories, types, clinicalProviderId));
+        return Results.Ok(new ScheduleOptions(timezone, today, practiceHours, providers, operatories, types, clinicalProviderId));
     }
 
     private static async Task<IResult> ListAsync(

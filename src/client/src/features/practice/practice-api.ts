@@ -11,7 +11,7 @@ export const weekdays = [
   'Sunday',
 ] as const;
 
-const weeklyHours = z.object({
+export const weeklyHours = z.object({
   dayOfWeek: z.enum(weekdays),
   localStart: z.string(),
   localEnd: z.string(),

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { ApiError } from '../../lib/http';
 import { getPatient, searchPatients } from '../patients/patient-api';
@@ -72,16 +72,15 @@ export function AppointmentEditor({
   const treatments = [...linked, ...(choices.data ?? [])];
   const unavailableSelection =
     choices.isSuccess && treatmentIds.some((id) => !treatments.some((item) => item.id === id));
-  const defaultType = options.appointmentTypes[0];
   const { register, handleSubmit, setValue } = useForm<FormValues>({
     defaultValues: {
       providerId: previous?.providerId ?? input.providerId ?? '',
       operatoryId: previous?.operatoryId ?? input.operatoryId ?? '',
-      appointmentTypeId: previous?.appointmentTypeId ?? defaultType?.id ?? '',
+      appointmentTypeId: previous?.appointmentTypeId ?? '',
       localStart: previous ? dateTimeInput(previous.scheduledStart, options.timezone) : input.start,
       durationMinutes: previous
         ? (Date.parse(previous.scheduledEnd) - Date.parse(previous.scheduledStart)) / 60_000
-        : (input.treatmentMinutes ?? defaultType?.defaultDurationMinutes ?? 30),
+        : (input.treatmentMinutes ?? 30),
     },
   });
   const mutation = useMutation({
@@ -204,7 +203,9 @@ export function AppointmentEditor({
                   const type = options.appointmentTypes.find(
                     (item) => item.id === event.target.value,
                   );
-                  if (type) setValue('durationMinutes', type.defaultDurationMinutes);
+                  if (type && !treatmentIds.length) {
+                    setValue('durationMinutes', type.defaultDurationMinutes);
+                  }
                 },
               })}
             >
@@ -300,36 +301,29 @@ export function AppointmentEditor({
 function PatientPicker({ onPick }: { onPick: (patient: { id: string; name: string }) => void }) {
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(input.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [input]);
   const patients = useQuery({
     queryKey: ['patients', 'booking', search],
     queryFn: ({ signal }) => searchPatients(search, false, 1, signal),
-    enabled: !!search,
+    enabled: search.length >= 2,
   });
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSearch(input.trim());
-  }
-
   return (
-    <div>
-      <form className="workspace-form patient-lookup" onSubmit={submit}>
-        <label htmlFor="schedule-patient-search">Find a patient</label>
-        <div className="inline-actions">
-          <input
-            id="schedule-patient-search"
-            type="search"
-            value={input}
-            maxLength={100}
-            onChange={(event) => setInput(event.target.value)}
-            placeholder="Patient name or ID"
-          />
-          <button className="secondary-button" disabled={!input.trim()}>
-            Find patient
-          </button>
-        </div>
-      </form>
-      {search && patients.isPending && <p role="status">Searching…</p>}
+    <div className="patient-lookup">
+      <label htmlFor="schedule-patient-search">Find a patient</label>
+      <input
+        id="schedule-patient-search"
+        type="search"
+        value={input}
+        maxLength={100}
+        autoComplete="off"
+        onChange={(event) => setInput(event.target.value)}
+        placeholder="Type a name or patient ID"
+      />
+      {search.length >= 2 && patients.isPending && <p role="status">Searching…</p>}
       {patients.isError && (
         <p className="error" role="alert">
           Unable to search for patients.
@@ -341,6 +335,7 @@ function PatientPicker({ onPick }: { onPick: (patient: { id: string; name: strin
           {patients.data.items.map((item) => (
             <li key={item.id}>
               <button
+                type="button"
                 className="text-button"
                 onClick={() => onPick({ id: item.id, name: `${item.firstName} ${item.lastName}` })}
               >

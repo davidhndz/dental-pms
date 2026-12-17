@@ -73,6 +73,7 @@ test("chart a finding, propose treatment, then book and release it from the work
   date.setUTCDate(date.getUTCDate() + 15 - date.getUTCDay());
   await page.locator("#schedule-provider").selectOption({ label: "Dr. Morgan Ellis" });
   await page.locator("#schedule-operatory").selectOption({ label: "Operatory 1" });
+  await page.locator("#schedule-type").selectOption({ label: "Treatment" });
   await page.getByLabel("Start time").fill(`${date.toISOString().slice(0, 10)}T14:00`);
   await expect(page.getByLabel("Duration (minutes)")).toHaveValue("40");
   await page.getByRole("button", { name: "Save appointment" }).click();

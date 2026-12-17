@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { getJson, writeJson } from '../../lib/http';
+import { weeklyHours } from '../practice/practice-api';
 
 export const visitStatus = z.enum([
   'Scheduled',
@@ -43,7 +44,8 @@ const options = z.object({
   timezone: z.string(),
   today: z.iso.date(),
   clinicalProviderId: z.uuid().nullable(),
-  providers: z.array(option),
+  practiceHours: z.array(weeklyHours),
+  providers: z.array(option.extend({ hours: z.array(weeklyHours) })),
   operatories: z.array(option),
   appointmentTypes: z.array(option.extend({ defaultDurationMinutes: z.number() })),
 });

@@ -61,15 +61,42 @@ export async function writeJson<Output>(
   return schema.parse(await response.json());
 }
 
+let cachedToken: Promise<string> | undefined;
+
+function csrfToken(): Promise<string> {
+  cachedToken ??= getJson('/auth/csrf', z.object({ token: z.string() })).then(
+    (result) => result.token,
+    (error: unknown) => {
+      cachedToken = undefined;
+      throw error;
+    },
+  );
+  return cachedToken;
+}
+
+export function resetCsrfToken() {
+  cachedToken = undefined;
+}
+
 async function sendMutation(
   path: string,
   method: 'POST' | 'PUT',
   body?: object,
+  retry = true,
 ): Promise<Response> {
-  const { token } = await getJson('/auth/csrf', z.object({ token: z.string() }));
-  return send(path, {
-    method,
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const token = await csrfToken();
+  try {
+    return await send(path, {
+      method,
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (error) {
+    // A rejected token was never accepted by the server, so one retry cannot repeat a change.
+    if (retry && error instanceof ApiError && error.code === 'CSRF_INVALID') {
+      resetCsrfToken();
+      return sendMutation(path, method, body, false);
+    }
+    throw error;
+  }
 }

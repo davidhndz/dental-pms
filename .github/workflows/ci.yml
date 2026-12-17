@@ -34,19 +34,9 @@ jobs:
           npm run format:check
           npm run test
           npm run build
-      - name: Start demo
-        run: |
-          docker compose up --build -d
-          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://localhost:8080/health/ready
       - name: Verify staff workflows in Chromium
         working-directory: tests/e2e
         run: |
           npm ci
           npx playwright install --with-deps chromium
           npx playwright test
-      - name: Demo logs on failure
-        if: failure()
-        run: docker compose logs
-      - name: Stop demo
-        if: always()
-        run: docker compose down

@@ -49,7 +49,7 @@ npm run test
 npm run build
 ```
 
-With the Compose demo running:
+Browser tests start a disposable Compose project on port 18080, with a fresh database and separate volumes. Set `PMS_E2E_PORT` if that port is occupied.
 
 ```sh
 cd tests/e2e

@@ -91,3 +91,7 @@ S03 supplied candidate evidence for A01–A03. Final P0 gate verification remain
 - The user authorized High effort for the transaction and concurrency work. Light was sufficient for UI wiring. Account usage limits and hosted CI results were unavailable.
 
 S04 supplied candidate evidence for A04 and A05. Final P0 gate verification remains in S07. S05 is procedure completion and the ledger, including a single financial charge for a completed billable procedure.
+
+### Browser test isolation
+
+Earlier local browser runs created timestamped synthetic patients in the demo database. The seven confirmed active test patients were archived through the patient API so their histories are preserved. Playwright now starts a separate Compose project with disposable database and session volumes, and hosted CI uses the same test setup.

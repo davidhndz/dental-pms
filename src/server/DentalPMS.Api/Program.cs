@@ -1,0 +1,149 @@
+using System.Text.Json.Serialization;
+using DentalPMS.Api.Features.Auth;
+using DentalPMS.Api.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+var migrateOnly = args.Contains("--migrate", StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(args.Where(argument => argument != "--migrate").ToArray());
+var loopbackDemo = builder.Configuration.GetValue<bool>("Demo:LoopbackHttp");
+var cookiePolicy = loopbackDemo ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+
+builder.Logging.ClearProviders();
+builder.Logging.AddJsonConsole();
+builder.Services.AddDbContext<PmsDbContext>((services, options) =>
+{
+    var connectionString = services.GetRequiredService<IConfiguration>().GetConnectionString("Pms")
+        ?? "Host=localhost;Database=dental_pms;Username=dental_pms";
+    options.UseNpgsql(connectionString);
+});
+builder.Services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
+{
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    options.Password.RequiredLength = 12;
+})
+    .AddEntityFrameworkStores<PmsDbContext>();
+
+builder.Services.AddScoped<StaffCookieEvents>();
+builder.Services.AddScoped<StaffSessionService>();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.EventsType = typeof(StaffCookieEvents);
+    options.Cookie.Name = "DentalPMS.Session";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = cookiePolicy;
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.SlidingExpiration = false;
+});
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+    options.Cookie.Name = "DentalPMS.Csrf";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = cookiePolicy;
+});
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+    .AddPolicy("ManagePractice", policy => policy.RequireRole(StaffRoles.Administrator))
+    .AddPolicy("ManageAppointments", policy => policy.RequireRole(
+        StaffRoles.Administrator, StaffRoles.FrontDesk, StaffRoles.ClinicalProvider))
+    .AddPolicy("RecordPayments", policy => policy.RequireRole(StaffRoles.Administrator, StaffRoles.FrontDesk));
+
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("DentalPMS");
+if (builder.Configuration["DataProtection:KeyPath"] is { Length: > 0 } keyPath)
+{
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keyPath));
+}
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+    {
+        var extensions = context.ProblemDetails.Extensions;
+        extensions.TryAdd("traceId", context.HttpContext.TraceIdentifier);
+        extensions.TryAdd("code", context.ProblemDetails.Status switch
+        {
+            400 => "VALIDATION_ERROR",
+            401 => "AUTH_REQUIRED",
+            403 => "ACCESS_DENIED",
+            404 => "NOT_FOUND",
+            409 => "CONFLICT",
+            503 => "SERVICE_UNAVAILABLE",
+            _ => "UNEXPECTED_ERROR"
+        });
+    };
+});
+
+var app = builder.Build();
+if (migrateOnly)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var services = scope.ServiceProvider;
+    var database = services.GetRequiredService<PmsDbContext>();
+    await database.Database.MigrateAsync();
+    if (builder.Configuration["Demo:Password"] is { Length: > 0 } password)
+    {
+        await DemoSeed.ApplyAsync(services, password, CancellationToken.None);
+    }
+
+    return;
+}
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
+
+var api = app.MapGroup("/api/v1").AddEndpointFilter(async (invocation, next) =>
+{
+    var context = invocation.HttpContext;
+    var method = context.Request.Method;
+    if (!HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method))
+    {
+        try
+        {
+            await context.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(context);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            return AuthEndpoints.Problem(context, 400, "Request verification failed", "CSRF_INVALID");
+        }
+    }
+
+    return await next(invocation);
+});
+api.MapStaffAuth();
+
+app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
+app.MapGet("/health/ready", async (PmsDbContext database, CancellationToken cancellationToken) =>
+{
+    if (!await database.Database.CanConnectAsync(cancellationToken) ||
+        (await database.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
+    {
+        return Results.StatusCode(503);
+    }
+
+    return Results.Ok();
+}).AllowAnonymous();
+if (app.Environment.IsDevelopment() || loopbackDemo)
+{
+    app.MapOpenApi().AllowAnonymous();
+}
+
+app.MapFallback("/api/{**path}", () => Results.NotFound()).AllowAnonymous();
+app.MapFallback("/health/{**path}", () => Results.NotFound()).AllowAnonymous();
+app.MapFallbackToFile("index.html").AllowAnonymous();
+await app.RunAsync();
+
+public partial class Program;

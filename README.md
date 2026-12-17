@@ -1,0 +1,57 @@
+# Dental PMS
+
+A staff-facing dental practice management prototype for one practice. The current S01 checkpoint covers local startup and staff sign-in with synthetic accounts.
+
+## Run the demo
+
+From the repository root with Docker Desktop or Docker Engine and Compose v2 running:
+
+```sh
+docker compose up --build
+```
+
+Open [Dental PMS](http://localhost:8080). Compose binds the application to loopback and keeps PostgreSQL on its internal network. The one-shot migration service applies the database schema and seeds staff accounts before the app starts.
+
+| Username | Role |
+| --- | --- |
+| `admin` | Administrator |
+| `frontdesk` | Front desk |
+| `provider` | Clinical provider |
+
+The synthetic demo password is `DentalDemo!2026` for all three accounts. Copy `.env.example` to `.env` to change the local port or the seed settings before initial startup. Existing accounts retain their passwords if you change the seed configuration later. Use HTTPS and your own credentials for any nonlocal deployment.
+
+Liveness is available at `/health/live`, readiness at `/health/ready`, and the local demo OpenAPI document at `/openapi/v1.json`. `docker compose down` stops the demo and preserves the database and cookie keys in named volumes. To start a separate empty demo, pass a new Compose project name and a free port. `docker compose down --volumes` deletes the data and keys for the selected project. Use it only when intentionally resetting disposable demo data.
+
+## Verify locally
+
+Requires the .NET 10 SDK, Node.js 22.13 or newer within major 22, and Docker for the PostgreSQL integration tests.
+
+```sh
+cd src/server
+dotnet restore --locked-mode
+dotnet format --verify-no-changes --no-restore
+dotnet build -c Release --no-restore
+dotnet test -c Release --no-build
+```
+
+```sh
+cd src/client
+npm ci
+npm run lint
+npm run format:check
+npm run test
+npm run build
+```
+
+With the Compose demo running:
+
+```sh
+cd tests/e2e
+npm ci
+npx playwright install chromium
+npx playwright test
+```
+
+For a local frontend development server, run `npm run dev` in `src/client`. Vite proxies API requests to a backend listening on `http://localhost:5000`. Set `ConnectionStrings__Pms` to a reachable development database and `Demo__LoopbackHttp=true` for local HTTP. Run `dotnet run --project src/server/DentalPMS.Api -- --migrate` from the repository root to apply migrations. Set `Demo__Password` for that process if you want synthetic staff seeded. Run the API without `--migrate` to serve requests.
+
+See [progress](docs/PROGRESS.md), [requirements](docs/DENTAL_PMS_LEAN_REQUIREMENTS.md), and the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for the phase gates. Practice setup, patients, appointments, clinical records and billing are later P0 sprints.

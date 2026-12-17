@@ -1,0 +1,45 @@
+name: dental-pms
+services:
+  database:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: dental_pms
+      POSTGRES_USER: dental_pms
+      POSTGRES_PASSWORD: ${PMS_DB_PASSWORD:-DentalPmsDemoDb2026}
+    volumes:
+      - database_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, dental_pms, -d, dental_pms]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    image: dental-pms-app:local
+    build: .
+    command: [--migrate]
+    environment:
+      ConnectionStrings__Pms: Host=database;Database=dental_pms;Username=dental_pms;Password=${PMS_DB_PASSWORD:-DentalPmsDemoDb2026};GSS Encryption Mode=Disable
+      Demo__Password: ${PMS_DEMO_PASSWORD:-DentalDemo!2026}
+    depends_on:
+      database:
+        condition: service_healthy
+
+  app:
+    image: dental-pms-app:local
+    pull_policy: never
+    environment:
+      ConnectionStrings__Pms: Host=database;Database=dental_pms;Username=dental_pms;Password=${PMS_DB_PASSWORD:-DentalPmsDemoDb2026};GSS Encryption Mode=Disable
+      DataProtection__KeyPath: /keys
+      Demo__LoopbackHttp: 'true'
+    volumes:
+      - session_keys:/keys
+    ports:
+      - '127.0.0.1:${PMS_PORT:-8080}:8080'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  database_data:
+  session_keys:

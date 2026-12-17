@@ -1,0 +1,52 @@
+name: Build and verify
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            src/client/package-lock.json
+            tests/e2e/package-lock.json
+      - name: Verify server
+        working-directory: src/server
+        run: |
+          dotnet restore --locked-mode
+          dotnet format --verify-no-changes --no-restore
+          dotnet build --no-restore -c Release
+          dotnet test --no-build -c Release
+      - name: Verify client
+        working-directory: src/client
+        run: |
+          npm ci
+          npm run lint
+          npm run format:check
+          npm run test
+          npm run build
+      - name: Start demo
+        run: |
+          docker compose up --build -d
+          curl --fail --retry 20 --retry-all-errors --retry-delay 2 http://localhost:8080/health/ready
+      - name: Verify staff sign-in in Chromium
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - name: Demo logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop demo
+        if: always()
+        run: docker compose down

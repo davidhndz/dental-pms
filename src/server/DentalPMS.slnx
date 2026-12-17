@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="DentalPMS.Api/DentalPMS.Api.csproj" />
+  <Project Path="DentalPMS.Tests/DentalPMS.Tests.csproj" />
+</Solution>

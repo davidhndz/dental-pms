@@ -95,3 +95,19 @@ S04 supplied candidate evidence for A04 and A05. Final P0 gate verification rema
 ### Browser test isolation
 
 Earlier local browser runs created timestamped synthetic patients in the demo database. The seven confirmed active test patients were archived through the patient API so their histories are preserved. Playwright now starts a separate Compose project with disposable database and session volumes, and hosted CI uses the same test setup.
+
+## S05 — Procedure completion and patient ledger
+
+**Status** Complete locally. The [demo](http://localhost:8080) upgraded with 12 active patients, nine appointments, and two treatment items preserved. Both ledger triggers were verified in the demo database.
+
+| Task | Evidence |
+| --- | --- |
+| 05.01 — Procedure and ledger schema | PostgreSQL enforces distinct request IDs, one performed record per planned item, one charge per procedure, and one reversal per payment. The ledger source and immutability triggers are installed. |
+| 05.02 — Procedure completion | The assigned provider can complete a scheduled plan item, link and complete an accepted item for the active visit, or record an unplanned service. Concurrent retries produce one completed procedure and one charge. An injected charge failure rolls back the completion, link, and chart change. |
+| 05.03 — Ledger operations | Payment, debit or credit adjustment, and reversal append attributed rows. The test workflow produced a $150 balance after a $250 charge and $100 payment. Reversal restored $250. |
+| 05.04 — Clinical and billing screens | Chromium exercised the confirmed tooth #30 restoration, posted charge, patient Billing tab, payment, and reversal. |
+| 05.05 — Edge cases | Tests covered zero-fee completion, the accepted price after a catalog price change, unauthorized access, request mismatch, duplicate reversal, append-only enforcement, and negative balances. |
+
+The .NET Release build, 22 PostgreSQL integration cases, frontend lint and formatting, type check, two Vitest cases, and all eight isolated Chromium scenarios passed. The demo database remained separate from browser test data. Hosted CI and account usage limits were unavailable.
+
+S05 supplied candidate evidence for A06 and A08. Final P0 verification remains in S07. S06 adds visit notes and the daily dashboard.

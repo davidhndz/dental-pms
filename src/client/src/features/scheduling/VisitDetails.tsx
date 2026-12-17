@@ -1,7 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '../../lib/http';
+import { canRecordPayments, loadSession, STAFF_SESSION_KEY } from '../auth/staff-session';
+import { ProcedureCompletionPanel } from '../treatments/ProcedureCompletionPanel';
 import { invalidateTreatment } from '../treatments/treatment-api';
 import {
   changeVisit,
@@ -24,6 +26,10 @@ export function VisitDetails({
 }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const queryClient = useQueryClient();
+  const session = useQuery({
+    queryKey: STAFF_SESSION_KEY,
+    queryFn: ({ signal }) => loadSession(signal),
+  });
   const mutation = useMutation({
     mutationFn: ({ action, reason }: { action: VisitAction; reason?: string }) =>
       changeVisit(item, action, reason),
@@ -83,6 +89,14 @@ export function VisitDetails({
       <Link className="text-button" to={`/patients/${item.patientId}`}>
         Open patient profile
       </Link>
+      {canRecordPayments(session.data) &&
+        (item.status === 'Completed' || item.status === 'CheckedOut') && (
+          <p>
+            <Link className="text-button" to={`/patients/${item.patientId}?tab=billing`}>
+              Open patient ledger
+            </Link>
+          </p>
+        )}
       {times.some(([, value]) => value) && (
         <dl className="detail-grid">
           {times.map(
@@ -150,6 +164,9 @@ export function VisitDetails({
             </button>
           </div>
         </form>
+      )}
+      {assigned && ['InTreatment', 'Completed', 'CheckedOut'].includes(item.status) && (
+        <ProcedureCompletionPanel visit={item} />
       )}
     </section>
   );

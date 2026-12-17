@@ -47,11 +47,17 @@ internal static class ChartEndpoints
         var history = tooth is null ? [] : await Project(database, findings.Where(item => item.ToothNumber == tooth)
             .OrderByDescending(item => item.RecordedAt).ThenBy(item => item.Id).Take(100)).ToListAsync(cancellationToken);
         history = history.OrderByDescending(item => item.RecordedAt).ThenBy(item => item.Id).ToList();
-        var treatments = await database.TreatmentItems.AsNoTracking().Where(item => item.Plan.PatientId == id &&
-                item.ToothNumber != null && item.Status != TreatmentStatus.Cancelled && item.Status != TreatmentStatus.Declined)
-            .OrderBy(item => item.CreatedAt).Select(item => new { item.Id, number = item.ToothNumber, item.Status, item.ProcedureName })
+        var planned = await database.TreatmentItems.AsNoTracking().Where(item => item.Plan.PatientId == id &&
+                item.ToothNumber != null && (item.Status == TreatmentStatus.Proposed ||
+                    item.Status == TreatmentStatus.Accepted || item.Status == TreatmentStatus.Scheduled))
+            .OrderBy(item => item.CreatedAt)
+            .Select(item => new { item.Id, number = item.ToothNumber, item.Status, item.ProcedureName })
             .ToListAsync(cancellationToken);
-        return Results.Ok(new { examined, current, history, treatments });
+        var completed = await database.CompletedProcedures.AsNoTracking().Where(item => item.PatientId == id && item.ToothNumber != null)
+            .OrderBy(item => item.CompletedAt)
+            .Select(item => new { item.Id, number = item.ToothNumber, Status = TreatmentStatus.Completed, item.ProcedureName })
+            .ToListAsync(cancellationToken);
+        return Results.Ok(new { examined, current, history, treatments = planned.Concat(completed) });
     }
 
     private static async Task<IResult> ExamineAsync(

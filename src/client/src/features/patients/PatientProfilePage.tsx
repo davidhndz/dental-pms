@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../../lib/http';
+import { canRecordPayments, loadSession, STAFF_SESSION_KEY } from '../auth/staff-session';
+import { LedgerPanel } from '../billing/LedgerPanel';
 import { ChartPanel, type ChartTreatment } from '../clinical/ChartPanel';
 import { TreatmentPanel } from '../treatments/TreatmentPanel';
 import {
@@ -53,9 +55,15 @@ export function PatientProfilePage({ edit = false }: { edit?: boolean }) {
 }
 
 function PatientOverview({ patient }: { patient: Patient }) {
+  const [params] = useSearchParams();
   const [tab, setTab] = useState<
-    'Overview' | 'Medical history' | 'Appointments' | 'Dental chart' | 'Treatments'
-  >('Overview');
+    'Overview' | 'Medical history' | 'Appointments' | 'Dental chart' | 'Treatments' | 'Billing'
+  >(() => (params.get('tab') === 'billing' ? 'Billing' : 'Overview'));
+  const session = useQuery({
+    queryKey: STAFF_SESSION_KEY,
+    queryFn: ({ signal }) => loadSession(signal),
+  });
+  const billing = canRecordPayments(session.data);
   const [source, setSource] = useState<ChartTreatment>();
   const appointments = usePatientAppointments(patient.id);
   const schedule = useQuery({
@@ -132,8 +140,18 @@ function PatientOverview({ patient }: { patient: Patient }) {
         </p>
       )}
       <nav aria-label="Patient workspace" className="workspace-tabs">
-        {(['Overview', 'Medical history', 'Appointments', 'Dental chart', 'Treatments'] as const)
+        {(
+          [
+            'Overview',
+            'Medical history',
+            'Appointments',
+            'Dental chart',
+            'Treatments',
+            'Billing',
+          ] as const
+        )
           .filter((label) => label !== 'Dental chart' || clinical)
+          .filter((label) => label !== 'Billing' || billing)
           .map((label) => (
             <button
               key={label}
@@ -168,6 +186,8 @@ function PatientOverview({ patient }: { patient: Patient }) {
           clinical={clinical}
           source={source}
         />
+      ) : tab === 'Billing' && billing ? (
+        <LedgerPanel patientId={patient.id} timezone={schedule.data?.timezone} />
       ) : (
         <section className="surface form-surface">
           <div className="section-heading">

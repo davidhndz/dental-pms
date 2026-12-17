@@ -21,3 +21,10 @@
 - A finding revision is a new attributed record linked to the previous finding. A resolution keeps the original condition and surfaces, and current chart projections exclude superseded or resolved findings. Examinations are recorded separately.
 - Each proposal snapshots the catalog name, fee, and duration. Staff record acceptance, decline, or cancellation as attributed decisions. Catalog changes leave existing quotes intact.
 - Treatment assignment and release share the appointment transaction and the patient resource lock. Omitting treatment IDs on reschedule retains the active links. An explicit selection can release or add eligible items. Once an appointment has treatment history, it retains the same patient. Cancellation and no-show retain the historical link and restore scheduled items to the accepted, unscheduled worklist.
+
+## S05 procedure completion and ledger
+
+- The assigned active provider records procedures during an in-treatment visit. A planned procedure uses the accepted quote. An unplanned procedure captures the active catalog fee at completion. An accepted unscheduled item can be linked to the current visit as part of the same transaction.
+- Completion, the optional provider-confirmed finding revision, and the charge are committed together. A zero-fee procedure has no charge. A matching request ID returns the original completion, and a unique treatment-item reference blocks a second completion even with a new request ID.
+- PostgreSQL enforces one charge per procedure, one reversal per payment, valid source amounts, and immutable posted ledger rows. Staff correct the balance with new attributed entries. Ledger API values are decimal strings, and a negative account balance represents a credit.
+- Payments without an explicit date use the recording time. An explicit earlier date is interpreted in the practice timezone, alongside the separate recorded-at timestamp.

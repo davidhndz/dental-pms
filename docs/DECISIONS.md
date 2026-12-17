@@ -14,3 +14,10 @@
 - P0 reserves the patient, clinician's existing staff resource, and operatory for the entire appointment. Adjacent intervals can share a boundary. Cancellation and no-show release capacity, and completed visits retain their planned reservation history.
 - Booking checks practice hours, provider hours, unavailability, active records, and existing bookings. Rescheduling locks the old and new resources in UUID order. PostgreSQL independently enforces the overlap invariant. Practice-hours and resource configuration updates reject changes that would invalidate an upcoming appointment.
 - The assigned active provider starts and completes the clinical visit. Front desk can check in and out. Scheduled and actual timestamps are stored separately.
+
+## S04 dental chart and treatment planning
+
+- Only staff with an active clinical provider mapping can access the dental chart or create treatment proposals. Staff who coordinate scheduling see the procedure, estimated duration, status, and appointment link. Clinical plan names, tooth and finding details, and quoted fees are limited to active clinical providers in the treatment view.
+- A finding revision is a new attributed record linked to the previous finding. A resolution keeps the original condition and surfaces, and current chart projections exclude superseded or resolved findings. Examinations are recorded separately.
+- Each proposal snapshots the catalog name, fee, and duration. Staff record acceptance, decline, or cancellation as attributed decisions. Catalog changes leave existing quotes intact.
+- Treatment assignment and release share the appointment transaction and the patient resource lock. Omitting treatment IDs on reschedule retains the active links. An explicit selection can release or add eligible items. Once an appointment has treatment history, it retains the same patient. Cancellation and no-show retain the historical link and restore scheduled items to the accepted, unscheduled worklist.

@@ -17,7 +17,11 @@ internal static class AppointmentQueries
                    appointment.ProviderId, provider.DisplayName, appointment.OperatoryId, room.Name,
                    appointment.AppointmentTypeId, type.Name, appointment.ScheduledStart, appointment.ScheduledEnd,
                    appointment.Status, appointment.ActualArrival, appointment.ActualStart, appointment.ActualEnd,
-                   appointment.ActualCheckout, appointment.CancellationReason, appointment.Version);
+                   appointment.ActualCheckout, appointment.CancellationReason, appointment.Version,
+                   database.AppointmentTreatments.Where(link => link.AppointmentId == appointment.Id)
+                       .OrderBy(link => link.AssignedAt).ThenBy(link => link.Id)
+                       .Select(link => new AppointmentTreatmentResponse(link.TreatmentItemId, link.Item.ProcedureName,
+                           link.Item.DurationMinutes, link.ReleasedAt == null)).ToList());
     }
 
     public static Task<AppointmentResponse?> FindAsync(PmsDbContext database, Guid id, CancellationToken cancellationToken)

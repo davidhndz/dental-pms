@@ -71,3 +71,23 @@ A01 now has evidence for registration, search and persisted patient records. Boo
 - The user authorized High effort for the transaction and concurrency work. Light is sufficient for routine UI work. Account usage limits and hosted CI results remain unavailable.
 
 S03 supplied candidate evidence for A01–A03. Final P0 gate verification remains in S07. S04 covers the dental chart and treatment planning, including linking and releasing accepted treatment items when appointments are scheduled or cancelled.
+
+## S04 — Dental chart and treatment planning
+
+**Status** Complete locally. The [demo](http://localhost:8080) was upgraded from S03 with all five existing appointments intact.
+
+| Task | Evidence |
+| --- | --- |
+| 04.01 — Examinations and findings | PostgreSQL tests cover clinical access, tooth and surface validation, examination timestamps, and attributed finding revisions. |
+| 04.02 — Odontogram | All 32 permanent teeth can be selected by keyboard. Chromium recorded and reloaded a tooth #30 finding with an occlusal surface. |
+| 04.03 — Treatment plans and decisions | Tests cover patient and finding ownership, fee snapshots, and concurrent decisions. A live front-desk check verified that clinical plan names and fees are withheld. |
+| 04.04 — Appointment associations | PostgreSQL tests cover competing bookings, same-patient linkage, preservation on reschedule, and release on cancellation and no-show. |
+| 04.05 — Worklist and patient treatment tab | Chromium covered finding → proposal → acceptance → booking → cancellation → accepted worklist. |
+
+### Verification and next sprint
+
+- A clean .NET Release build passed with zero warnings or errors. All 19 PostgreSQL integration cases passed. EF found no pending model changes after the migration.
+- Frontend lint, formatting, type check, two Vitest cases, and production build passed. All seven Chromium scenarios passed on the upgraded demo. The upstream Zod annotation warnings remain.
+- The user authorized High effort for the transaction and concurrency work. Light was sufficient for UI wiring. Account usage limits and hosted CI results were unavailable.
+
+S04 supplied candidate evidence for A04 and A05. Final P0 gate verification remains in S07. S05 is procedure completion and the ledger, including a single financial charge for a completed billable procedure.

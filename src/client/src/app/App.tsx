@@ -13,6 +13,11 @@ const SchedulePage = lazy(() =>
     default: module.SchedulePage,
   })),
 );
+const TreatmentWorklistPage = lazy(() =>
+  import('../features/treatments/TreatmentWorklistPage').then((module) => ({
+    default: module.TreatmentWorklistPage,
+  })),
+);
 const PatientProfilePage = lazy(() =>
   import('../features/patients/PatientProfilePage').then((module) => ({
     default: module.PatientProfilePage,
@@ -68,6 +73,7 @@ export function App() {
           <Route path="patients/:id" element={<PatientProfilePage />} />
           <Route path="patients/:id/edit" element={<PatientProfilePage edit />} />
           <Route path="schedule" element={<SchedulePage />} />
+          <Route path="treatments" element={<TreatmentWorklistPage />} />
           <Route
             path="settings"
             element={

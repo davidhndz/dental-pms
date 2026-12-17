@@ -12,6 +12,14 @@ export const visitStatus = z.enum([
 ]);
 const option = z.object({ id: z.uuid(), name: z.string() });
 const appointment = z.object({
+  treatments: z.array(
+    z.object({
+      id: z.uuid(),
+      procedureName: z.string(),
+      durationMinutes: z.number(),
+      active: z.boolean(),
+    }),
+  ),
   id: z.uuid(),
   patientId: z.uuid(),
   patientName: z.string(),
@@ -49,6 +57,7 @@ export type AppointmentFields = Pick<
   'patientId' | 'providerId' | 'operatoryId' | 'appointmentTypeId' | 'scheduledStart'
 > & {
   durationMinutes: number;
+  treatmentItemIds?: string[];
 };
 export type VisitAction = 'check-in' | 'start' | 'complete' | 'check-out' | 'cancel' | 'no-show';
 

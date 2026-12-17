@@ -10,7 +10,10 @@ public sealed record AppointmentResponse(
     Guid Id, Guid PatientId, string PatientName, Guid ProviderId, string ProviderName, Guid OperatoryId,
     string OperatoryName, Guid AppointmentTypeId, string AppointmentTypeName, DateTimeOffset ScheduledStart,
     DateTimeOffset ScheduledEnd, AppointmentStatus Status, DateTimeOffset? ActualArrival, DateTimeOffset? ActualStart,
-    DateTimeOffset? ActualEnd, DateTimeOffset? ActualCheckout, string? CancellationReason, Guid Version);
+    DateTimeOffset? ActualEnd, DateTimeOffset? ActualCheckout, string? CancellationReason, Guid Version,
+    IReadOnlyList<AppointmentTreatmentResponse> Treatments);
+
+public sealed record AppointmentTreatmentResponse(Guid Id, string ProcedureName, int DurationMinutes, bool Active);
 
 public sealed record ScheduleOption(Guid Id, string Name);
 public sealed record AppointmentTypeOption(Guid Id, string Name, int DefaultDurationMinutes);

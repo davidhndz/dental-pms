@@ -1,4 +1,5 @@
 using DentalPMS.Api.Features.Practice;
+using DentalPMS.Api.Features.Treatments;
 using DentalPMS.Api.Infrastructure.Persistence;
 using DentalPMS.Api.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -6,14 +7,15 @@ using Npgsql;
 
 namespace DentalPMS.Api.Features.Scheduling;
 
-internal sealed class BookingService(PmsDbContext database, ResourceRegistry resources, TimeProvider clock)
+internal sealed class BookingService(
+    PmsDbContext database, ResourceRegistry resources, TreatmentBooking treatment, TimeProvider clock)
 {
     public async Task<IResult> SaveAsync(
         Guid? id, AppointmentRequest request, HttpContext context, CancellationToken cancellationToken)
     {
         if (!ValidRequest(request, out var start))
         {
-            return ApiProblem.Invalid(context, "Enter a start time with a UTC offset and a valid duration. Treatment linking is available in a later sprint.");
+            return ApiProblem.Invalid(context, "Enter a valid start time, duration, and distinct treatment items.");
         }
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
@@ -100,6 +102,13 @@ internal sealed class BookingService(PmsDbContext database, ResourceRegistry res
         appointment.AppointmentTypeId = request.AppointmentTypeId;
         appointment.ScheduledStart = start;
         appointment.ScheduledEnd = end;
+        var treatmentConflict = await treatment.AssignAsync(
+            appointment.Id, request.PatientId, request.TreatmentItemIds, actor, now, cancellationToken);
+        if (treatmentConflict is not null)
+        {
+            return ApiProblem.Result(context, 409, treatmentConflict, "TREATMENT_UNAVAILABLE");
+        }
+
         foreach (var resourceId in bookingResources.All)
         {
             database.Reservations.Add(new ResourceReservation
@@ -123,6 +132,11 @@ internal sealed class BookingService(PmsDbContext database, ResourceRegistry res
         { SqlState: PostgresErrorCodes.ExclusionViolation, ConstraintName: "ex_resource_reservation_no_overlap" })
         {
             return Conflict(context, "A selected resource was booked by another request. Choose a different slot.");
+        }
+        catch (DbUpdateException error) when (error.InnerException is PostgresException
+        { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_active_appointment_treatment" })
+        {
+            return ApiProblem.Result(context, 409, "A selected treatment is already linked to another appointment.", "TREATMENT_UNAVAILABLE");
         }
 
         return isNew ? Results.Created($"/api/v1/appointments/{appointment.Id}", result) : Results.Ok(result);
@@ -181,7 +195,9 @@ internal sealed class BookingService(PmsDbContext database, ResourceRegistry res
         return ScheduleTime.TryInstant(request.ScheduledStart, out start) &&
             start >= DateTimeOffset.MinValue.AddDays(1) &&
             start <= DateTimeOffset.MaxValue.AddDays(-1) &&
-            request.DurationMinutes is not (< 1 or > 1440) && request.TreatmentItemIds is not { Length: > 0 };
+            request.DurationMinutes is not (< 1 or > 1440) &&
+            (request.TreatmentItemIds is null || (request.TreatmentItemIds.Length <= 50 &&
+                request.TreatmentItemIds.Distinct().Count() == request.TreatmentItemIds.Length));
     }
 
     private async Task<BookingResources?> LookupResourcesAsync(AppointmentRequest request, CancellationToken cancellationToken)

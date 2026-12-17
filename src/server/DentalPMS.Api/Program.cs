@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using DentalPMS.Api.Features.Auth;
+using DentalPMS.Api.Features.Clinical;
 using DentalPMS.Api.Features.Patients;
 using DentalPMS.Api.Features.Practice;
 using DentalPMS.Api.Features.Scheduling;
@@ -39,6 +40,8 @@ builder.Services.AddScoped<StaffSessionService>();
 builder.Services.AddScoped<ResourceRegistry>();
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddScoped<VisitService>();
+builder.Services.AddScoped<TreatmentBooking>();
+builder.Services.AddScoped<TreatmentDecisions>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.ConfigureApplicationCookie(options =>
 {
@@ -61,6 +64,7 @@ builder.Services.AddAntiforgery(options =>
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
     .AddPolicy("ManagePractice", policy => policy.RequireRole(StaffRoles.Administrator))
+    .AddPolicy("ClinicalRecords", policy => policy.RequireRole(StaffRoles.ClinicalProvider))
     .AddPolicy("ManagePatientDemographics", policy => policy.RequireRole(
         StaffRoles.Administrator, StaffRoles.FrontDesk, StaffRoles.ClinicalProvider))
     .AddPolicy("ManageAppointments", policy => policy.RequireRole(
@@ -153,6 +157,8 @@ api.MapPracticeEndpoints();
 api.MapProcedureCatalog();
 api.MapPatientEndpoints();
 api.MapScheduling();
+api.MapChartEndpoints();
+api.MapTreatmentEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
 app.MapGet("/health/ready", async (PmsDbContext database, CancellationToken cancellationToken) =>

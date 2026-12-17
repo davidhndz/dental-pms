@@ -601,3 +601,37 @@ td {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.odontogram {
+  overflow-x: auto;
+  padding-block: 0.6rem;
+}
+
+.tooth-orientation,
+.tooth-arch {
+  display: flex;
+  min-width: 38rem;
+  justify-content: space-between;
+  gap: 0.2rem;
+  margin-bottom: 0.65rem;
+}
+
+.tooth-control {
+  display: grid;
+  justify-items: center;
+  min-width: 2.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+  font-size: 0.8rem;
+}
+
+.tooth-control[aria-pressed='true'] {
+  border-color: #2f574e;
+  background: #e2f2ea;
+}
+
+.treatment-plan + .treatment-plan {
+  margin-top: 1.5rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid #d5e1d9;
+}

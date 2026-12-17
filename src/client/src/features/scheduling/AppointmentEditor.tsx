@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { ApiError } from '../../lib/http';
 import { getPatient, searchPatients } from '../patients/patient-api';
+import { invalidateTreatment, schedulingChoices, treatmentKeys } from '../treatments/treatment-api';
 import { saveAppointment, type Appointment, type ScheduleOptions } from './schedule-api';
 import { dateTimeInput, resolveStart } from './schedule-time';
 
@@ -20,6 +21,8 @@ export type AppointmentEditorInput = {
   slotInstant?: string;
   providerId?: string;
   operatoryId?: string;
+  treatmentId?: string;
+  treatmentMinutes?: number;
 };
 
 export function AppointmentEditor({
@@ -34,6 +37,13 @@ export function AppointmentEditor({
   saved: (appointment: Appointment) => void;
 }) {
   const previous = input.previous;
+  const [treatmentIds, setTreatmentIds] = useState(() =>
+    previous
+      ? previous.treatments.filter((item) => item.active).map((item) => item.id)
+      : input.treatmentId
+        ? [input.treatmentId]
+        : [],
+  );
   const queryClient = useQueryClient();
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(
     previous ? { id: previous.patientId, name: previous.patientName } : null,
@@ -50,6 +60,18 @@ export function AppointmentEditor({
       ? { id: preset.data.id, name: `${preset.data.firstName} ${preset.data.lastName}` }
       : null);
   const [validation, setValidation] = useState('');
+  const choices = useQuery({
+    queryKey: [...treatmentKeys.worklist, 'booking', selection?.id],
+    queryFn: ({ signal }) => schedulingChoices(signal, selection?.id ?? ''),
+    enabled: !!selection,
+  });
+  const linked =
+    previous?.patientId === selection?.id
+      ? (previous?.treatments.filter((item) => item.active) ?? [])
+      : [];
+  const treatments = [...linked, ...(choices.data ?? [])];
+  const unavailableSelection =
+    choices.isSuccess && treatmentIds.some((id) => !treatments.some((item) => item.id === id));
   const defaultType = options.appointmentTypes[0];
   const { register, handleSubmit, setValue } = useForm<FormValues>({
     defaultValues: {
@@ -59,17 +81,17 @@ export function AppointmentEditor({
       localStart: previous ? dateTimeInput(previous.scheduledStart, options.timezone) : input.start,
       durationMinutes: previous
         ? (Date.parse(previous.scheduledEnd) - Date.parse(previous.scheduledStart)) / 60_000
-        : (defaultType?.defaultDurationMinutes ?? 30),
+        : (input.treatmentMinutes ?? defaultType?.defaultDurationMinutes ?? 30),
     },
   });
   const mutation = useMutation({
     mutationFn: (values: Parameters<typeof saveAppointment>[0]) =>
       saveAppointment(values, previous),
     onSuccess: async (appointment) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['appointments'] }),
-        queryClient.invalidateQueries({ queryKey: ['patient-appointments'] }),
-      ]);
+      await invalidateTreatment(queryClient, appointment.patientId);
+      if (previous && previous.patientId !== appointment.patientId) {
+        await invalidateTreatment(queryClient, previous.patientId);
+      }
       saved(appointment);
     },
   });
@@ -101,6 +123,7 @@ export function AppointmentEditor({
       operatoryId,
       appointmentTypeId,
       durationMinutes,
+      treatmentItemIds: treatmentIds,
       scheduledStart,
     });
   }
@@ -123,6 +146,7 @@ export function AppointmentEditor({
               onClick={() => {
                 setPicked(null);
                 setUsePreset(false);
+                setTreatmentIds([]);
               }}
             >
               Change patient
@@ -209,6 +233,52 @@ export function AppointmentEditor({
             />
           </div>
         </div>
+        {selection && (
+          <fieldset className="schedule-fields">
+            <legend>Accepted treatment</legend>
+            {choices.isPending && <p role="status">Loading available treatment…</p>}
+            {choices.isError && (
+              <p className="error" role="alert">
+                Unable to load accepted treatment.
+              </p>
+            )}
+            {choices.isSuccess && !treatments.length && !unavailableSelection && (
+              <p className="muted">No accepted treatment to link.</p>
+            )}
+            {treatments.map((item) => (
+              <label className="checkbox" key={item.id}>
+                <input
+                  type="checkbox"
+                  checked={treatmentIds.includes(item.id)}
+                  onChange={(event) => {
+                    setTreatmentIds((ids) =>
+                      event.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id),
+                    );
+                  }}
+                />
+                {item.procedureName} · {item.durationMinutes} min
+              </label>
+            ))}
+            {unavailableSelection && (
+              <div className="inline-actions">
+                <p className="error" role="alert">
+                  A selected treatment is no longer available for this booking.
+                </p>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() =>
+                    setTreatmentIds((ids) =>
+                      ids.filter((id) => treatments.some((item) => item.id === id)),
+                    )
+                  }
+                >
+                  Remove unavailable selection
+                </button>
+              </div>
+            )}
+          </fieldset>
+        )}
         {(validation || mutation.isError) && (
           <p className="error" role="alert">
             {validation ||

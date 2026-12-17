@@ -1,11 +1,13 @@
 using DentalPMS.Api.Features.Auth;
+using DentalPMS.Api.Features.Treatments;
 using DentalPMS.Api.Infrastructure.Persistence;
 using DentalPMS.Api.Shared;
 using Microsoft.EntityFrameworkCore;
 
 namespace DentalPMS.Api.Features.Scheduling;
 
-internal sealed class VisitService(PmsDbContext database, ResourceRegistry resources, BookingService bookings, TimeProvider clock)
+internal sealed class VisitService(PmsDbContext database, ResourceRegistry resources, BookingService bookings,
+    TreatmentBooking treatment, TimeProvider clock)
 {
     public async Task<IResult> TransitionAsync(Guid id, AppointmentStatus next, VisitActionRequest request,
         HttpContext context, CancellationToken cancellationToken)
@@ -59,6 +61,8 @@ internal sealed class VisitService(PmsDbContext database, ResourceRegistry resou
             {
                 reservation.Release(now);
             }
+
+            await treatment.ReleaseAsync(id, actor, now, cancellationToken);
         }
 
         bookings.RecordStatus(appointment, previous, actor, now);

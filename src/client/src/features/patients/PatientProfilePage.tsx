@@ -3,6 +3,8 @@ import { ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../../lib/http';
+import { ChartPanel, type ChartTreatment } from '../clinical/ChartPanel';
+import { TreatmentPanel } from '../treatments/TreatmentPanel';
 import {
   AppointmentLink,
   PatientAppointments,
@@ -51,7 +53,10 @@ export function PatientProfilePage({ edit = false }: { edit?: boolean }) {
 }
 
 function PatientOverview({ patient }: { patient: Patient }) {
-  const [tab, setTab] = useState<'Overview' | 'Medical history' | 'Appointments'>('Overview');
+  const [tab, setTab] = useState<
+    'Overview' | 'Medical history' | 'Appointments' | 'Dental chart' | 'Treatments'
+  >('Overview');
+  const [source, setSource] = useState<ChartTreatment>();
   const appointments = usePatientAppointments(patient.id);
   const schedule = useQuery({
     queryKey: ['schedule-options'],
@@ -82,6 +87,7 @@ function PatientOverview({ patient }: { patient: Patient }) {
     ['Insurance carrier', patient.insuranceCarrier],
     ['Insurance member reference', patient.insuranceMemberReference],
   ];
+  const clinical = !!schedule.data?.clinicalProviderId;
 
   return (
     <main className="workspace-content">
@@ -126,21 +132,42 @@ function PatientOverview({ patient }: { patient: Patient }) {
         </p>
       )}
       <nav aria-label="Patient workspace" className="workspace-tabs">
-        {(['Overview', 'Medical history', 'Appointments'] as const).map((label) => (
-          <button
-            key={label}
-            className={tab === label ? 'selected' : ''}
-            aria-pressed={tab === label}
-            onClick={() => setTab(label)}
-          >
-            {label}
-          </button>
-        ))}
+        {(['Overview', 'Medical history', 'Appointments', 'Dental chart', 'Treatments'] as const)
+          .filter((label) => label !== 'Dental chart' || clinical)
+          .map((label) => (
+            <button
+              key={label}
+              className={tab === label ? 'selected' : ''}
+              aria-pressed={tab === label}
+              onClick={() => {
+                setSource(undefined);
+                setTab(label);
+              }}
+            >
+              {label}
+            </button>
+          ))}
       </nav>
       {tab === 'Medical history' ? (
         <MedicalHistoryPanel patient={patient} />
       ) : tab === 'Appointments' ? (
         <PatientAppointments patientId={patient.id} active={patient.active} />
+      ) : tab === 'Dental chart' && clinical ? (
+        <ChartPanel
+          patientId={patient.id}
+          active={patient.active}
+          propose={(finding) => {
+            setSource(finding);
+            setTab('Treatments');
+          }}
+        />
+      ) : tab === 'Treatments' ? (
+        <TreatmentPanel
+          patientId={patient.id}
+          active={patient.active}
+          clinical={clinical}
+          source={source}
+        />
       ) : (
         <section className="surface form-surface">
           <div className="section-heading">

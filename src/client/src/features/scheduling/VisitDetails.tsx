@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '../../lib/http';
+import { invalidateTreatment } from '../treatments/treatment-api';
 import {
   changeVisit,
   type Appointment,
@@ -28,13 +29,20 @@ export function VisitDetails({
       changeVisit(item, action, reason),
     onSuccess: async () => {
       setConfirmCancel(false);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['appointments'] }),
-        queryClient.invalidateQueries({ queryKey: ['patient-appointments'] }),
-      ]);
+      await invalidateTreatment(queryClient, item.patientId);
     },
   });
   const assigned = options.clinicalProviderId === item.providerId;
+  const treatmentNames = [
+    ...new Set(
+      item.treatments
+        .filter(
+          (treatment) =>
+            treatment.active || item.status === 'Cancelled' || item.status === 'NoShow',
+        )
+        .map((treatment) => `${treatment.procedureName}${treatment.active ? '' : ' (released)'}`),
+    ),
+  ];
   const available: [VisitAction, string][] = [];
   if (item.status === 'Scheduled')
     available.push(['check-in', 'Check in'], ['no-show', 'Mark no show']);
@@ -65,6 +73,7 @@ export function VisitDetails({
       <p>
         <strong>{statusLabel[item.status]}</strong> · {item.appointmentTypeName}
       </p>
+      {treatmentNames.length > 0 && <p>Linked treatment: {treatmentNames.join(', ')}</p>}
       <p className="muted">
         {displayAppointmentDate(item.scheduledStart, options.timezone)}
         {' – '}

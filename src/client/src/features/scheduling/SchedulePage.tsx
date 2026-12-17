@@ -52,10 +52,20 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
     : DateTime.fromISO(options.today, { zone }).startOf('day');
   const currentDate = day.toISODate() ?? options.today;
   const incomingPatient = params.get('patient') || undefined;
+  const treatmentId = params.get('treatment') || undefined;
+  const duration = Number(params.get('minutes'));
   const [providerId, setProvider] = useState('');
   const [operatoryId, setOperatory] = useState('');
   const [editor, setEditor] = useState<AppointmentEditorInput | null>(
-    incomingPatient ? { patientId: incomingPatient, start: `${currentDate}T09:00` } : null,
+    incomingPatient
+      ? {
+          patientId: incomingPatient,
+          start: `${currentDate}T09:00`,
+          treatmentId,
+          treatmentMinutes:
+            Number.isInteger(duration) && duration >= 1 && duration <= 1440 ? duration : undefined,
+        }
+      : null,
   );
   const [selectedId, setSelected] = useState<string | null>(null);
   const [message, setMessage] = useState('');

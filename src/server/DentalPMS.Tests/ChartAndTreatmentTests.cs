@@ -1,0 +1,185 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using DentalPMS.Api.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace DentalPMS.Tests;
+
+public sealed class ChartAndTreatmentTests(PmsTestHost host) : IClassFixture<PmsTestHost>
+{
+    [Fact]
+    public async Task Chart_EnforcesClinicalAccessAndToothSurfaces_AndRetainsRevisions()
+    {
+        using var provider = await host.SignInAsAsync("provider");
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var patientId = Id(7, 10);
+        var chart = $"/api/v1/patients/{patientId}/chart?tooth=30";
+        using var forbidden = await desk.GetAsync(chart);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        using var exam = await SendAsync(provider, $"/api/v1/patients/{patientId}/examinations", new { toothNumbers = new[] { 30 } });
+        exam.EnsureSuccessStatusCode();
+        var request = new { toothNumber = 30, condition = "Decay", surfaces = new[] { "Occlusal" }, note = "Synthetic finding" };
+        using var invalid = await SendAsync(provider, $"/api/v1/patients/{patientId}/findings", request with { surfaces = ["Incisal"] });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var original = await PostAsync(provider, $"/api/v1/patients/{patientId}/findings", request);
+        var findingId = original.GetProperty("id").GetGuid();
+        var revision = await PostAsync(provider, $"/api/v1/findings/{findingId}/amend", request with { note = "Synthetic revision" });
+        using var stale = await SendAsync(provider, $"/api/v1/findings/{findingId}/amend", request);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        var result = await provider.GetFromJsonAsync<JsonElement>(chart);
+        Assert.Equal(30, Assert.Single(result.GetProperty("examined").EnumerateArray()).GetProperty("number").GetInt32());
+        Assert.Equal(revision.GetProperty("id").GetGuid(),
+            Assert.Single(result.GetProperty("current").EnumerateArray()).GetProperty("id").GetGuid());
+        var history = result.GetProperty("history").EnumerateArray().ToArray();
+        Assert.Equal(2, history.Length);
+        Assert.Contains(history, entry => entry.GetProperty("note").GetString() == "Synthetic finding" &&
+            !entry.GetProperty("current").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Treatment_RejectsForeignPatientAndCompetingBookings_AndRestoresCapacityAfterCancellation()
+    {
+        using var provider = await host.SignInAsAsync("provider");
+        using var desk = await host.SignInAsAsync("frontdesk");
+        using var other = await host.SignInAsAsync("frontdesk");
+        var patient = Id(7, 11);
+        var plan = await PostAsync(provider, "/api/v1/treatment-plans", new { patientId = patient, name = "Synthetic care plan" });
+        var planId = plan.GetProperty("id").GetGuid();
+        var item = await PostAsync(provider, $"/api/v1/treatment-plans/{planId}/items", new
+        {
+            catalogId = Id(10, 4),
+            toothNumber = 30,
+            surfaces = new[] { "Occlusal" }
+        });
+        var itemId = item.GetProperty("id").GetGuid();
+        Assert.Equal("250.00", item.GetProperty("quotedFee").GetString());
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+        var catalog = await database.Procedures.SingleAsync(row => row.Id == Id(10, 4));
+        catalog.Fee = 300;
+        await database.SaveChangesAsync();
+        var accepted = await PostAsync(desk, $"/api/v1/treatment-items/{itemId}/accept",
+            new { expectedVersion = item.GetProperty("version").GetGuid() });
+        Assert.Equal("Accepted", accepted.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, accepted.GetProperty("quotedFee").ValueKind);
+        Assert.Equal(JsonValueKind.Null, accepted.GetProperty("toothNumber").ValueKind);
+        var staffPlans = await desk.GetFromJsonAsync<JsonElement>($"/api/v1/patients/{patient}/treatment-plans");
+        Assert.Equal("Treatment plan", Assert.Single(staffPlans.EnumerateArray()).GetProperty("name").GetString());
+        Assert.Equal(250m, (await database.TreatmentDecisions.SingleAsync(row => row.TreatmentItemId == itemId)).QuotedFee);
+
+        var first = Booking(patient, itemId, 9);
+        var second = Booking(patient, itemId, 11);
+        using var wrongPatient = await SendAsync(desk, "/api/v1/appointments", Booking(Id(7, 12), itemId, 10));
+        Assert.Equal(HttpStatusCode.Conflict, wrongPatient.StatusCode);
+        var results = await Task.WhenAll(SendAsync(desk, "/api/v1/appointments", first), SendAsync(other, "/api/v1/appointments", second));
+        using var winner = Assert.Single(results, item => item.StatusCode == HttpStatusCode.Created);
+        using var loser = Assert.Single(results, item => item.StatusCode == HttpStatusCode.Conflict);
+        var booked = await winner.Content.ReadFromJsonAsync<JsonElement>();
+        var appointmentId = booked.GetProperty("id").GetGuid();
+        Assert.Equal(itemId, Assert.Single(booked.GetProperty("treatments").EnumerateArray()).GetProperty("id").GetGuid());
+
+        using var changePatient = await PmsTestHost.SendVerifiedAsync(desk, HttpMethod.Put, $"/api/v1/appointments/{appointmentId}", new
+        {
+            patientId = Id(7, 12),
+            providerId = Id(4, 1),
+            operatoryId = Id(6, 1),
+            appointmentTypeId = Id(9, 1),
+            scheduledStart = At(12),
+            expectedVersion = booked.GetProperty("version").GetGuid(),
+            treatmentItemIds = Array.Empty<Guid>()
+        });
+        Assert.Equal(HttpStatusCode.Conflict, changePatient.StatusCode);
+
+        using var moved = await PmsTestHost.SendVerifiedAsync(desk, HttpMethod.Put, $"/api/v1/appointments/{appointmentId}", new
+        {
+            patientId = patient,
+            providerId = Id(4, 1),
+            operatoryId = Id(6, 1),
+            appointmentTypeId = Id(9, 1),
+            scheduledStart = At(13),
+            expectedVersion = booked.GetProperty("version").GetGuid()
+        });
+        moved.EnsureSuccessStatusCode();
+        var rescheduled = await moved.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(Assert.Single(rescheduled.GetProperty("treatments").EnumerateArray()).GetProperty("active").GetBoolean());
+        var cancelled = await PostAsync(desk, $"/api/v1/appointments/{appointmentId}/cancel",
+            new { expectedVersion = rescheduled.GetProperty("version").GetGuid() });
+        Assert.False(Assert.Single(cancelled.GetProperty("treatments").EnumerateArray()).GetProperty("active").GetBoolean());
+        var work = await desk.GetFromJsonAsync<JsonElement>($"/api/v1/treatment-items/unscheduled?patientId={patient}");
+        Assert.Equal(itemId, Assert.Single(work.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+
+        var rebooked = await PostAsync(desk, "/api/v1/appointments", first);
+        await PostAsync(desk, $"/api/v1/appointments/{rebooked.GetProperty("id").GetGuid()}/no-show",
+            new { expectedVersion = rebooked.GetProperty("version").GetGuid() });
+        Assert.Equal(2, await database.AppointmentTreatments.CountAsync(row => row.TreatmentItemId == itemId &&
+            row.ReleasedAt != null && row.ReleasedById != null));
+    }
+
+    [Fact]
+    public async Task Proposal_RejectsUnrelatedFindingAndConcurrentDecisions()
+    {
+        using var provider = await host.SignInAsAsync("provider");
+        using var deskOne = await host.SignInAsAsync("frontdesk");
+        using var deskTwo = await host.SignInAsAsync("frontdesk");
+        var patient = Id(7, 8);
+        var plan = await PostAsync(provider, "/api/v1/treatment-plans", new { patientId = patient, name = "Second synthetic plan" });
+        var path = $"/api/v1/treatment-plans/{plan.GetProperty("id").GetGuid()}/items";
+        var finding = await PostAsync(provider, $"/api/v1/patients/{Id(7, 9)}/findings",
+            new { toothNumber = 30, condition = "Decay" });
+        using var invalid = await SendAsync(provider, path, new
+        {
+            catalogId = Id(10, 4),
+            toothNumber = 30,
+            surfaces = new[] { "Occlusal" },
+            findingId = finding.GetProperty("id").GetGuid()
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var item = await PostAsync(provider, path, new { catalogId = Id(10, 4), toothNumber = 30, surfaces = new[] { "Occlusal" } });
+        var itemPath = $"/api/v1/treatment-items/{item.GetProperty("id").GetGuid()}";
+        var expected = new { expectedVersion = item.GetProperty("version").GetGuid() };
+        var results = await Task.WhenAll(SendAsync(deskOne, itemPath + "/accept", expected),
+            SendAsync(deskTwo, itemPath + "/decline", expected));
+        using var acceptedOrDeclined = Assert.Single(results, result => result.StatusCode == HttpStatusCode.OK);
+        using var conflict = Assert.Single(results, result => result.StatusCode == HttpStatusCode.Conflict);
+    }
+
+    private static object Booking(Guid patientId, Guid itemId, int hour)
+    {
+        return new
+        {
+            patientId,
+            providerId = Id(4, 1),
+            operatoryId = Id(6, 1),
+            appointmentTypeId = Id(9, 1),
+            scheduledStart = At(hour),
+            treatmentItemIds = new[] { itemId }
+        };
+    }
+
+    private static string At(int hour)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("America/Los_Angeles");
+        var today = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Date;
+        var monday = today.AddDays(8 - (int)today.DayOfWeek).AddHours(hour);
+        return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(monday, DateTimeKind.Unspecified), zone).ToString("O");
+    }
+
+    private static Guid Id(int group, int number) => Guid.Parse($"da100000-0000-4000-8{group:x3}-{number:D12}");
+
+    private static Task<HttpResponseMessage> SendAsync(HttpClient client, string path, object request)
+    {
+        return PmsTestHost.SendVerifiedAsync(client, HttpMethod.Post, path, request);
+    }
+
+    private static async Task<JsonElement> PostAsync(HttpClient client, string path, object request)
+    {
+        using var response = await SendAsync(client, path, request);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+}

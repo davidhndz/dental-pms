@@ -1,4 +1,5 @@
 using DentalPMS.Api.Features.Auth;
+using DentalPMS.Api.Features.Clinical;
 using DentalPMS.Api.Features.Patients;
 using DentalPMS.Api.Features.Practice;
 using DentalPMS.Api.Features.Scheduling;
@@ -27,6 +28,12 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<AppointmentStatusEvent> AppointmentEvents => Set<AppointmentStatusEvent>();
     public DbSet<ResourceReservation> Reservations => Set<ResourceReservation>();
+    public DbSet<ToothExamination> ToothExaminations => Set<ToothExamination>();
+    public DbSet<ToothFinding> ToothFindings => Set<ToothFinding>();
+    public DbSet<TreatmentPlan> TreatmentPlans => Set<TreatmentPlan>();
+    public DbSet<TreatmentItem> TreatmentItems => Set<TreatmentItem>();
+    public DbSet<TreatmentDecision> TreatmentDecisions => Set<TreatmentDecision>();
+    public DbSet<AppointmentTreatment> AppointmentTreatments => Set<AppointmentTreatment>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -59,5 +66,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         builder.MapAppointments();
         builder.MapProcedures();
         builder.MapPatients();
+        builder.MapChart();
+        builder.MapTreatmentPlans();
     }
 }

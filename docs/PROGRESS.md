@@ -145,3 +145,31 @@ S06 supplied candidate evidence for A07 and A09. All P0 implementation sprints a
 | A08 | PASS | PostgreSQL verifies a $150 balance after $100 payment against a $250 charge, with production unchanged and net collections up by $100. Reversal restores the original balance. |
 | A09 | PASS | PostgreSQL rejects signing from front desk, administrator, and a clinical user who did not author the note. |
 | A10 | PASS | A fresh disposable Compose stack is restarted and reseeded. Patient, appointment, treatment, clinical, and ledger records matched before and after. The dashboard and signed-in session persisted. |
+
+## S07a — Calendar and scheduling usability
+
+**Status** Complete locally on branch `sprint/s07a-calendar-ux`. This is P0 refinement only. P1 (S08) has not started. It was added at the user's request after a code review of the S07 candidate, and it changes no booking rule.
+
+| Task | Evidence |
+| --- | --- |
+| 07a.01 — Hours in scheduling options | A PostgreSQL case checks that options include practice and provider weekly hours. |
+| 07a.02 — Provider and operatory columns | A browser check showed two provider columns, the by-operatory toggle, a fully shaded closed Saturday and provider colors. Chromium finds both column headers by name. |
+| 07a.03 — Side drawer and booking defaults | Chromium: a slot click opens the drawer with that column's provider selected and the calendar still visible. Patient search runs as you type. Appointment type is now chosen explicitly. |
+| 07a.04 — Drag and resize | Chromium: a drag to another provider column persisted the new provider, and a drop onto a booked time reverted with the server's reason and left the stored time unchanged. |
+| 07a.05 — CSRF token caching | Two Vitest cases: one token request for two mutations, and one retry after a rejected token. |
+
+Two regressions found and fixed during the sprint: the drawer covered the header's Sign out button, and the page heading's Book appointment button. The header is now sticky above the drawer, and page content narrows beside it on wide screens. Choosing an appointment type no longer overwrites a duration set by a linked treatment.
+
+### Verification
+
+- .NET format check and Release tests passed with Docker (25 PostgreSQL cases, 1 added). No local .NET SDK was installed, so the official SDK image ran them.
+- Frontend lint, formatting, type check, production build and 10 Vitest cases passed (8 added).
+- All 11 Chromium scenarios passed on a fresh disposable Compose stack (2 added, 2 updated for the drawer and explicit type).
+- Not run: hosted CI, and an iPad or phone layout check.
+
+### Known limits and next step
+
+- The calendar caps at seven columns. One-off provider exceptions are enforced on save but not shaded.
+- Not built, proposed for a later bounded sprint: week view, find-next-available, a ghost block while booking, and keyboard shortcuts. The UI also still differs from the SAD's shadcn and Recharts choices (see DECISIONS.md).
+
+Model and effort: Sonnet 5.5 at the session default. No escalation was needed, because no booking transaction or lock changed. Usage telemetry is unknown.

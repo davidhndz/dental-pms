@@ -35,3 +35,12 @@
 - PostgreSQL rejects changes to signed notes and updates or deletes of addenda. The note remains the original signed record after an addendum. Matching addendum retries return the original correction.
 - The dashboard groups visits, production, and collections by the practice timezone. Production uses actual completion timestamps. Net collections subtract payment reversals by ledger date. Outstanding totals add positive patient balances. Only administrators receive practice-level financial results.
 - The synthetic completed-visit seed uses a separate appointment in a previously open, unreserved slot and stable IDs. It gives the demo a signed note and ledger history while preserving existing records.
+
+## S07a calendar usability
+
+- The calendar shows one column per provider or operatory without a paid FullCalendar resource view. Each column is a day of a fixed virtual week (starting 2001-01-01), and only wall-clock time and column index are read back from drag, resize and click events. The real date comes from the page, and the time is converted with the practice timezone. A repeated or skipped local time is rejected before the request. The server still decides hours, conflicts and versions. The view is limited to seven columns.
+- Closed and unavailable time is shaded from the practice and provider weekly hours returned with the scheduling options. One-off exceptions are still enforced on save but not yet drawn. The time axis spans practice hours, widened for any appointment outside them.
+- Drag and resize reuse the existing reschedule request with the appointment's version. A rejected change reverts on screen and shows the server's reason. Only scheduled appointments are draggable.
+- Booking and visit details open in a non-modal side drawer so the calendar stays visible. Appointment type has no default: the old default was the first type alphabetically, which silently booked the wrong type.
+- The client caches the CSRF token and refreshes it once after a rejection. The server rejected the original request before running it, so the retry cannot repeat a change.
+- Deviation from the SAD: the UI uses hand-written CSS with Tailwind imported, not shadcn/ui components, and no Recharts. Not changed in this sprint.

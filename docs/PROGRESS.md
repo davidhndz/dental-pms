@@ -290,3 +290,20 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 | S18 | One **Schedule waiting cases** button with a plain preview, and optional showcase demo data (27 patients, every stage). |
 
 **Verification** 48 backend tests, 12 Vitest cases, lint, format, type check, build and 16 Chromium scenarios passed locally. The board was checked by eye on a Docker demo with the showcase data.
+
+## S19–S24 — The SprintRay layer (simulated telemetry, resin, notifications, Kanban, economics)
+
+**Status** Complete locally on `sprint/s19-telemetry-and-materials`. Adds four migrations (`AddMaterialsAndTelemetry`, `AddNotifications`, `AddDesignStatus`, `AddCostSettings`).
+
+| Sprint | Change |
+| --- | --- |
+| S19 | Resin types, bottles and printer tanks; simulated printer telemetry (progress, resin use, finished or failed prints, low-resin and expiry warnings) with speed and pause controls; Materials tab with refill and replace-vat. |
+| S20 | Per-person notifications with a bell and pop-up, routed by role. Optional ntfy and Resend channels, off by default, never carrying patient names. |
+| S21 | Case Kanban (drag a card or press its button) beside the calendar, with the list kept behind a toggle; make-believe design and approval stage for surgical guides, chairside crowns and dentures. |
+| S22 | Unit economics: per-case cost against a lab, payback chart, editable assumptions, and a month of demo history. |
+| S23 | The optimizer knows tank level, bottle expiry and resin swaps (+15 minutes), and prefers batching the same resin. |
+| S24 | Optional real push channels only. The booking-time capacity check was not built. |
+
+**Verification** 70 backend tests, 16 Vitest cases, lint, format, type check, build and 19 Chromium scenarios passed locally.
+
+**Known limits** The drawer does not show a per-case cost breakdown (the Economics tab does). Telemetry is simulated, not read from a device. Real ntfy and Resend delivery was not exercised (it needs the operator's own topic or key). Hosted CI and phone layouts were not run. The booking-time capacity check was not built.

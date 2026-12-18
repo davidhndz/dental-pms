@@ -59,6 +59,7 @@ builder.Services.AddSingleton(new SimulatorControl
     Enabled = builder.Configuration.GetValue<bool>("Demo:PrinterSimulator"),
     Speed = builder.Configuration.GetValue<double?>("Demo:SimulatorSpeed") ?? 10
 });
+builder.Services.AddNotificationChannels(builder.Configuration);
 builder.Services.AddScoped<Notifier>();
 builder.Services.AddScoped<PrinterSimulation>();
 if (builder.Configuration.GetValue<bool>("Demo:PrinterSimulator")) builder.Services.AddHostedService<PrinterSimulatorService>();

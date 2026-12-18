@@ -109,3 +109,16 @@ In the booking drawer, clicking the calendar now draws a dashed draft block (pat
 ### Printer cleared and next print (Claude, `sprint/s16-production-board`)
 
 `ProductionJobs.ActAsync` now splits into `ActCoreAsync` plus `AdvanceQueueAsync`. `release` is allowed straight from Printing or AwaitingUnload; clearing a printer pulls the next scheduled job forward and, with `Production:AutoStartNextPrint`, starts it as the assigned setup operator. The board dropped the Unloading stage and the Unload calendar block, and `next.dueAt` lets the UI confirm an early clear. `ProductionShowcaseSeed` state `Unloading` became `PrintDone`. New `PrinterQueueTests` (auto-start off and on); `PmsTestHost.SignInAsAsync` and `CreateClient` accept config overrides. 53 backend tests and 18 Chromium scenarios pass. The pull-forward only happens when the new time is inside every resource's hours, so clearing a printer at night leaves the queue alone.
+
+## S19–S24 handoff (Claude, `sprint/s19-telemetry-and-materials`)
+
+Branch is built on `sprint/s16-production-board` (S12, S13–S15 and S16–S18 are still not merged into `main`). Nothing here is pushed.
+
+- **Simulator.** `Features/Materials/PrinterSimulation.cs` (`TickAsync`, `InjectAsync`) and `PrinterSimulatorService` (every 2 s). Demo controls are admin-only: `GET/PUT /api/v1/demo/simulator`, `POST /api/v1/demo/simulator/events` (kinds `finish-print`, `fail-print`, `low-resin`, `design-ready`); they return 404 when the simulator is off. The simulator does not call `MarkChanged` on telemetry updates, only on real status changes.
+- **Materials.** `MaterialsDemoSeed` runs at the end of `DemoSeed.ApplyAsync`. It fills missing resin types, bottles, tanks, appliance resin volumes and lab fees, backfills resin use on finished jobs, and creates the cost settings row.
+- **Notifications.** `Notifier` (scoped) is the only publisher; `PrintFinishedAsync`, `PrintFailedAsync`, `ReadyForFittingAsync`, `PrinterFreeAsync`, `DesignReadyAsync`, `AdminAlertAsync`. Hooks: `ProductionJobs.ActAsync`, the simulator. Client bell polls every 10 s.
+- **Design.** `FabricationRequirement.Design` (None, Designing, Review, Approved) is set to Designing on order confirmation for profiles with `NeedsDesign`. `POST /production/requirements/{id}/design` (clinical provider or administrator). `start-setup` returns 409 until it is approved.
+- **Economics.** `Features/Economics`: pure `CaseEconomics`, `GET /production/economics`, `GET/PUT /production/economics/settings` (administrator).
+- **Optimizer.** `PlanningResource.Resin`, `PlanningJob.ResinMl`, `OptimizationRequest.Shelf`, `RecommendedJob.ResinSwap`. All are optional, so older callers still work.
+- **Chromium and tests.** `serve-test-stack.sh` exports `PMS_SIMULATOR=false`. Existing scenarios that read the case list now click **List** first, because the board opens on the Kanban.
+- **Not done.** Per-case cost in the drawer; the booking-time production check; real ntfy and Resend delivery was not tested. Two full backend runs each had a one-off failure in unrelated classes (printer removal, staff auth) that passed on rerun, probably container start-up contention.

@@ -81,3 +81,31 @@ test("staff review optimizer recommendations and explicitly apply a feasible pla
   const jobs = await (await page.request.get(`${base}/jobs`)).json();
   expect(jobs.find(({ job }) => job.fabricationRequirementId === requirement.id).job.status).toBe("Scheduled");
 });
+
+test("admin removes an unused printer only after entering their password", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill(process.env.PMS_DEMO_PASSWORD ?? "DentalDemo!2026");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("link", { name: "Production", exact: true }).click();
+  await page.getByRole("button", { name: "Equipment and staff" }).click();
+
+  await page.getByText("Add printer", { exact: true }).click();
+  const add = page.locator("details", { hasText: "Add printer" }).locator("form");
+  await add.getByLabel("Name").fill("Printer to remove");
+  await add.getByLabel("Compatibility tags", { exact: false }).fill("demo-model");
+  await add.getByRole("button", { name: "Add equipment" }).click();
+
+  const form = page.locator("form", { has: page.locator('input[value="Printer to remove"]') });
+  await form.getByText("Remove this printer", { exact: true }).click();
+  const remove = form.getByRole("button", { name: "Remove printer", exact: true });
+  await expect(remove).toBeDisabled();
+  await form.getByLabel("Your password").fill("not the password");
+  await remove.click();
+  await expect(page.getByText("That password is not correct.")).toBeVisible();
+  await expect(page.locator('input[value="Printer to remove"]')).toBeVisible();
+
+  await form.getByLabel("Your password").fill(process.env.PMS_DEMO_PASSWORD ?? "DentalDemo!2026");
+  await remove.click();
+  await expect(page.locator('input[value="Printer to remove"]')).toHaveCount(0);
+});

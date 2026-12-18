@@ -19,6 +19,7 @@ internal static class ProductionMapping
             entity.Property(item => item.ResourceId).HasColumnName("resource_id");
             entity.Property(item => item.CompatibilityTags).HasColumnName("compatibility_tags");
             entity.Property(item => item.Active).HasColumnName("active");
+            entity.Property(item => item.RemovedAt).HasColumnName("removed_at");
             entity.HasOne<SchedulableResource>().WithOne().HasForeignKey<Printer>(item => item.ResourceId)
                 .OnDelete(DeleteBehavior.Restrict);
         });

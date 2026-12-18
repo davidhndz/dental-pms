@@ -1625,3 +1625,19 @@ td {
     margin-right: 27.5rem;
   }
 }
+
+.production-remove {
+  border-top: 1px solid var(--line, #d9ded8);
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.production-remove summary {
+  color: var(--danger, #9b2c2c);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.production-remove p {
+  margin: 0.5rem 0;
+}

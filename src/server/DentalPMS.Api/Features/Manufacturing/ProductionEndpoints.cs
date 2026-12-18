@@ -1,3 +1,5 @@
+using DentalPMS.Api.Features.Auth;
+using Microsoft.AspNetCore.Identity;
 using DentalPMS.Api.Features.Practice;
 using DentalPMS.Api.Features.Scheduling;
 using DentalPMS.Api.Features.Treatments;
@@ -23,6 +25,7 @@ internal static class ProductionEndpoints
         group.MapGet("/setup", GetSetupAsync);
         group.MapPost("/printers", SavePrinterAsync).RequireAuthorization("ManagePractice");
         group.MapPut("/printers/{id:guid}", SavePrinterAsync).RequireAuthorization("ManagePractice");
+        group.MapPost("/printers/{id:guid}/remove", RemovePrinterAsync).RequireAuthorization("ManagePractice");
         group.MapPost("/stations", SaveStationAsync).RequireAuthorization("ManagePractice");
         group.MapPut("/stations/{id:guid}", SaveStationAsync).RequireAuthorization("ManagePractice");
         group.MapPut("/staff/{id:guid}/qualifications", SaveQualificationsAsync).RequireAuthorization("ManagePractice");
@@ -48,7 +51,7 @@ internal static class ProductionEndpoints
 
     private static async Task<IResult> GetSetupAsync(PmsDbContext database, CancellationToken token)
     {
-        var printers = await database.Printers.OrderBy(item => item.Name).ToListAsync(token);
+        var printers = await database.Printers.Where(item => item.RemovedAt == null).OrderBy(item => item.Name).ToListAsync(token);
         var stations = await database.PostProcessingStations.OrderBy(item => item.Name).ToListAsync(token);
         var staff = await database.Staff.Where(item => item.Active).OrderBy(item => item.Name)
             .Select(item => new { item.Id, item.Name, item.ResourceId }).ToListAsync(token);
@@ -103,6 +106,55 @@ internal static class ProductionEndpoints
         await database.SaveChangesAsync(token);
         await transaction.CommitAsync(token);
         return Results.Ok(printer);
+    }
+
+    /// <summary>
+    /// Removes a printer after the administrator re-enters their password. A printer with scheduled or running work
+    /// is refused. One that never printed anything is deleted; one with history is retired and hidden, so past jobs
+    /// keep their record of where they ran.
+    /// </summary>
+    private static async Task<IResult> RemovePrinterAsync(Guid id, RemovePrinterRequest request, PmsDbContext database,
+        ResourceRegistry registry, UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn,
+        HttpContext context, TimeProvider clock, CancellationToken token)
+    {
+        var user = await users.GetUserAsync(context.User);
+        if (user is null || string.IsNullOrEmpty(request.Password) || request.Password.Length > 256 ||
+            !(await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true)).Succeeded)
+            return ApiProblem.Result(context, 403, "That password is not correct.", "PASSWORD_INCORRECT");
+
+        await using var transaction = await database.BeginSchedulingWriteAsync(token);
+        var printer = await database.Printers.SingleOrDefaultAsync(item => item.Id == id && item.RemovedAt == null, token);
+        if (printer is null) return Results.NotFound();
+
+        await registry.LockAsync(printer.ResourceId, token);
+        var jobs = await database.PrintJobs.Where(item => item.PrinterId == id).ToListAsync(token);
+        var unfinished = jobs.Count(item => item.Status is PrintJobStatus.Scheduled or PrintJobStatus.Setup or PrintJobStatus.Printing
+            or PrintJobStatus.AwaitingUnload or PrintJobStatus.PostProcessing);
+        if (unfinished > 0)
+            return ProductionJobs.Conflict(context, $"{printer.Name} still has {unfinished} scheduled or running {(unfinished == 1 ? "job" : "jobs")}. Finish or reschedule them first.");
+        if (jobs.Any(item => item.ActualSetupAt.HasValue && !item.ActualReleaseAt.HasValue))
+            return ProductionJobs.Conflict(context, $"{printer.Name} still holds a part from a failed print. Confirm it has been physically cleared first.");
+
+        var resource = await database.Resources.SingleAsync(item => item.Id == printer.ResourceId, token);
+        if (jobs.Count == 0)
+        {
+            database.ResourceAvailability.RemoveRange(database.ResourceAvailability.Where(item => item.ResourceId == resource.Id));
+            database.ResourceUnavailability.RemoveRange(database.ResourceUnavailability.Where(item => item.ResourceId == resource.Id));
+            database.Reservations.RemoveRange(database.Reservations.Where(item => item.ResourceId == resource.Id));
+            database.Printers.Remove(printer);
+            await database.SaveChangesAsync(token);
+            database.Resources.Remove(resource);
+        }
+        else
+        {
+            printer.Active = false;
+            printer.RemovedAt = clock.GetUtcNow();
+            resource.Active = false;
+        }
+
+        await database.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
+        return Results.Ok(new { removed = true, keptHistory = jobs.Count > 0 });
     }
 
     private static async Task<IResult> SaveStationAsync(
@@ -378,6 +430,7 @@ internal static class ProductionEndpoints
     }
 }
 
+internal sealed record RemovePrinterRequest(string? Password);
 internal sealed record EquipmentRequest(string? Name, bool Active, string?[]? Tags);
 internal sealed record QualificationRequest(ProductionTaskType TaskType, string?[]? Tags);
 internal sealed record ProductionHoursRequest(DayOfWeek Day, HoursInterval[]? Hours);

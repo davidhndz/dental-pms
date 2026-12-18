@@ -97,3 +97,7 @@ Branch `sprint/s16-production-board`, on top of S13 to S15. Nothing is merged or
 **Verification.** `dotnet format` clean. 48 backend tests passed (new: board stages and printer calendar, stage and progress rules, showcase seed covers every stage and is idempotent in its own test class, because it fills printer and staff time other tests plan against). Prettier, tsc, ESLint, 12 Vitest cases and the build passed. 16 Chromium scenarios passed after `production.spec.ts` and `appliance-order.spec.ts` moved to the board. The Docker demo was rebuilt with the showcase data and the board, week view and drawer were checked by eye as `frontdesk` and `admin`.
 
 **Not done.** Tablet and phone layouts, hosted CI, drag to reschedule on the calendar, a Chromium scenario that runs against the showcase data, and a nicer fallback when the day view is empty (the calendar opens on today).
+
+### Printer removal (Claude, `sprint/s16-production-board`)
+
+Equipment and staff now has **Remove this printer** under each printer (password required). Backend: `RemovePrinterAsync` in `ProductionEndpoints.cs`, `Printer.RemovedAt`, migration `20261218043643_AddPrinterRemovedAt`. Tests: `PrinterRemovalTests` (password, role, blocked while work is scheduled, delete vs keep history), plus one Chromium scenario. 51 backend tests and the production Chromium specs pass. Also fixed in this branch: running prints free their printer at the estimated release for the planner, a **Confirm scan received** button on waiting cases, and plainer planner reasons.

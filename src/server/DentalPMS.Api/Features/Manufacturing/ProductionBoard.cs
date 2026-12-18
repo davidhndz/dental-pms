@@ -127,7 +127,7 @@ internal static class ProductionBoard
             });
         }
 
-        var lanes = printers.Select(printer => new
+        var lanes = printers.Where(printer => printer.RemovedAt is null).Select(printer => new
         {
             id = printer.Id,
             name = printer.Name,

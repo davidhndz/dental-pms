@@ -244,7 +244,43 @@ function EquipmentEditor({
         <input name="active" type="checkbox" defaultChecked={item?.active ?? true} /> Active
       </label>
       <button className="primary-button">{item ? 'Save equipment' : 'Add equipment'}</button>
+      {item && kind === 'printers' && <RemovePrinter printer={item} submit={submit} />}
     </form>
+  );
+}
+
+/** Removing a printer needs the administrator's password. The server refuses while work is scheduled on it. */
+function RemovePrinter({ printer, submit }: { printer: Equipment; submit: Submit }) {
+  const [password, setPassword] = useState('');
+  return (
+    <details className="production-remove">
+      <summary>Remove this printer</summary>
+      <p>
+        Removing {printer.name} takes it off the calendar for good. It cannot be removed while it
+        has scheduled or running jobs. Past jobs keep their history.
+      </p>
+      <label>
+        Your password
+        <input
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter here must not submit the surrounding equipment form.
+            if (event.key === 'Enter') event.preventDefault();
+          }}
+        />
+      </label>
+      <button
+        type="button"
+        className="danger-button"
+        disabled={!password}
+        onClick={() => submit(() => productionPost(`printers/${printer.id}/remove`, { password }))}
+      >
+        Remove printer
+      </button>
+    </details>
   );
 }
 

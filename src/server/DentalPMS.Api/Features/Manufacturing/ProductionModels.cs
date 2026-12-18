@@ -9,6 +9,9 @@ public sealed class Printer
     public required string Name { get; set; }
     public string[] CompatibilityTags { get; set; } = [];
     public bool Active { get; set; } = true;
+
+    /// <summary>Set when staff remove a printer that has print history, so past jobs still show where they ran.</summary>
+    public DateTimeOffset? RemovedAt { get; set; }
 }
 
 public sealed class PostProcessingStation

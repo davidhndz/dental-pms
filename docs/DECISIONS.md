@@ -66,3 +66,9 @@
 - The Recommendations tab became one button with a plain preview. The optimizer and its apply endpoint are unchanged. The old confirm checkbox was a client-only step and was dropped; the preview and an explicit Schedule button replace it.
 - The board is a read model. Every change still goes through the existing production endpoints, so their rules and tests still apply.
 - Showcase data is demo-only (`PMS_SHOWCASE`, default true in Compose, false in the Chromium stack and in tests) so automated scenarios keep a small, stable seed.
+
+## Removing a printer
+
+- `POST /production/printers/{id}/remove` (administrator) needs the caller's own password, checked with the same lockout rules as sign-in. Wrong password returns 403 `PASSWORD_INCORRECT`.
+- It is refused with 409 while the printer has scheduled or running jobs, or still holds a failed part that has not been released. Finished and cancelled jobs do not block it.
+- A printer that never ran a job is deleted with its hours, unavailable time and resource. One with history is retired (`removed_at`, inactive) and hidden from setup, the board and planning, so past jobs still name the printer they ran on. Migration `AddPrinterRemovedAt`.

@@ -1641,3 +1641,15 @@ td {
 .production-remove p {
   margin: 0.5rem 0;
 }
+
+.schedule-calendar .fc-event.draft-event {
+  background: repeating-linear-gradient(135deg, #fff7dd, #fff7dd 8px, #ffefbb 8px, #ffefbb 16px);
+  border: 2px dashed #b7791f;
+  color: #5c3b00;
+  cursor: grab;
+  z-index: 5;
+}
+
+.schedule-draft-note {
+  margin: 0 0 0.75rem;
+}

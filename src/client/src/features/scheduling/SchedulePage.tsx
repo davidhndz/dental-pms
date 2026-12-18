@@ -10,7 +10,12 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ApiError } from '../../lib/http';
 import { invalidateTreatment } from '../treatments/treatment-api';
-import { AppointmentEditor, type AppointmentEditorInput } from './AppointmentEditor';
+import {
+  AppointmentEditor,
+  type AppointmentEditorInput,
+  type DraftAppointment,
+  type SlotRequest,
+} from './AppointmentEditor';
 import { VisitDetails } from './VisitDetails';
 import {
   getAppointments,
@@ -71,6 +76,7 @@ export function SchedulePage() {
   return <ScheduleWorkspace options={settings.data} />;
 }
 
+const DRAFT_ID = 'draft-appointment';
 type Column = { id: string; name: string; date: DateTime };
 type Slot = { date: string; time: string; resourceId: string };
 
@@ -105,6 +111,8 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
         }
       : null,
   );
+  const [draft, setDraft] = useState<DraftAppointment | null>(null);
+  const [slotRequest, setSlotRequest] = useState<SlotRequest>();
   const [selectedId, setSelected] = useState<string | null>(() => params.get('visit'));
   const [notice, setNotice] = useState<Notice | null>(null);
   const [now, setNow] = useState(() => DateTime.now().setZone(zone));
@@ -228,6 +236,34 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
             classNames: ['now-line'],
           }))
         : [];
+    // The not-yet-booked appointment, drawn where it would land. It can be dragged or stretched like a real one.
+    const draftEvents = (() => {
+      if (!editor || editor.previous || !draft || !(draft.durationMinutes >= 1)) return [];
+      const start = resolveStart(draft.localStart, zone, draft.slotInstant);
+      const startTime = start ? DateTime.fromISO(start, { zone }) : null;
+      if (!start || !startTime?.isValid) return [];
+      const index =
+        view === 'week'
+          ? (mode === 'provider' ? draft.providerId : draft.operatoryId) === weekResourceId
+            ? columns.findIndex((column) => column.id === startTime.toISODate())
+            : -1
+          : columns.findIndex(
+              (column) =>
+                column.id === (mode === 'provider' ? draft.providerId : draft.operatoryId),
+            );
+      if (index < 0 || (view === 'day' && startTime.toISODate() !== currentDate)) return [];
+      const end = startTime.plus({ minutes: draft.durationMinutes }).toISO() ?? start;
+      return [
+        {
+          id: DRAFT_ID,
+          title: draft.patientName || 'New appointment',
+          start: place(start, index),
+          end: place(end, index),
+          editable: true,
+          classNames: ['draft-event'],
+        },
+      ];
+    })();
     const appointmentEvents = visible.flatMap((item) => {
       const index = columnOf(item);
       if (index < 0) return [];
@@ -246,7 +282,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
         },
       ];
     });
-    return { axis, events: [...shading, ...marker, ...appointmentEvents] };
+    return { axis, events: [...shading, ...marker, ...appointmentEvents, ...draftEvents] };
   })();
 
   const hiddenDays = [0, 1, 2, 3, 4, 5, 6].filter(
@@ -266,6 +302,21 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
   function newAppointment(slot?: Slot) {
     setNotice(null);
     setSelected(null);
+    if (editor && !editor.previous) {
+      // Already booking: a click moves the draft, and the patient and other choices stay.
+      if (slot) {
+        const start = `${slot.date}T${slot.time}`;
+        setSlotRequest({
+          nonce: (slotRequest?.nonce ?? 0) + 1,
+          start,
+          slotInstant: resolveStart(start, zone) ?? undefined,
+          providerId: mode === 'provider' ? slot.resourceId : undefined,
+          operatoryId: mode === 'operatory' ? slot.resourceId : undefined,
+        });
+      }
+      return;
+    }
+    setSlotRequest(undefined);
     const start = `${slot?.date ?? currentDate}T${slot?.time ?? '09:00'}`;
     const resource = slot?.resourceId;
     setEditor({
@@ -292,7 +343,26 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
       saveAppointment(input.values, input.item),
   });
 
+  function moveDraft(info: EventDropArg | EventResizeDoneArg) {
+    const slot = readSlot(info.event.startStr);
+    info.revert();
+    if (!slot || !info.event.endStr) return;
+    const start = `${slot.date}T${slot.time}`;
+    setSlotRequest({
+      nonce: (slotRequest?.nonce ?? 0) + 1,
+      start,
+      slotInstant: resolveStart(start, zone) ?? undefined,
+      providerId: mode === 'provider' ? slot.resourceId : undefined,
+      operatoryId: mode === 'operatory' ? slot.resourceId : undefined,
+      durationMinutes: virtualMinutes(info.event.startStr, info.event.endStr),
+    });
+  }
+
   async function reschedule(info: EventDropArg | EventResizeDoneArg) {
+    if (info.event.id === DRAFT_ID) {
+      moveDraft(info);
+      return;
+    }
     const item = items.find((entry) => entry.id === info.event.id);
     const slot = readSlot(info.event.startStr);
     const scheduledStart = slot ? resolveStart(`${slot.date}T${slot.time}`, zone) : null;
@@ -516,6 +586,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
               if (slot) newAppointment(slot);
             }}
             eventClick={(info) => {
+              if (info.event.id === DRAFT_ID) return;
               setEditor(null);
               setSelected(info.event.id);
             }}
@@ -523,6 +594,15 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
             eventResize={(info) => void reschedule(info)}
             events={calendar.events}
             eventContent={(event) => {
+              if (event.event.id === DRAFT_ID && draft) {
+                return (
+                  <>
+                    <span className="schedule-event-time">{event.timeText}</span>
+                    <strong>{draft.patientName || 'Choose a patient'}</strong>
+                    <span>{draft.appointmentTypeName || 'Draft, not booked'}</span>
+                  </>
+                );
+              }
               const item = items.find((entry) => entry.id === event.event.id);
               if (!item) return null;
               return (
@@ -544,10 +624,10 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
         <aside className="schedule-drawer" aria-label="Appointment panel">
           {editor ? (
             <AppointmentEditor
-              key={
-                editor.previous?.id ?? `${editor.start}-${editor.providerId}-${editor.operatoryId}`
-              }
+              key={editor.previous?.id ?? 'new'}
               input={editor}
+              slotRequest={slotRequest}
+              onDraft={setDraft}
               options={options}
               close={() => setEditor(null)}
               saved={onSaved}

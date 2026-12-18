@@ -76,7 +76,7 @@ test("chart a finding, propose treatment, then book and release it from the work
   await page.locator("#schedule-type").selectOption({ label: "Treatment" });
   await page.getByLabel("Start time").fill(`${date.toISOString().slice(0, 10)}T14:00`);
   await expect(page.getByLabel("Duration (minutes)")).toHaveValue("40");
-  await page.getByRole("button", { name: "Save appointment" }).click();
+  await page.getByRole("button", { name: "Confirm appointment" }).click();
   await expect(page.getByText("Appointment booked.")).toBeVisible();
   await expect(page.getByText("Linked treatment: Composite restoration")).toBeVisible();
 

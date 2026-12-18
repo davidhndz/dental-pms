@@ -47,7 +47,7 @@ test("staff book a patient, keep the form on conflict, and complete the visit ha
   await page.locator("#schedule-type").selectOption({ label: "Exam" });
   await expect(page.getByLabel("Duration (minutes)")).toHaveValue("30");
   await page.getByLabel("Start time").fill(`${date}T13:00`);
-  await page.getByRole("button", { name: "Save appointment" }).click();
+  await page.getByRole("button", { name: "Confirm appointment" }).click();
   await expect(page.getByText("Appointment booked.")).toBeVisible();
 
   const flow = page.getByRole("region", { name: "Appointment and patient flow list" });
@@ -59,7 +59,7 @@ test("staff book a patient, keep the form on conflict, and complete the visit ha
   await page.locator("#schedule-operatory").selectOption({ label: "Operatory 1" });
   await page.locator("#schedule-type").selectOption({ label: "Exam" });
   await page.getByLabel("Start time").fill(`${date}T13:00`);
-  await page.getByRole("button", { name: "Save appointment" }).click();
+  await page.getByRole("button", { name: "Confirm appointment" }).click();
   await expect(page.getByRole("alert")).toContainText("already has an appointment");
   await expect(page.getByLabel("Start time")).toHaveValue(`${date}T13:00`);
   await page.getByRole("button", { name: "Close", exact: true }).click();
@@ -90,4 +90,56 @@ test("staff book a patient, keep the form on conflict, and complete the visit ha
       .or(page.getByRole("heading", { name: "Appointment history" })),
   ).toBeVisible();
   await expect(page.getByText(/Dr\. Morgan Ellis · Operatory 1 · Checked out/)).toBeVisible();
+});
+
+test("a draft block follows clicks on the calendar and nothing is booked until confirm", async ({ page }) => {
+  await signIn(page, "frontdesk");
+  const lastName = `Draft${Date.now()}`;
+  await page.getByRole("link", { name: "Register patient" }).click();
+  await page.getByLabel("First name").fill("Riley");
+  await page.getByLabel("Last name").fill(lastName);
+  await page.getByLabel("Date of birth").fill("1990-06-02");
+  await page.getByRole("button", { name: "Register patient" }).click();
+  await expect(page.getByRole("heading", { name: `Riley ${lastName}` })).toBeVisible();
+
+  const day = new Date();
+  day.setUTCDate(day.getUTCDate() + 15);
+  while (day.getUTCDay() !== 2) day.setUTCDate(day.getUTCDate() + 1);
+  const date = day.toISOString().slice(0, 10);
+  const count = async () =>
+    (await (await page.request.get(`/api/v1/appointments?from=${date}T00:00:00Z&to=${date}T23:59:59Z`)).json()).items
+      .length;
+  const before = await count();
+
+  await page.goto(`/schedule?date=${date}`);
+  await page.getByRole("button", { name: "Book appointment", exact: true }).click();
+  await page.getByLabel("Find a patient").fill(lastName);
+  await page.getByRole("button", { name: new RegExp(`^Riley ${lastName} · P-`) }).click();
+  await page.locator("#schedule-type").selectOption({ label: "Exam" });
+
+  const draft = page.locator(".fc-event.draft-event");
+  const clickAt = (time: string) =>
+    page
+      .locator(`.schedule-calendar .fc-timegrid-slot-lane[data-time="${time}"]`)
+      .click({ position: { x: 30, y: 4 }, force: true });
+  await clickAt("10:00:00");
+  await expect(draft).toBeVisible();
+  await expect(draft).toContainText(`Riley ${lastName}`);
+  await expect(draft).toContainText("Exam");
+  const first = await page.getByLabel("Start time").inputValue();
+  expect(first.startsWith(date)).toBeTruthy();
+
+  await clickAt("14:00:00");
+  await expect(page.getByLabel("Start time")).not.toHaveValue(first);
+  await expect(page.getByRole("button", { name: "Change patient" })).toBeVisible();
+  await expect(draft).toHaveCount(1);
+
+  await page.getByLabel("Duration (minutes)").fill("60");
+  const box = await draft.boundingBox();
+  expect(box!.height).toBeGreaterThan(60);
+  expect(await count()).toBe(before);
+
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(draft).toHaveCount(0);
+  expect(await count()).toBe(before);
 });

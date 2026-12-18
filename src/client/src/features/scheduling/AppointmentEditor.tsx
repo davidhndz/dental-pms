@@ -21,6 +21,25 @@ type FormValues = {
   localStart: string;
   durationMinutes: number;
 };
+/** What the calendar draws for an appointment that is not booked yet. */
+export type DraftAppointment = {
+  localStart: string;
+  slotInstant?: string;
+  durationMinutes: number;
+  providerId: string;
+  operatoryId: string;
+  appointmentTypeName: string;
+  patientName: string;
+};
+/** A new time picked on the calendar while the editor is already open. `nonce` makes repeat clicks distinct. */
+export type SlotRequest = {
+  nonce: number;
+  start: string;
+  slotInstant?: string;
+  providerId?: string;
+  operatoryId?: string;
+  durationMinutes?: number;
+};
 export type AppointmentEditorInput = {
   previous?: Appointment;
   patientId?: string;
@@ -37,11 +56,15 @@ export function AppointmentEditor({
   options,
   close,
   saved,
+  slotRequest,
+  onDraft,
 }: {
   input: AppointmentEditorInput;
   options: ScheduleOptions;
   close: () => void;
   saved: (appointment: Appointment) => void;
+  slotRequest?: SlotRequest;
+  onDraft?: (draft: DraftAppointment | null) => void;
 }) {
   const previous = input.previous;
   const [treatmentIds, setTreatmentIds] = useState(() =>
@@ -92,10 +115,53 @@ export function AppointmentEditor({
   });
   const [pickedInstant, setPickedInstant] = useState<string>();
   const [search, setSearch] = useState<SlotSearch | null>(null);
-  const [watchedProvider, watchedOperatory, watchedType, watchedDuration] = useWatch({
+  const [watchedProvider, watchedOperatory, watchedType, watchedDuration, watchedStart] = useWatch({
     control,
-    name: ['providerId', 'operatoryId', 'appointmentTypeId', 'durationMinutes'],
+    name: ['providerId', 'operatoryId', 'appointmentTypeId', 'durationMinutes', 'localStart'],
   });
+
+  // A click on the calendar moves the draft without losing the chosen patient or anything else typed here.
+  useEffect(() => {
+    if (!slotRequest) return;
+    setValue('localStart', slotRequest.start);
+    if (slotRequest.providerId) setValue('providerId', slotRequest.providerId);
+    if (slotRequest.operatoryId) setValue('operatoryId', slotRequest.operatoryId);
+    if (slotRequest.durationMinutes) setValue('durationMinutes', slotRequest.durationMinutes);
+  }, [slotRequest, setValue]);
+  const [appliedRequest, setAppliedRequest] = useState(0);
+  if (slotRequest && slotRequest.nonce !== appliedRequest) {
+    setAppliedRequest(slotRequest.nonce);
+    setPickedInstant(slotRequest.slotInstant);
+    setValidation('');
+  }
+
+  // Report the appointment as it would look, so the calendar can show it before anything is saved.
+  const patientName = selection?.name ?? '';
+  const typeName = options.appointmentTypes.find((item) => item.id === watchedType)?.name ?? '';
+  const draftInstant = pickedInstant ?? input.slotInstant;
+  useEffect(() => {
+    if (previous || !onDraft) return;
+    onDraft({
+      localStart: watchedStart,
+      slotInstant: draftInstant,
+      durationMinutes: Number(watchedDuration),
+      providerId: watchedProvider,
+      operatoryId: watchedOperatory,
+      appointmentTypeName: typeName,
+      patientName,
+    });
+  }, [
+    previous,
+    onDraft,
+    watchedStart,
+    draftInstant,
+    watchedDuration,
+    watchedProvider,
+    watchedOperatory,
+    typeName,
+    patientName,
+  ]);
+  useEffect(() => () => onDraft?.(null), [onDraft]);
   const searchStale =
     !!search &&
     (search.patientId !== selection?.id ||
@@ -220,6 +286,12 @@ export function AppointmentEditor({
           </>
         )}
       </div>
+      {!previous && (
+        <p className="muted schedule-draft-note">
+          Click the calendar to try a time. The dashed block is a draft; nothing is booked until you
+          confirm.
+        </p>
+      )}
       <form className="workspace-form" onSubmit={handleSubmit(submit)}>
         <div className="form-grid">
           <div className="field">
@@ -386,7 +458,7 @@ export function AppointmentEditor({
         )}
         <div className="inline-actions">
           <button className="primary-button" disabled={mutation.isPending}>
-            {mutation.isPending ? 'Saving…' : previous ? 'Save reschedule' : 'Save appointment'}
+            {mutation.isPending ? 'Saving…' : previous ? 'Save reschedule' : 'Confirm appointment'}
           </button>
         </div>
       </form>

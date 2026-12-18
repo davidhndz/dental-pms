@@ -78,6 +78,6 @@ test("find next available fills the booking form and saves", async ({ page }) =>
   await expect(suggestion).toBeVisible();
   await suggestion.click();
   await expect(page.locator("#schedule-operatory")).not.toHaveValue("");
-  await page.getByRole("button", { name: "Save appointment" }).click();
+  await page.getByRole("button", { name: "Confirm appointment" }).click();
   await expect(page.getByText("Appointment booked.")).toBeVisible();
 });

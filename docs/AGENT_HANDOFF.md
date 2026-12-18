@@ -101,3 +101,7 @@ Branch `sprint/s16-production-board`, on top of S13 to S15. Nothing is merged or
 ### Printer removal (Claude, `sprint/s16-production-board`)
 
 Equipment and staff now has **Remove this printer** under each printer (password required). Backend: `RemovePrinterAsync` in `ProductionEndpoints.cs`, `Printer.RemovedAt`, migration `20261218043643_AddPrinterRemovedAt`. Tests: `PrinterRemovalTests` (password, role, blocked while work is scheduled, delete vs keep history), plus one Chromium scenario. 51 backend tests and the production Chromium specs pass. Also fixed in this branch: running prints free their printer at the estimated release for the planner, a **Confirm scan received** button on waiting cases, and plainer planner reasons.
+
+### Draft appointment on the calendar (Claude, `sprint/s16-production-board`)
+
+In the booking drawer, clicking the calendar now draws a dashed draft block (patient, type, time, length) that follows the form and is only saved by **Confirm appointment** (renamed from "Save appointment"; e2e specs updated). Clicking again, dragging or stretching the draft moves it without resetting the patient. Client only: `AppointmentEditor.tsx` reports a `DraftAppointment` and accepts a `SlotRequest`; `SchedulePage.tsx` renders the draft event (`draft-appointment`). New Chromium scenario in `scheduling.spec.ts`; 18 scenarios pass. Rescheduling an existing visit is unchanged.

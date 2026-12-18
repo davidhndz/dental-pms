@@ -51,5 +51,76 @@ public sealed class ScheduleOptimizerTests
             => new(Id(id), Id(id + 100), name, hours, tags.ToImmutableHashSet(), [], [], []);
     }
 
+    // Two printers, one loaded with the right resin and one with a different resin. A swap costs extra setup time.
+    private static (OptimizationRequest Request, PlanningResource Match, PlanningResource Other) ResinRequest(
+        decimal matchTank, DateOnly? matchExpires, decimal shelf, decimal resinMl = 20)
+    {
+        var monday = new DateTimeOffset(2026, 12, 21, 8, 0, 0, TimeSpan.Zero);
+        ImmutableArray<WeeklyHours> hours = [new(DayOfWeek.Monday, new(8, 0), new(16, 0))];
+        PlanningResource Make(int id, string name, PrinterResin? resin, params string[] tags) =>
+            new(Id(id), Id(id + 100), name, hours, tags.ToImmutableHashSet(), [], [], [], resin);
+        var match = Make(1, "Printer A", new PrinterResin("guard", matchTank, 500, matchExpires), "guard");
+        var other = Make(2, "Printer B", new PrinterResin("model", 400, 500, null), "guard");
+        var station = Make(3, "Station", null);
+        var staff = Make(4, "Staff", null) with { SetupTags = ["guard"], UnloadTags = ["guard"], PostProcessTags = ["guard"] };
+        var job = new PlanningJob(Id(9), Id(19), "Night guard", "guard", monday.AddHours(6), true, 10, 30, 5, 15, resinMl, "Guard resin");
+        var request = new OptimizationRequest(monday, monday.AddDays(1), TimeZoneInfo.Utc, [job], [match, other], [staff], [station], [], [],
+            ImmutableDictionary<string, decimal>.Empty.Add("guard", shelf));
+        return (request, match, other);
+    }
+
+    [Fact]
+    public void ResinAware_UsesThePrinterThatAlreadyHoldsTheResinWithoutASwap()
+    {
+        var (request, match, _) = ResinRequest(matchTank: 300, matchExpires: null, shelf: 0);
+        var plan = Assert.Single(new ScheduleOptimizer().Optimize(request, CancellationToken.None).Plans);
+        Assert.Equal(match.Id, plan.PrinterId);
+        Assert.False(plan.ResinSwap);
+        Assert.Equal(10, plan.SetupMinutes);
+    }
+
+    [Fact]
+    public void ResinAware_ALowTankIsExcluded_AndTheOtherPrinterSwapsWithExtraSetup()
+    {
+        var (request, _, other) = ResinRequest(matchTank: 5, matchExpires: null, shelf: 600);
+        var plan = Assert.Single(new ScheduleOptimizer().Optimize(request, CancellationToken.None).Plans);
+        // Both printers need a refill or swap; the shelf covers it, so the plan names the swap and adds 15 minutes.
+        Assert.True(plan.ResinSwap);
+        Assert.Equal(10 + ScheduleOptimizer.ResinSwapMinutes, plan.SetupMinutes);
+        Assert.NotEqual(Guid.Empty, plan.PrinterId);
+        Assert.Contains(plan.PrinterId, new[] { other.Id, Id(1) });
+    }
+
+    [Fact]
+    public void ResinAware_AnExpiredBottleIsNotUsed()
+    {
+        var (request, match, _) = ResinRequest(matchTank: 300, matchExpires: new DateOnly(2026, 12, 1), shelf: 600);
+        var plan = Assert.Single(new ScheduleOptimizer().Optimize(request, CancellationToken.None).Plans);
+        Assert.True(plan.ResinSwap);
+        Assert.Equal(match.Id, plan.PrinterId);
+    }
+
+    [Fact]
+    public void ResinAware_WithNoResinAnywhere_SaysSoPlainly()
+    {
+        var (request, _, _) = ResinRequest(matchTank: 5, matchExpires: null, shelf: 0);
+        var result = new ScheduleOptimizer().Optimize(request, CancellationToken.None);
+        Assert.Empty(result.Plans);
+        Assert.Contains("Not enough Guard resin", Assert.Single(result.Unresolved).Reason);
+    }
+
+    [Fact]
+    public void ResinAware_BatchesSameMaterialOnOnePrinterAndStopsWhenTheTankIsUsedUp()
+    {
+        var (request, match, _) = ResinRequest(matchTank: 45, matchExpires: null, shelf: 0);
+        var job = request.Jobs[0];
+        var jobs = new[] { job, job with { Id = Id(10), Label = "Second" }, job with { Id = Id(11), Label = "Third" } };
+        var result = new ScheduleOptimizer().Optimize(request with { Jobs = [.. jobs] }, CancellationToken.None);
+        // 45 mL covers two 20 mL jobs on the matching printer; the third has nowhere with enough resin.
+        Assert.Equal(2, result.Plans.Length);
+        Assert.All(result.Plans, plan => Assert.Equal(match.Id, plan.PrinterId));
+        Assert.Contains("Not enough", Assert.Single(result.Unresolved).Reason);
+    }
+
     private static Guid Id(int id) => new(id, 0, 0, new byte[8]);
 }

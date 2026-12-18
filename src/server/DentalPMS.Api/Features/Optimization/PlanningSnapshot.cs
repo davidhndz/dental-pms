@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Data;
 using DentalPMS.Api.Features.Manufacturing;
+using DentalPMS.Api.Features.Materials;
 using DentalPMS.Api.Features.Practice;
 using DentalPMS.Api.Features.Scheduling;
 using DentalPMS.Api.Features.Treatments;
@@ -24,7 +25,9 @@ internal sealed class PlanningSnapshot(PmsDbContext database, TimeProvider clock
         var qualifications = (await database.StaffQualifications.AsNoTracking().ToListAsync(token)).ToLookup(item => item.StaffId);
         var printers = (await database.Printers.AsNoTracking().Where(item => item.Active).ToListAsync(token))
             .Where(item => activeResourceIds.Contains(item.ResourceId))
-            .Select(item => Resource(item.Id, item.ResourceId, item.Name, item.CompatibilityTags)).ToImmutableArray();
+            .Select(item => Resource(item.Id, item.ResourceId, item.Name, item.CompatibilityTags,
+                item.LoadedResinTag is null ? null : new PrinterResin(item.LoadedResinTag, item.TankMl, item.TankCapacityMl, item.TankExpiresOn)))
+            .ToImmutableArray();
         var staff = (await database.Staff.AsNoTracking().Where(item => item.Active).ToListAsync(token))
             .Where(item => activeResourceIds.Contains(item.ResourceId))
             .Select(item => Resource(item.Id, item.ResourceId, item.Name, [])).ToImmutableArray();
@@ -56,6 +59,15 @@ internal sealed class PlanningSnapshot(PmsDbContext database, TimeProvider clock
             busy.Add(new PlanningInterval(item.ResourceId, from, release is DateTimeOffset known && known < to ? known : to));
         }
 
+        var today = DateOnly.FromDateTime(from.UtcDateTime);
+        var shelf = (await database.ResinLots.AsNoTracking().Where(item => item.ExpiresOn >= today && item.RemainingMl > 0)
+            .ToListAsync(token)).GroupBy(item => item.ResinTag).ToImmutableDictionary(group => group.Key, group => group.Sum(item => item.RemainingMl));
+        var resinNames = await database.ResinTypes.AsNoTracking().ToDictionaryAsync(item => item.Tag, item => item.Name, token);
+        var resinPerAppliance = await (from requirement in database.FabricationRequirements.AsNoTracking()
+                                       join treatment in database.TreatmentItems on requirement.TreatmentItemId equals treatment.Id
+                                       join profile in database.ApplianceProfiles on treatment.CatalogId equals profile.Id
+                                       select new { requirement.Id, profile.ResinMl }).ToDictionaryAsync(item => item.Id, item => item.ResinMl, token);
+
         var jobs = await (from job in database.PrintJobs.AsNoTracking()
                           join requirement in database.FabricationRequirements on job.FabricationRequirementId equals requirement.Id
                           join treatment in database.TreatmentItems on requirement.TreatmentItemId equals treatment.Id
@@ -81,20 +93,21 @@ internal sealed class PlanningSnapshot(PmsDbContext database, TimeProvider clock
             var job = row.Job;
             return new PlanningJob(job.Id, job.Version, $"{row.ProcedureName} · Attempt {job.AttemptNumber}",
                 row.CompatibilityTag, deadline, row.InputReadyAt.HasValue,
-                job.SetupMinutes, job.PrintMinutes, job.UnloadMinutes, job.PostProcessMinutes);
+                job.SetupMinutes, job.PrintMinutes, job.UnloadMinutes, job.PostProcessMinutes,
+                resinPerAppliance.GetValueOrDefault(job.FabricationRequirementId), resinNames.GetValueOrDefault(row.CompatibilityTag));
         }).ToImmutableArray();
 
         await transaction.CommitAsync(token);
-        return (revision, new(from, to, zone, queue, printers, staff, stations, busy.ToImmutableArray(), fixedPrinterBookings));
+        return (revision, new(from, to, zone, queue, printers, staff, stations, busy.ToImmutableArray(), fixedPrinterBookings, shelf));
 
-        PlanningResource Resource(Guid id, Guid resourceId, string name, string[] tags)
+        PlanningResource Resource(Guid id, Guid resourceId, string name, string[] tags, PrinterResin? resin = null)
         {
             ImmutableHashSet<string> Tags(ProductionTaskType type) => qualifications[id].Where(item => item.TaskType == type)
                 .Select(item => item.CompatibilityTag).ToImmutableHashSet();
 
             return new(id, resourceId, name, hours[resourceId]
                 .Select(item => new WeeklyHours(item.DayOfWeek, item.LocalStart, item.LocalEnd)).ToImmutableArray(),
-                tags.ToImmutableHashSet(), Tags(ProductionTaskType.Setup), Tags(ProductionTaskType.Unload), Tags(ProductionTaskType.PostProcess));
+                tags.ToImmutableHashSet(), Tags(ProductionTaskType.Setup), Tags(ProductionTaskType.Unload), Tags(ProductionTaskType.PostProcess), resin);
         }
     }
 }

@@ -88,7 +88,8 @@ internal sealed class ApplianceOrderPlanner(
         var summary = $"Print starts {Format(plan.Start, zone)} on {plan.PrinterName} and is ready {Format(plan.Ready, zone)}." +
             (delivery.Count > 0
                 ? $" Fitting {Format(delivery[0].Start, zone)} with {delivery[0].ProviderName} in {delivery[0].OperatoryName}."
-                : " No fitting visit is available yet.");
+                : " No fitting visit is available yet.") +
+            (plan.ResinSwap ? " The printer needs a resin refill or swap first (about 15 extra setup minutes)." : "");
         var stored = new OrderPlanResult(id, revision, expires, item.Id, patient.Id, request.ScanId, item.ProcedureName,
             neededBy, production, delivery, risk, summary, profile.Id);
         memory.Set(Key(actor, id), new StoredOrderPlan(stored, plan), PlanLifetime);

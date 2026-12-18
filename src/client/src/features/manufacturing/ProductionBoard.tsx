@@ -173,6 +173,9 @@ export function ProductionBoard({
         setView={setView}
         selectedId={selectedId}
         select={(id) => select(id)}
+        clear={(jobId, version) =>
+          run(() => productionPost(`jobs/${jobId}/release`, { version, reason: '' }))
+        }
       />
       <div className="layout-toggle" role="group" aria-label="Appliance layout">
         <button

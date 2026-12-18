@@ -13,6 +13,7 @@ export function PrinterCalendar({
   setView,
   selectedId,
   select,
+  clear,
 }: {
   board: Board;
   zone: string;
@@ -22,6 +23,7 @@ export function PrinterCalendar({
   setView: (view: CalendarView) => void;
   selectedId: string | undefined;
   select: (id: string) => void;
+  clear: (jobId: string, version: string) => void;
 }) {
   const today = DateTime.now().setZone(zone).toISODate() ?? day;
   const step = view === 'week' ? 7 : 1;
@@ -81,6 +83,7 @@ export function PrinterCalendar({
           cases={cases}
           selectedId={selectedId}
           select={select}
+          clear={clear}
         />
       ) : (
         <WeekRows
@@ -90,6 +93,7 @@ export function PrinterCalendar({
           cases={cases}
           selectedId={selectedId}
           select={select}
+          clear={clear}
         />
       )}
       <p className="calendar-legend" aria-hidden="true">
@@ -111,9 +115,10 @@ type LaneProps = {
   cases: Map<string, BoardCase>;
   selectedId: string | undefined;
   select: (id: string) => void;
+  clear: (jobId: string, version: string) => void;
 };
 
-function DayLanes({ board, zone, day, cases, selectedId, select }: LaneProps) {
+function DayLanes({ board, zone, day, cases, selectedId, select, clear }: LaneProps) {
   const start = DateTime.fromISO(day, { zone }).startOf('day');
   const end = start.plus({ days: 1 });
   const inDay = board.printers.map((printer) =>
@@ -154,6 +159,19 @@ function DayLanes({ board, zone, day, cases, selectedId, select }: LaneProps) {
           <span className="cal-name">
             <span className={`printer-dot state-${printer.state ?? 'Idle'}`} aria-hidden="true" />
             {printer.name}
+            {printer.holding &&
+              (printer.holding.canClear ? (
+                <button
+                  className="secondary-button lane-clear"
+                  type="button"
+                  title={`${printer.holding.label} failed and is still on this printer`}
+                  onClick={() => clear(printer.holding!.jobId, printer.holding!.version)}
+                >
+                  Clear failed print
+                </button>
+              ) : (
+                <span className="muted lane-clear">Failed print waiting to be cleared</span>
+              ))}
             {printer.tankCapacityMl ? (
               <span
                 className={`resin-gauge${printer.tankMl! / printer.tankCapacityMl < 0.2 ? ' low' : ''}`}

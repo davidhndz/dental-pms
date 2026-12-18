@@ -182,6 +182,9 @@ function KanbanCard({
       {when && <span className="muted">{when}</span>}
       {item.attention && <span className="case-alert">{item.attention}</span>}
       {item.design === 'Designing' && <span className="muted">Simulated design in progress…</span>}
+      {move?.kind === 'wait' && item.stage !== 'NeedsOrder' && item.design !== 'Designing' && (
+        <span className="muted">{move.reason}</span>
+      )}
       {label && (
         <button className="secondary-button" type="button" onClick={onStep}>
           {label}

@@ -56,6 +56,9 @@ internal static class ProductionBoard
         var visits = await database.Appointments.AsNoTracking()
             .Select(item => new { item.Id, item.ScheduledStart, item.Status }).ToDictionaryAsync(item => item.Id, token);
         var printerNames = printers.ToDictionary(item => item.Id, item => item.Name);
+        var me = ApiProblem.ActorId(context);
+        var qualified = (await database.StaffQualifications.AsNoTracking().Where(item => item.StaffId == me).ToListAsync(token))
+            .Select(item => (item.TaskType, item.CompatibilityTag)).ToHashSet();
         var occupied = jobs.Where(job => job.PrinterId.HasValue && job.ActualSetupAt.HasValue && !job.ActualReleaseAt.HasValue)
             .ToDictionary(job => job.PrinterId!.Value);
         var requirementItems = allRequirements.ToDictionary(item => item.Id, item => item.TreatmentItemId);
@@ -86,7 +89,7 @@ internal static class ProductionBoard
             var attention = requirement?.Design == DesignStatus.Review
                 ? "The simulated design is ready. Review and approve it before setup."
                 : Attention(stage, job, unload, requirement, occupied, tasks, now) ?? risk;
-            var next = NextAction(job, jobTasks, staff);
+            var next = NextAction(job, jobTasks, staff, me, qualified, requirement, occupied);
             var total = job is null ? 0 : job.SetupMinutes + job.PrintMinutes + job.UnloadMinutes + job.PostProcessMinutes;
 
             labels[item.Id] = $"{item.ProcedureName}, {item.PatientName}";
@@ -139,6 +142,15 @@ internal static class ProductionBoard
             name = printer.Name,
             active = printer.Active,
             state = printer.TelemetryState,
+            holding = jobs.Where(job => job.PrinterId == printer.Id && job.Status == PrintJobStatus.Failed && job.ActualSetupAt != null &&
+                    job.ActualReleaseAt == null)
+                .Select(job => new
+                {
+                    jobId = job.Id,
+                    version = job.Version,
+                    label = requirementItems.TryGetValue(job.FabricationRequirementId, out var itemId) && labels.TryGetValue(itemId, out var text) ? text : "A failed print",
+                    canClear = requirements.Values.Any(r => r.Id == job.FabricationRequirementId && qualified.Contains((ProductionTaskType.Unload, r.CompatibilityTag)))
+                }).FirstOrDefault(),
             resinName = printer.LoadedResinTag is null ? null : resinNames.GetValueOrDefault(printer.LoadedResinTag, printer.LoadedResinTag),
             tankMl = printer.TankMl,
             tankCapacityMl = printer.TankCapacityMl,
@@ -242,7 +254,8 @@ internal static class ProductionBoard
         => job.ActualPrintEndAt ?? (job.ActualPrintAt ?? job.ActualSetupAt ?? job.PlannedStart ?? DateTimeOffset.MinValue)
             .AddMinutes(job.PrintMinutes);
 
-    private static object? NextAction(PrintJob? job, ProductionTask[] tasks, Dictionary<Guid, string> staff)
+    private static object? NextAction(PrintJob? job, ProductionTask[] tasks, Dictionary<Guid, string> staff, Guid me,
+        HashSet<(ProductionTaskType, string)> qualified, FabricationRequirement? requirement, Dictionary<Guid, PrintJob> occupied)
     {
         if (job is null) return null;
         ProductionTask? Of(ProductionTaskType type) => tasks.SingleOrDefault(task => task.Type == type);
@@ -260,8 +273,21 @@ internal static class ProductionBoard
         if (step is null) return null;
 
         var (action, label, task) = step.Value;
+        // Only offer a button the signed-in person can actually use, and say why when it is held up.
+        var tag = requirement?.CompatibilityTag ?? "";
+        var canAct = task is not null && task.StaffId == me && qualified.Contains((task.Type, tag));
+        string? blocked = null;
+        if (action == "start-setup")
+        {
+            if (requirement?.Design is DesignStatus.Designing or DesignStatus.Review) blocked = "Waiting for the design to be approved.";
+            else if (job.PrinterId is Guid printer && occupied.TryGetValue(printer, out var holder) && holder.Id != job.Id)
+                blocked = "The printer still holds an earlier print. Clear it first.";
+        }
+
         return new
         {
+            canAct,
+            blocked,
             action,
             label,
             staffId = task?.StaffId,

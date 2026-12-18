@@ -105,7 +105,7 @@ function Section({
 
 function CaseRow({ item, actions }: { item: BoardCase; actions: CaseActions }) {
   const { zone, actor } = actions;
-  const mine = item.next?.staffId === actor;
+  const mine = item.next?.canAct ?? item.next?.staffId === actor;
   const facts = [
     item.printer,
     item.telemetryPercent != null ? `Printer reports ${item.telemetryPercent}%` : null,
@@ -171,12 +171,13 @@ function CaseRow({ item, actions }: { item: BoardCase; actions: CaseActions }) {
             Reprint
           </button>
         )}
-        {item.next && mine && (
+        {item.next && mine && !item.next.blocked && (
           <button className="primary-button" type="button" onClick={() => actions.advance(item)}>
             {item.next.label}
           </button>
         )}
-        {item.next && !mine && item.stage !== 'Ready' && (
+        {item.next?.blocked && <span className="muted">{item.next.blocked}</span>}
+        {item.next && !item.next.blocked && !mine && item.stage !== 'Ready' && (
           <span className="muted">
             Next: {item.next.label}
             {item.next.staffName

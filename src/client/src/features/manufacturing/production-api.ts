@@ -254,6 +254,8 @@ const boardCase = z.object({
       staffName: z.string().nullable(),
       when: z.string().nullable(),
       dueAt: z.string().nullable().optional(),
+      canAct: z.boolean().optional(),
+      blocked: z.string().nullable().optional(),
     })
     .nullable(),
   steps: z.array(
@@ -276,6 +278,15 @@ const board = z.object({
       name: z.string(),
       active: z.boolean(),
       state: z.string().optional(),
+      holding: z
+        .object({
+          jobId: z.string(),
+          version: z.string(),
+          label: z.string(),
+          canClear: z.boolean(),
+        })
+        .nullable()
+        .optional(),
       resinName: z.string().nullable().optional(),
       tankMl: z.number().optional(),
       tankCapacityMl: z.number().optional(),

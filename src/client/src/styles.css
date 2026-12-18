@@ -2013,3 +2013,10 @@ td {
   display: grid;
   gap: 0.2rem;
 }
+
+.lane-clear {
+  display: block;
+  font-size: 0.72rem;
+  margin-top: 4px;
+  padding: 0.15rem 0.4rem;
+}

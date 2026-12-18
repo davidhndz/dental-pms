@@ -303,7 +303,9 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 | S22 | Unit economics: per-case cost against a lab, payback chart, editable assumptions, and a month of demo history. |
 | S23 | The optimizer knows tank level, bottle expiry and resin swaps (+15 minutes), and prefers batching the same resin. |
 | S24 | Optional real push channels only. The booking-time capacity check was not built. |
+| S25 | Honest buttons: one readiness check (`JobReadiness`) decides whether a step can run now, and the board shows a button only then, otherwise the reason. A contract test posts every offered step and every withheld step. Clearing a printer needs a finished print. |
+| S26 | Always-on planner (`ScheduleFlow`): plans waiting and not-yet-started jobs again from now, most urgent delivery first, every minute and after a printer clears, a print fails or an order is confirmed. Never makes a job later against its deadline; changes are logged (`schedule_change`) and the setup operator is told. "Fill idle printers now" runs it on demand. |
 
-**Verification** 70 backend tests, 16 Vitest cases, lint, format, type check, build and 19 Chromium scenarios passed locally.
+**Verification** 73 backend tests, 17 Vitest cases, lint, format, type check, build and 19 Chromium scenarios passed locally.
 
 **Known limits** The drawer does not show a per-case cost breakdown (the Economics tab does). Telemetry is simulated, not read from a device. Real ntfy and Resend delivery was not exercised (it needs the operator's own topic or key). Hosted CI and phone layouts were not run. The booking-time capacity check was not built.

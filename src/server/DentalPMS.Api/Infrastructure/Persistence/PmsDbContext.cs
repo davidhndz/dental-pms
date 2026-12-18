@@ -56,6 +56,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<PatientScan> PatientScans => Set<PatientScan>();
     public DbSet<ProductionCostSettings> CostSettings => Set<ProductionCostSettings>();
     public DbSet<StaffNotification> Notifications => Set<StaffNotification>();
+    public DbSet<ScheduleChange> ScheduleChanges => Set<ScheduleChange>();
     public DbSet<ResinType> ResinTypes => Set<ResinType>();
     public DbSet<ResinLot> ResinLots => Set<ResinLot>();
     public DbSet<PrinterEvent> PrinterEvents => Set<PrinterEvent>();
@@ -102,5 +103,6 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         builder.MapMaterials();
         builder.MapNotifications();
         builder.MapEconomics();
+        builder.MapScheduleChanges();
     }
 }

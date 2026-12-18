@@ -16,7 +16,7 @@ namespace DentalPMS.Api.Features.Appliances;
 /// </summary>
 internal sealed class ApplianceOrderConfirmation(
     PmsDbContext database, ApplianceOrderPlanner planner, ProductionJobs jobs, BookingService bookings,
-    ResourceRegistry resources, IMemoryCache memory, TimeProvider clock)
+    ResourceRegistry resources, IMemoryCache memory, TimeProvider clock, ScheduleSignal signal)
 {
     public async Task<IResult> ConfirmAsync(Guid planId, ConfirmOrderRequest request, HttpContext context, CancellationToken token)
     {
@@ -109,6 +109,8 @@ internal sealed class ApplianceOrderConfirmation(
             await database.SaveChangesAsync(token);
             memory.Remove(ApplianceOrderPlanner.Key(actor, planId));
             await transaction.CommitAsync(token);
+            // A new order may be due sooner than work already planned; the planner reorders by delivery deadline.
+            signal.Raise();
             return Results.Ok(new
             {
                 requirementId = requirement.Id,

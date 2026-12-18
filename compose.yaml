@@ -37,6 +37,7 @@ services:
       # Demo only: when a printer is cleared, the next waiting print starts by itself. A real printer needs a person
       # to load resin and the build plate, so leave this false outside a demo.
       Production__AutoStartNextPrint: ${PMS_AUTOSTART:-true}
+      Production__AutoReplan: ${PMS_AUTOREPLAN:-true}
       # Demo only: simulated printer telemetry (progress, resin use, finished prints). Speed 10 means ten times real time.
       # Optional real push. Leave blank to keep every notification inside the app. Messages never include patient names.
       Notifications__Ntfy__Topic: ${PMS_NTFY_TOPIC:-}

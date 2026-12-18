@@ -67,14 +67,8 @@ export function moveFor(item: BoardCase): Move | null {
   }
 
   const next = item.next;
-  if (next?.blocked) {
-    return { kind: 'wait', reason: next.blocked };
-  }
-  if (next && next.canAct === false) {
-    return {
-      kind: 'wait',
-      reason: `${next.staffName ?? 'Another person'} does this step (${next.label}).`,
-    };
+  if (next && !next.ready) {
+    return { kind: 'wait', reason: next.waitingOn ?? 'This step cannot start yet.' };
   }
 
   if (!next) {

@@ -64,6 +64,12 @@ export function CaseDrawer({
         {inProgress(item.stage) && <span className="muted"> {item.progress}% done</span>}
       </p>
       {item.design && item.design !== 'None' && <DesignPanel item={item} run={run} />}
+      {item.lastMove && (
+        <p className="muted">
+          {item.lastMove.reason}: now {whenLabel(item.lastMove.toStart, zone)}, was{' '}
+          {whenLabel(item.lastMove.fromStart, zone)}.
+        </p>
+      )}
       {item.resinUsedMl ? <p className="muted">Resin used so far: {item.resinUsedMl} mL</p> : null}
       {(item.attention ?? item.risk) && <p className="case-alert">{item.attention ?? item.risk}</p>}
       {item.stage === 'NeedsOrder' && ordering && (

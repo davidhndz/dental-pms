@@ -35,6 +35,7 @@ function card(over: Partial<BoardCase>): BoardCase {
       staffId: null,
       staffName: null,
       when: null,
+      ready: true,
     },
     steps: [],
     ...over,
@@ -66,10 +67,31 @@ describe('kanban moves', () => {
         staffId: null,
         staffName: null,
         when: null,
+        ready: true,
       },
     });
     expect(moveFor(printing)).toMatchObject({ kind: 'job', to: 'finishing' });
     expect(dropProblem(printing, 'finishing')).toBeNull();
+  });
+
+  it('offers no move while the step is waiting on something', () => {
+    const waiting = card({
+      stage: 'Scheduled',
+      next: {
+        action: 'start-setup',
+        label: 'Start setup',
+        staffId: null,
+        staffName: null,
+        when: null,
+        ready: false,
+        waitingOn: 'Practice Administrator is booked for something else until 9:25 AM.',
+      },
+    });
+    expect(moveFor(waiting)).toMatchObject({
+      kind: 'wait',
+      reason: expect.stringMatching(/booked/),
+    });
+    expect(dropProblem(waiting, 'printing')).toMatch(/booked/);
   });
 
   it('holds a case in design until the clinician approves it', () => {

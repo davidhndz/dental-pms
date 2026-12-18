@@ -123,4 +123,32 @@ public sealed class ScheduleOptimizerTests
     }
 
     private static Guid Id(int id) => new(id, 0, 0, new byte[8]);
+
+    // The planner plans every job again from now, most urgent delivery first. A job that is due sooner takes the early
+    // slot and a job with slack moves back, as long as it still makes its own deadline.
+    [Fact]
+    public void RushCaseTakesTheEarlySlot_AndTheFlexibleCaseMovesBackButStillMakesItsDeadline()
+    {
+        var monday = new DateTimeOffset(2026, 12, 21, 8, 0, 0, TimeSpan.Zero);
+        ImmutableArray<WeeklyHours> hours = [new(DayOfWeek.Monday, new(8, 0), new(18, 0))];
+        PlanningResource Make(int id, string name, params string[] tags) =>
+            new(Id(id), Id(id + 100), name, hours, tags.ToImmutableHashSet(), [], [], []);
+        var printer = Make(1, "Printer", "retainer");
+        var station = Make(2, "Station");
+        var staff = Make(3, "Staff") with { SetupTags = ["retainer"], UnloadTags = ["retainer"], PostProcessTags = ["retainer"] };
+        // Listed first and with the lower id, so only the deadline can put the rush case ahead of it.
+        var flexible = new PlanningJob(Id(7), Id(17), "Flexible", "retainer", monday.AddHours(9), true, 10, 60, 5, 15);
+        var noDeadline = new PlanningJob(Id(8), Id(18), "No deadline", "retainer", null, true, 10, 60, 5, 15);
+        var rush = new PlanningJob(Id(9), Id(19), "Rush", "retainer", monday.AddMinutes(100), true, 10, 60, 5, 15);
+        var request = new OptimizationRequest(monday, monday.AddDays(1), TimeZoneInfo.Utc, [flexible, noDeadline, rush],
+            [printer], [staff], [station], [], []);
+
+        var plans = new ScheduleOptimizer().Optimize(request, CancellationToken.None).Plans.ToDictionary(item => item.JobId);
+
+        Assert.Equal(monday, plans[rush.Id].Start);
+        Assert.Equal(0, plans[rush.Id].LatenessMinutes);
+        Assert.True(plans[flexible.Id].Start >= plans[rush.Id].Release);
+        Assert.Equal(0, plans[flexible.Id].LatenessMinutes);
+        Assert.True(plans[noDeadline.Id].Start >= plans[flexible.Id].Release);
+    }
 }

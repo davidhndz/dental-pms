@@ -50,6 +50,9 @@ builder.Services.AddScoped<BookingService>();
 builder.Services.AddScoped<SlotFinder>();
 builder.Services.AddScoped<ProductionJobs>();
 builder.Services.AddScoped<PlanningSnapshot>();
+builder.Services.AddSingleton<ScheduleSignal>();
+builder.Services.AddScoped<ScheduleFlow>();
+if (builder.Configuration.GetValue<bool>("Production:AutoReplan")) builder.Services.AddHostedService<ScheduleFlowService>();
 builder.Services.AddScoped<ApplianceOrderPlanner>();
 builder.Services.AddScoped<ApplianceOrderConfirmation>();
 builder.Services.AddScoped<ApplianceReprint>();
@@ -197,6 +200,7 @@ api.MapApplianceEndpoints();
 api.MapMaterialEndpoints();
 api.MapEconomicsEndpoints();
 api.MapNotificationEndpoints();
+api.MapScheduleFlowEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
 app.MapGet("/health/ready", async (PmsDbContext database, CancellationToken cancellationToken) =>

@@ -8,6 +8,7 @@ import { CaseDrawer } from './CaseDrawer';
 import { CaseKanban } from './CaseKanban';
 import { CaseList, matches, sectionOf, type CaseFilter } from './CaseList';
 import { PrinterCalendar, weekStart, type CalendarView } from './PrinterCalendar';
+import { ReplanNow } from './ReplanNow';
 import { ScheduleWaiting } from './ScheduleWaiting';
 import {
   decideDesign,
@@ -159,6 +160,17 @@ export function ProductionBoard({
             <strong>{chip.value}</strong> {chip.label}
           </button>
         ))}
+      </div>
+      <div className="board-actions">
+        {board.data?.utilisation && (
+          <span className="board-chip" role="status">
+            <strong>
+              {board.data.utilisation.busy} of {board.data.utilisation.total}
+            </strong>{' '}
+            printers busy
+          </span>
+        )}
+        <ReplanNow />
       </div>
       <ScheduleWaiting
         waiting={count((item) => item.stage === 'Waiting' && item.inputReady)}

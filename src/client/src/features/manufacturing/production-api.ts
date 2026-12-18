@@ -243,6 +243,10 @@ const boardCase = z.object({
   attention: z.string().nullable(),
   jobId: z.string().nullable(),
   jobVersion: z.string().nullable(),
+  lastMove: z
+    .object({ reason: z.string(), fromStart: z.string(), toStart: z.string(), at: z.string() })
+    .nullable()
+    .optional(),
   attempt: z.number().nullable(),
   problem: z.string().nullable(),
   tag: z.string().nullable(),
@@ -254,9 +258,9 @@ const boardCase = z.object({
       staffName: z.string().nullable(),
       when: z.string().nullable(),
       dueAt: z.string().nullable().optional(),
-      canAct: z.boolean().optional(),
-      blocked: z.string().nullable().optional(),
-      blockedUntil: z.string().nullable().optional(),
+      ready: z.boolean(),
+      waitingOn: z.string().nullable().optional(),
+      until: z.string().nullable().optional(),
     })
     .nullable(),
   steps: z.array(
@@ -272,6 +276,7 @@ const boardCase = z.object({
 });
 const board = z.object({
   now: z.string(),
+  utilisation: z.object({ busy: z.number(), total: z.number() }).optional(),
   cases: z.array(boardCase),
   printers: z.array(
     z.object({
@@ -321,7 +326,7 @@ export async function loadBoard(from: string, to: string, signal: AbortSignal) {
   return {
     ...result,
     cases: result.cases.map((item) =>
-      item.next?.blocked && item.attention?.includes('Start setup now')
+      item.next && !item.next.ready && item.attention?.includes('Start setup now')
         ? { ...item, attention: null }
         : item,
     ),
@@ -452,3 +457,8 @@ export const loadEconomics = (from: string, to: string, signal: AbortSignal) =>
   getJson(`/production/economics?${new URLSearchParams({ from, to })}`, economics, signal);
 export const saveCostSettings = (body: CostSettings) =>
   writeJson('/production/economics/settings', 'PUT', body, z.unknown());
+
+const replanResult = z.object({ applied: z.boolean(), message: z.string() });
+/** Plans every waiting and not-yet-started job again from now, most urgent delivery first. */
+export const replanNow = () =>
+  post('/production/replan', {}).then((value) => replanResult.parse(value));

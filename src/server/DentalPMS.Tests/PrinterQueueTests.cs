@@ -67,7 +67,7 @@ public sealed class PrinterQueueTests(PmsTestHost host) : IClassFixture<PmsTestH
             task.PrintJobId == running.Id && task.Type == ProductionTaskType.Unload);
         var name = await database.Staff.Where(staff => staff.Id == unload.StaffId).Select(staff => staff.Name).SingleAsync();
         var login = name == "Practice Administrator" ? "admin" : "provider";
-        var clock = new TestClock { Now = started.AddMinutes(running.SetupMinutes + 20) };
+        var clock = new TestClock { Now = started.AddMinutes(running.SetupMinutes + running.PrintMinutes + 1) };
         using var operatorClient = await host.SignInAsAsync(login, clock,
             new Dictionary<string, string?> { ["Production:AutoStartNextPrint"] = autoStart ? "true" : "false" });
         var version = (await database.PrintJobs.AsNoTracking().SingleAsync(job => job.Id == running.Id)).Version;

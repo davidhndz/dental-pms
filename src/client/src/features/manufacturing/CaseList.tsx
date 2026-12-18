@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { BoardCase } from './production-api';
-import { clockLabel, inProgress, stageLabel, whenLabel } from './production-labels';
+import { inProgress, stageLabel, whenLabel } from './production-labels';
 
 export type CaseActions = {
   zone: string;
@@ -104,8 +104,7 @@ function Section({
 }
 
 function CaseRow({ item, actions }: { item: BoardCase; actions: CaseActions }) {
-  const { zone, actor } = actions;
-  const mine = item.next?.canAct ?? item.next?.staffId === actor;
+  const { zone } = actions;
   const facts = [
     item.printer,
     item.telemetryPercent != null ? `Printer reports ${item.telemetryPercent}%` : null,
@@ -171,23 +170,14 @@ function CaseRow({ item, actions }: { item: BoardCase; actions: CaseActions }) {
             Reprint
           </button>
         )}
-        {item.next && mine && !item.next.blocked && (
+        {item.next?.ready && (
           <button className="primary-button" type="button" onClick={() => actions.advance(item)}>
             {item.next.label}
           </button>
         )}
-        {item.next?.blocked && (
+        {item.next && !item.next.ready && item.stage !== 'Ready' && (
           <span className="muted">
-            {item.next.blocked}
-            {item.next.blockedUntil ? ` (until ${clockLabel(item.next.blockedUntil, zone)})` : ''}
-          </span>
-        )}
-        {item.next && !item.next.blocked && !mine && item.stage !== 'Ready' && (
-          <span className="muted">
-            Next: {item.next.label}
-            {item.next.staffName
-              ? ` (${item.next.staffName}${item.next.when ? `, ${whenLabel(item.next.when, zone)}` : ''})`
-              : ''}
+            Next: {item.next.label}. {item.next.waitingOn}
           </span>
         )}
       </div>

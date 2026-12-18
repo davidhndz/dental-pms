@@ -1107,6 +1107,45 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("production_task", (string)null);
                 });
 
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.ScheduleChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<DateTimeOffset?>("FromStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("from_start");
+
+                    b.Property<Guid>("PrintJobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("print_job_id");
+
+                    b.Property<Guid?>("PrinterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("printer_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("ToStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("to_start");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PrintJobId", "At");
+
+                    b.ToTable("schedule_change", (string)null);
+                });
+
             modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.StaffQualification", b =>
                 {
                     b.Property<Guid>("StaffId")
@@ -2892,6 +2931,15 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("StationId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.ScheduleChange", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Manufacturing.PrintJob", null)
+                        .WithMany()
+                        .HasForeignKey("PrintJobId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.StaffQualification", b =>

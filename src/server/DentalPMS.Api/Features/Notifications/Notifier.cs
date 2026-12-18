@@ -110,6 +110,15 @@ internal sealed class Notifier(PmsDbContext database, TimeProvider clock, IEnume
             $"{info.Printer} is free. Set up the next print."), Some(info.Setup), token);
     }
 
+    /// <summary>The automatic planner moved this job. The person who sets it up should know the new time.</summary>
+    public async Task ScheduleMovedAsync(Guid jobId, string detail, CancellationToken token)
+    {
+        if (await DescribeAsync(jobId, token) is not { } info) return;
+        await PublishAsync(new Notice("ScheduleMoved", "Schedule changed",
+            $"{info.Appliance} for {info.Patient}: {detail}", Case(info.ItemId), "A production time changed."),
+            Some(info.Setup), token);
+    }
+
     /// <summary>The simulated design tool finished. Clinicians review it.</summary>
     public async Task DesignReadyAsync(Guid requirementId, CancellationToken token)
     {

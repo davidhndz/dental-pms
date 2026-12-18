@@ -57,6 +57,11 @@ internal static class ProductionBoard
             .Select(item => new { item.Id, item.ScheduledStart, item.Status }).ToDictionaryAsync(item => item.Id, token);
         var printerNames = printers.ToDictionary(item => item.Id, item => item.Name);
         var me = ApiProblem.ActorId(context);
+        var facts = await ReadinessFacts.LoadAsync(database, now, token);
+        var recent = now.AddDays(-1);
+        var moves = (await database.ScheduleChanges.AsNoTracking().Where(item => item.At >= recent && item.FromStart != null)
+            .OrderByDescending(item => item.At).ToListAsync(token)).GroupBy(item => item.PrintJobId)
+            .ToDictionary(group => group.Key, group => group.First());
         var qualified = (await database.StaffQualifications.AsNoTracking().Where(item => item.StaffId == me).ToListAsync(token))
             .Select(item => (item.TaskType, item.CompatibilityTag)).ToHashSet();
         var occupied = jobs.Where(job => job.PrinterId.HasValue && job.ActualSetupAt.HasValue && !job.ActualReleaseAt.HasValue)
@@ -89,7 +94,8 @@ internal static class ProductionBoard
             var attention = requirement?.Design == DesignStatus.Review
                 ? "The simulated design is ready. Review and approve it before setup."
                 : Attention(stage, job, unload, requirement, occupied, tasks, now) ?? risk;
-            var next = NextAction(job, jobTasks, staff, me, qualified, requirement, occupied, tasks, now);
+            var assigned = job?.PrinterId is Guid printerId ? printers.FirstOrDefault(row => row.Id == printerId) : null;
+            var next = NextAction(job, jobTasks, staff, requirement, item.Status, assigned, me, qualified, occupied, facts, now);
             var total = job is null ? 0 : job.SetupMinutes + job.PrintMinutes + job.UnloadMinutes + job.PostProcessMinutes;
 
             labels[item.Id] = $"{item.ProcedureName}, {item.PatientName}";
@@ -120,6 +126,8 @@ internal static class ProductionBoard
                 attention,
                 jobId = job?.Id,
                 jobVersion = job?.Version,
+                lastMove = job is not null && moves.TryGetValue(job.Id, out var move)
+                    ? new { move.Reason, move.FromStart, move.ToStart, move.At } : null,
                 attempt = job?.AttemptNumber,
                 problem = job?.OutcomeReason,
                 tag = requirement?.CompatibilityTag,
@@ -164,7 +172,9 @@ internal static class ProductionBoard
                 .OrderBy(block => block.Start).ToArray()
         }).ToArray();
 
-        return Results.Ok(new { now, cases, printers = lanes });
+        var active = printers.Where(printer => printer.RemovedAt is null && printer.Active).ToArray();
+        var utilisation = new { busy = active.Count(printer => occupied.ContainsKey(printer.Id)), total = active.Length };
+        return Results.Ok(new { now, cases, printers = lanes, utilisation });
     }
 
     internal static string StageOf(FabricationRequirement? requirement, PrintJob? job, bool fitted)
@@ -254,13 +264,16 @@ internal static class ProductionBoard
         => job.ActualPrintEndAt ?? (job.ActualPrintAt ?? job.ActualSetupAt ?? job.PlannedStart ?? DateTimeOffset.MinValue)
             .AddMinutes(job.PrintMinutes);
 
-    private static object? NextAction(PrintJob? job, ProductionTask[] tasks, Dictionary<Guid, string> staff, Guid me,
-        HashSet<(ProductionTaskType, string)> qualified, FabricationRequirement? requirement, Dictionary<Guid, PrintJob> occupied,
-        ILookup<Guid, ProductionTask> allTasks, DateTimeOffset now)
+    private static object? NextAction(PrintJob? job, ProductionTask[] tasks, Dictionary<Guid, string> staff,
+        FabricationRequirement? requirement, TreatmentStatus treatment, Printer? printer, Guid me,
+        HashSet<(ProductionTaskType, string)> qualified, Dictionary<Guid, PrintJob> occupied, ReadinessFacts facts,
+        DateTimeOffset now)
     {
-        if (job is null) return null;
+        if (job is null || requirement is null) return null;
         ProductionTask? Of(ProductionTaskType type) => tasks.SingleOrDefault(task => task.Type == type);
         var washing = Of(ProductionTaskType.PostProcess)?.Status == ProductionTaskStatus.InProgress;
+        // A failed print that still sits on the printer is cleared the same way as a finished one.
+        var holdsPrinter = job.ActualSetupAt.HasValue && !job.ActualReleaseAt.HasValue;
         (string Action, string Label, ProductionTask? Task)? step = job.Status switch
         {
             PrintJobStatus.Scheduled => ("start-setup", "Start setup", Of(ProductionTaskType.Setup)),
@@ -269,50 +282,24 @@ internal static class ProductionBoard
             PrintJobStatus.PostProcessing => washing
                 ? ("confirm-ready", "Wash and cure done", Of(ProductionTaskType.PostProcess))
                 : ("start-post-process", "Start wash and cure", Of(ProductionTaskType.PostProcess)),
+            PrintJobStatus.Failed when holdsPrinter => ("release", "Clear failed print", Of(ProductionTaskType.Unload)),
             _ => null
         };
         if (step is null) return null;
 
         var (action, label, task) = step.Value;
-        // Only offer a button the signed-in person can actually use, and say why when it is held up.
-        var tag = requirement?.CompatibilityTag ?? "";
-        var canAct = task is not null && task.StaffId == me && qualified.Contains((task.Type, tag));
-        string? blocked = null;
-        DateTimeOffset? blockedUntil = null;
-        if (action == "start-setup")
-        {
-            if (requirement?.Design is DesignStatus.Designing or DesignStatus.Review) blocked = "Waiting for the design to be approved.";
-            else if (job.PrinterId is Guid printer && occupied.TryGetValue(printer, out var holder) && holder.Id != job.Id)
-                blocked = "The printer still holds an earlier print. Clear it first.";
-        }
-
-        if (blocked is null && task is not null && action is "start-setup" or "start-post-process")
-        {
-            var minutes = action == "start-setup" ? job.SetupMinutes : job.PostProcessMinutes;
-            var end = now.AddMinutes(minutes);
-            var clash = allTasks.SelectMany(group => group).Where(other => other.Id != task.Id && other.StaffId == task.StaffId &&
-                other.Status is ProductionTaskStatus.Planned or ProductionTaskStatus.InProgress &&
-                other.PlannedStart < end && other.PlannedEnd > now).OrderBy(other => other.PlannedEnd).FirstOrDefault();
-            if (clash is not null)
-            {
-                blocked = $"{staff.GetValueOrDefault(task.StaffId, "The operator")} is booked for another step right now. Start after it ends.";
-                blockedUntil = clash.PlannedEnd;
-            }
-        }
-
+        var readiness = JobReadiness.Evaluate(action, job, requirement, treatment, tasks, me, qualified, printer, occupied,
+            facts, now);
         return new
         {
-            canAct,
-            blocked,
-            blockedUntil,
             action,
             label,
             staffId = task?.StaffId,
             staffName = task is null ? null : staff.GetValueOrDefault(task.StaffId, "Inactive staff"),
             when = task?.PlannedStart,
-            // Clearing the printer is only expected once the print should be done.
-            // Only a clock estimate is useful here; a printer that reports its own progress says it better.
-            dueAt = action == "release" && job.TelemetryProgress is null ? PrintEnd(job) : (DateTimeOffset?)null
+            ready = readiness.Ready,
+            waitingOn = readiness.WaitingOn,
+            until = readiness.Until
         };
     }
 

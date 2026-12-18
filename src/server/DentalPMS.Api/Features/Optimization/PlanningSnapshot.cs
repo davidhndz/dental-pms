@@ -12,7 +12,14 @@ namespace DentalPMS.Api.Features.Optimization;
 
 internal sealed class PlanningSnapshot(PmsDbContext database, TimeProvider clock)
 {
-    public async Task<(long Revision, OptimizationRequest Request)> CaptureAsync(CancellationToken token, int horizonDays = 7)
+    /// <summary>
+    /// Plan again from now: waiting jobs and jobs planned but not yet started are all up for placement, and their old
+    /// bookings are treated as free. Pinned jobs, and jobs about to start, keep their place.
+    /// </summary>
+    public sealed record Replan(IReadOnlySet<Guid> Pinned, TimeSpan Freeze);
+
+    public async Task<(long Revision, OptimizationRequest Request)> CaptureAsync(
+        CancellationToken token, int horizonDays = 7, Replan? replan = null)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
         var revision = await SchedulingRevision.ReadAsync(database, token);
@@ -35,10 +42,40 @@ internal sealed class PlanningSnapshot(PmsDbContext database, TimeProvider clock
             .Where(item => activeResourceIds.Contains(item.ResourceId))
             .Select(item => Resource(item.Id, item.ResourceId, item.Name, [])).ToImmutableArray();
 
+        var replanning = replan is not null;
+        var pinned = replan?.Pinned.ToList() ?? [];
+        var since = from;
+        var frozenUntil = from + (replan?.Freeze ?? TimeSpan.Zero);
+        var jobs = await (from job in database.PrintJobs.AsNoTracking()
+                          join requirement in database.FabricationRequirements on job.FabricationRequirementId equals requirement.Id
+                          join treatment in database.TreatmentItems on requirement.TreatmentItemId equals treatment.Id
+                          join visit in database.Appointments on requirement.DeliveryAppointmentId equals visit.Id into visits
+                          from visit in visits.DefaultIfEmpty()
+                          where (job.Status == PrintJobStatus.Queued || (replanning && job.Status == PrintJobStatus.Scheduled && job.ActualSetupAt == null &&
+                                  !pinned.Contains(job.Id) && !(job.PlannedStart >= since && job.PlannedStart <= frozenUntil))) &&
+                              (treatment.Status == TreatmentStatus.Accepted || treatment.Status == TreatmentStatus.Scheduled)
+                          select new
+                          {
+                              Job = job,
+                              requirement.RequiredBy,
+                              requirement.CompatibilityTag,
+                              requirement.InputReadyAt,
+                              treatment.ProcedureName,
+                              VisitStart = (DateTimeOffset?)visit.ScheduledStart,
+                              VisitStatus = (AppointmentStatus?)visit.Status
+                          }).ToListAsync(token);
+
+        var replanned = jobs.Select(row => row.Job.Id).ToList();
+        var replannedTasks = replanning
+            ? await database.ProductionTasks.Where(task => replanned.Contains(task.PrintJobId)).Select(task => task.Id).ToListAsync(token)
+            : [];
         var fixedPrinterBookings = (await database.Reservations.Where(item => item.PrintJobId != null &&
-            item.ReleasedAt == null && item.StartAt < to && item.EndAt > from)
+            item.ReleasedAt == null && item.StartAt < to && item.EndAt > from &&
+            !replanned.Contains(item.PrintJobId.Value))
             .Select(item => new PlanningInterval(item.ResourceId, item.StartAt, item.EndAt)).ToListAsync(token)).ToImmutableArray();
-        var busy = await database.Reservations.Where(item => item.ReleasedAt == null && item.StartAt < to && item.EndAt > from)
+        var busy = await database.Reservations.Where(item => item.ReleasedAt == null && item.StartAt < to && item.EndAt > from &&
+            !(item.PrintJobId != null && replanned.Contains(item.PrintJobId.Value)) &&
+            !(item.ProductionTaskId != null && replannedTasks.Contains(item.ProductionTaskId.Value)))
             .Select(item => new PlanningInterval(item.ResourceId, item.StartAt, item.EndAt)).ToListAsync(token);
         busy.AddRange(await database.ResourceUnavailability.Where(item => item.StartAt < to && item.EndAt > from)
             .Select(item => new PlanningInterval(item.ResourceId, item.StartAt, item.EndAt)).ToListAsync(token));
@@ -67,24 +104,6 @@ internal sealed class PlanningSnapshot(PmsDbContext database, TimeProvider clock
                                        join treatment in database.TreatmentItems on requirement.TreatmentItemId equals treatment.Id
                                        join profile in database.ApplianceProfiles on treatment.CatalogId equals profile.Id
                                        select new { requirement.Id, profile.ResinMl }).ToDictionaryAsync(item => item.Id, item => item.ResinMl, token);
-
-        var jobs = await (from job in database.PrintJobs.AsNoTracking()
-                          join requirement in database.FabricationRequirements on job.FabricationRequirementId equals requirement.Id
-                          join treatment in database.TreatmentItems on requirement.TreatmentItemId equals treatment.Id
-                          join visit in database.Appointments on requirement.DeliveryAppointmentId equals visit.Id into visits
-                          from visit in visits.DefaultIfEmpty()
-                          where job.Status == PrintJobStatus.Queued &&
-                              (treatment.Status == TreatmentStatus.Accepted || treatment.Status == TreatmentStatus.Scheduled)
-                          select new
-                          {
-                              Job = job,
-                              requirement.RequiredBy,
-                              requirement.CompatibilityTag,
-                              requirement.InputReadyAt,
-                              treatment.ProcedureName,
-                              VisitStart = (DateTimeOffset?)visit.ScheduledStart,
-                              VisitStatus = (AppointmentStatus?)visit.Status
-                          }).ToListAsync(token);
 
         var queue = jobs.Select(row =>
         {

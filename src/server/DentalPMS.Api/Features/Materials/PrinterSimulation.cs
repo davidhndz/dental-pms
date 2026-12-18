@@ -1,5 +1,6 @@
 using DentalPMS.Api.Features.Appliances;
 using DentalPMS.Api.Features.Manufacturing;
+using DentalPMS.Api.Features.Notifications;
 using DentalPMS.Api.Features.Treatments;
 using DentalPMS.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -22,10 +23,12 @@ public sealed class SimulatorControl
 /// or failed prints, and warns about low or expiring resin. It never presses a staff button: clearing the printer,
 /// refilling and starting prints stay with people.
 /// </summary>
-internal sealed class PrinterSimulation(PmsDbContext database, TimeProvider clock, SimulatorControl control)
+internal sealed class PrinterSimulation(PmsDbContext database, TimeProvider clock, SimulatorControl control, Notifier notifier)
 {
     public const decimal LowFraction = 0.2m;
     private static readonly TimeSpan ExpiryWarning = TimeSpan.FromDays(30);
+
+    private readonly List<(PrinterEventKind Kind, Guid? JobId, string Message)> _pending = [];
 
     private sealed record Running(PrintJob Job, Printer Printer, decimal ResinMl, string Appliance);
 
@@ -93,7 +96,9 @@ internal sealed class PrinterSimulation(PmsDbContext database, TimeProvider cloc
         // Save first so the printer states below are worked out from the jobs as they now stand.
         var saved = await database.SaveChangesAsync(token);
         await RefreshPrintersAsync(now, token);
-        return saved + await database.SaveChangesAsync(token);
+        saved += await database.SaveChangesAsync(token);
+        await FlushAsync(token);
+        return saved;
     }
 
     /// <summary>Marks printers idle, finished or faulted from their jobs and raises resin and expiry warnings.</summary>
@@ -142,6 +147,7 @@ internal sealed class PrinterSimulation(PmsDbContext database, TimeProvider cloc
             Emit(printer, null, PrinterEventKind.ResinLow, EventSeverity.Warning,
                 $"{printer.Name} resin is low: {printer.TankMl:0} mL left.", now);
             await database.SaveChangesAsync(token);
+            await FlushAsync(token);
             return null;
         }
 
@@ -163,7 +169,30 @@ internal sealed class PrinterSimulation(PmsDbContext database, TimeProvider cloc
         }
 
         await database.SaveChangesAsync(token);
+        await FlushAsync(token);
         return null;
+    }
+
+    /// <summary>Tells staff about what the printers reported, after the changes are safely saved.</summary>
+    private async Task FlushAsync(CancellationToken token)
+    {
+        var pending = _pending.ToList();
+        _pending.Clear();
+        foreach (var (kind, jobId, message) in pending)
+        {
+            switch (kind)
+            {
+                case PrinterEventKind.PrintFinished when jobId is Guid finished:
+                    await notifier.PrintFinishedAsync(finished, token);
+                    break;
+                case PrinterEventKind.PrintFailed when jobId is Guid failed:
+                    await notifier.PrintFailedAsync(failed, message, token);
+                    break;
+                case PrinterEventKind.ResinLow or PrinterEventKind.ResinEmpty or PrinterEventKind.LotExpiring:
+                    await notifier.AdminAlertAsync(kind.ToString(), kind == PrinterEventKind.LotExpiring ? "Resin expiring" : "Resin low", message, token);
+                    break;
+            }
+        }
     }
 
     private async Task<List<Running>> LoadRunningAsync(Guid? printerId, CancellationToken token)
@@ -215,7 +244,9 @@ internal sealed class PrinterSimulation(PmsDbContext database, TimeProvider cloc
     }
 
     internal void Emit(Printer printer, PrintJob? job, PrinterEventKind kind, EventSeverity severity, string message, DateTimeOffset now)
-        => database.PrinterEvents.Add(new PrinterEvent
+    {
+        _pending.Add((kind, job?.Id, message));
+        database.PrinterEvents.Add(new PrinterEvent
         {
             Id = Guid.NewGuid(),
             PrinterId = printer.Id,
@@ -225,6 +256,7 @@ internal sealed class PrinterSimulation(PmsDbContext database, TimeProvider cloc
             Message = message,
             At = now
         });
+    }
 }
 
 internal sealed class PrinterSimulatorService(IServiceScopeFactory scopes, SimulatorControl control, ILogger<PrinterSimulatorService> log)

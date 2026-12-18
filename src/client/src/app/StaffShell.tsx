@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HeartPulse, LogOut } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
+import { NotificationBell } from './NotificationBell';
 import { signOut, STAFF_SESSION_KEY, type StaffSession } from '../features/auth/staff-session';
 
 const roleLabels = {
@@ -38,6 +39,7 @@ export function StaffShell({ session }: { session: StaffSession }) {
           {session.roles.includes('Administrator') && <NavLink to="/settings">Settings</NavLink>}
         </nav>
         <div className="session-controls">
+          <NotificationBell />
           <div className="staff-context">
             <strong>{session.name}</strong>
             {session.roles.length > 0 && (

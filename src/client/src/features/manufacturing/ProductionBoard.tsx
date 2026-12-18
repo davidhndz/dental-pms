@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { DateTime } from 'luxon';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import type { StaffSession } from '../auth/staff-session';
 import { reprintJob } from '../orders/order-api';
 import { CaseDrawer } from './CaseDrawer';
@@ -44,7 +45,10 @@ export function ProductionBoard({
   const [day, setDay] = useState(() => DateTime.now().setZone(zone).toISODate() ?? '');
   const [view, setView] = useState<CalendarView>('day');
   const [filter, setFilter] = useState<CaseFilter>(null);
-  const [selectedId, setSelectedId] = useState<string>();
+  const [params] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | undefined>(
+    () => params.get('case') ?? undefined,
+  );
   const [ordering, setOrdering] = useState(false);
 
   const first =

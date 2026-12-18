@@ -4,9 +4,11 @@ using System.Text;
 using System.Text.Json;
 using DentalPMS.Api.Features.Manufacturing;
 using DentalPMS.Api.Features.Materials;
+using DentalPMS.Api.Features.Notifications;
 using DentalPMS.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace DentalPMS.Tests;
@@ -163,11 +165,63 @@ public sealed class PrinterSimulationTests(PmsTestHost host) : IClassFixture<Pms
         Assert.Equal(HttpStatusCode.NotFound, off.StatusCode);
     }
 
+    private sealed class Capture : INotificationChannel
+    {
+        public List<Notice> Sent { get; } = [];
+
+        public Task SendAsync(Notice notice, CancellationToken token)
+        {
+            Sent.Add(notice);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task FinishedPrint_NotifiesFrontDesk_AndOutsideChannelsNeverCarryPatientNames()
+    {
+        var (jobId, printerId, clock) = await StartPrintingAsync(Id(7, 5));
+        var control = new SimulatorControl { Enabled = true, Speed = 1 };
+        await Tick(clock, control);
+        clock.Now = clock.Now.AddMinutes(600);
+        await Tick(clock, control);
+
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var list = await desk.GetFromJsonAsync<JsonElement>("/api/v1/notifications");
+        var finished = list.GetProperty("items").EnumerateArray().First(item => item.GetProperty("kind").GetString() == "PrintFinished");
+        Assert.True(list.GetProperty("unread").GetInt32() > 0);
+        Assert.Contains("/production?case=", finished.GetProperty("link").GetString());
+
+        using var read = await PmsTestHost.SendVerifiedAsync(desk, HttpMethod.Post,
+            $"/api/v1/notifications/{finished.GetProperty("id").GetGuid()}/read", new { });
+        Assert.Equal(HttpStatusCode.NoContent, read.StatusCode);
+        using var other = await host.SignInAsAsync("provider");
+        using var denied = await PmsTestHost.SendVerifiedAsync(other, HttpMethod.Post,
+            $"/api/v1/notifications/{finished.GetProperty("id").GetGuid()}/read", new { });
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+        var capture = new Capture();
+        var notifier = new Notifier(database, clock, [capture], NullLogger<Notifier>.Instance);
+        await notifier.PrintFailedAsync(jobId, "Test failure", CancellationToken.None);
+        var sent = Assert.Single(capture.Sent);
+        var patient = await (from job in database.PrintJobs
+                             join requirement in database.FabricationRequirements on job.FabricationRequirementId equals requirement.Id
+                             join item in database.TreatmentItems on requirement.TreatmentItemId equals item.Id
+                             join plan in database.TreatmentPlans on item.PlanId equals plan.Id
+                             join person in database.Patients on plan.PatientId equals person.Id
+                             where job.Id == jobId
+                             select person).SingleAsync();
+        Assert.DoesNotContain(patient.FirstName, sent.External);
+        Assert.DoesNotContain(patient.LastName, sent.External);
+        Assert.Contains(patient.LastName, sent.Body);
+    }
+
     private async Task<int> Tick(TestClock clock, SimulatorControl control)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
-        return await new PrinterSimulation(database, clock, control).TickAsync(CancellationToken.None);
+        return await new PrinterSimulation(database, clock, control, new Notifier(database, clock, [], NullLogger<Notifier>.Instance)).TickAsync(CancellationToken.None);
     }
 
     private async Task<Printer> Read(Guid printerId)

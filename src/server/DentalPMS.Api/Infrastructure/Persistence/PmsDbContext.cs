@@ -4,6 +4,7 @@ using DentalPMS.Api.Features.Billing;
 using DentalPMS.Api.Features.Clinical;
 using DentalPMS.Api.Features.Manufacturing;
 using DentalPMS.Api.Features.Materials;
+using DentalPMS.Api.Features.Notifications;
 using DentalPMS.Api.Features.Patients;
 using DentalPMS.Api.Features.Practice;
 using DentalPMS.Api.Features.Scheduling;
@@ -52,6 +53,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<PrintJob> PrintJobs => Set<PrintJob>();
     public DbSet<ApplianceProfile> ApplianceProfiles => Set<ApplianceProfile>();
     public DbSet<PatientScan> PatientScans => Set<PatientScan>();
+    public DbSet<StaffNotification> Notifications => Set<StaffNotification>();
     public DbSet<ResinType> ResinTypes => Set<ResinType>();
     public DbSet<ResinLot> ResinLots => Set<ResinLot>();
     public DbSet<PrinterEvent> PrinterEvents => Set<PrinterEvent>();
@@ -96,5 +98,6 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         builder.MapProduction();
         builder.MapAppliances();
         builder.MapMaterials();
+        builder.MapNotifications();
     }
 }

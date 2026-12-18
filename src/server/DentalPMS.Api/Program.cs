@@ -6,6 +6,7 @@ using DentalPMS.Api.Features.Clinical;
 using DentalPMS.Api.Features.Dashboard;
 using DentalPMS.Api.Features.Manufacturing;
 using DentalPMS.Api.Features.Materials;
+using DentalPMS.Api.Features.Notifications;
 using DentalPMS.Api.Features.Optimization;
 using DentalPMS.Api.Features.Patients;
 using DentalPMS.Api.Features.Practice;
@@ -57,6 +58,7 @@ builder.Services.AddSingleton(new SimulatorControl
     Enabled = builder.Configuration.GetValue<bool>("Demo:PrinterSimulator"),
     Speed = builder.Configuration.GetValue<double?>("Demo:SimulatorSpeed") ?? 10
 });
+builder.Services.AddScoped<Notifier>();
 builder.Services.AddScoped<PrinterSimulation>();
 if (builder.Configuration.GetValue<bool>("Demo:PrinterSimulator")) builder.Services.AddHostedService<PrinterSimulatorService>();
 builder.Services.AddMemoryCache();
@@ -191,6 +193,7 @@ api.MapProductionEndpoints();
 api.MapRecommendations();
 api.MapApplianceEndpoints();
 api.MapMaterialEndpoints();
+api.MapNotificationEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
 app.MapGet("/health/ready", async (PmsDbContext database, CancellationToken cancellationToken) =>

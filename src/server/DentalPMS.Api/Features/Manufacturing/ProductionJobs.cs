@@ -1,4 +1,5 @@
 using DentalPMS.Api.Features.Auth;
+using DentalPMS.Api.Features.Notifications;
 using DentalPMS.Api.Features.Practice;
 using DentalPMS.Api.Features.Scheduling;
 using DentalPMS.Api.Features.Treatments;
@@ -10,7 +11,7 @@ using Npgsql;
 namespace DentalPMS.Api.Features.Manufacturing;
 
 internal sealed class ProductionJobs(
-    PmsDbContext database, ResourceRegistry registry, TimeProvider clock, IConfiguration configuration)
+    PmsDbContext database, ResourceRegistry registry, TimeProvider clock, IConfiguration configuration, Notifier notifier)
 {
     public async Task<IResult> ScheduleAsync(
         Guid id, PlanJobRequest request, bool reschedule, HttpContext context, CancellationToken token)
@@ -132,6 +133,23 @@ internal sealed class ProductionJobs(
         var freed = new FreedPrinter();
         var result = await ActCoreAsync(id, action, request, context, onBehalfOf, freed, token);
         if (freed.Id is Guid printerId) await AdvanceQueueAsync(printerId, context, token);
+        if (result is Microsoft.AspNetCore.Http.HttpResults.Ok<PrintJob>)
+        {
+            switch (action)
+            {
+                case "finish-print": await notifier.PrintFinishedAsync(id, token); break;
+                case "fail": await notifier.PrintFailedAsync(id, request.Reason?.Trim() ?? "", token); break;
+                case "confirm-ready": await notifier.ReadyForFittingAsync(id, token); break;
+                case "release" when freed.Id is Guid freedPrinter:
+                    // If the next print did not start by itself, tell its setup operator the printer is free.
+                    var waiting = await database.PrintJobs.AsNoTracking().Where(item => item.PrinterId == freedPrinter &&
+                        item.Status == PrintJobStatus.Scheduled).OrderBy(item => item.PlannedStart).Select(item => (Guid?)item.Id)
+                        .FirstOrDefaultAsync(token);
+                    if (waiting is Guid next) await notifier.PrinterFreeAsync(next, token);
+                    break;
+            }
+        }
+
         return result;
     }
 

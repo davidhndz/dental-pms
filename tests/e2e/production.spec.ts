@@ -109,3 +109,19 @@ test("admin removes an unused printer only after entering their password", async
   await remove.click();
   await expect(page.locator('input[value="Printer to remove"]')).toHaveCount(0);
 });
+
+test("the notification bell opens and the materials tab lists tanks and bottles", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill(process.env.PMS_DEMO_PASSWORD ?? "DentalDemo!2026");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: /^Notifications/ }).click();
+  await expect(page.getByRole("region", { name: "Notifications" })).toBeVisible();
+  await page.getByRole("button", { name: /^Notifications/ }).click();
+
+  await page.getByRole("link", { name: "Production", exact: true }).click();
+  await page.getByRole("button", { name: "Materials" }).click();
+  await expect(page.getByRole("heading", { name: "Printer tanks" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Resin on the shelf" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Printer activity" })).toBeVisible();
+});

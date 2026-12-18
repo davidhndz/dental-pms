@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { BoardCase } from './production-api';
-import { inProgress, stageLabel, whenLabel } from './production-labels';
+import { inProgress, stageText, whenLabel } from './production-labels';
 
 export type CaseActions = {
   zone: string;
@@ -131,7 +131,7 @@ function CaseRow({ item, actions }: { item: BoardCase; actions: CaseActions }) {
         <Link to={`/patients/${item.patientId}`} className="case-patient">
           {item.patientName}
         </Link>
-        <span className={`stage-chip stage-${item.stage}`}>{stageLabel[item.stage]}</span>
+        <span className={`stage-chip stage-${item.stage}`}>{stageText(item)}</span>
         {inProgress(item.stage) && (
           <span
             className="progress"

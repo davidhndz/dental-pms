@@ -35,3 +35,13 @@ export const blockLabel: Record<string, string> = {
   Print: 'Printing',
   'Wash and cure': 'Wash and cure',
 };
+
+/** The stage name, except that a finished print waiting to be unloaded is not "Printing". */
+export function stageText(item: {
+  stage: keyof typeof stageLabel;
+  next?: { action: string; ready: boolean } | null;
+}) {
+  return item.stage === 'Printing' && item.next?.action === 'release' && item.next.ready
+    ? 'Print finished'
+    : stageLabel[item.stage];
+}

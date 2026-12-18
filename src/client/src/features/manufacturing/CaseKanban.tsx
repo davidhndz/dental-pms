@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import type { CaseActions } from './CaseList';
 import { columnOf, columns, dropProblem, moveFor, type ColumnKey } from './kanban';
 import type { BoardCase } from './production-api';
-import { stageLabel, whenLabel } from './production-labels';
+import { stageText, whenLabel } from './production-labels';
 
 type KanbanActions = CaseActions & {
   /** Approve the simulated design of this case. */
@@ -165,7 +165,7 @@ function KanbanCard({
       <Link to={`/patients/${item.patientId}`} className="case-patient">
         {item.patientName}
       </Link>
-      <span className={`stage-chip stage-${item.stage}`}>{stageLabel[item.stage]}</span>
+      <span className={`stage-chip stage-${item.stage}`}>{stageText(item)}</span>
       {item.stage === 'Printing' && (
         <span
           className="progress"

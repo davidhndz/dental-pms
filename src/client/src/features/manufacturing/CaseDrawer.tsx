@@ -9,7 +9,7 @@ import {
   type Requirement,
 } from './production-api';
 import { RequirementPanel } from './ProductionPage';
-import { inProgress, stageLabel, whenLabel } from './production-labels';
+import { inProgress, stageText, whenLabel } from './production-labels';
 import type { Submit } from './production-form';
 
 const stepLabel: Record<string, string> = {
@@ -60,7 +60,7 @@ export function CaseDrawer({
         {item.toothNumber ? ` · tooth ${item.toothNumber}` : ''}
       </p>
       <p>
-        <span className={`stage-chip stage-${item.stage}`}>{stageLabel[item.stage]}</span>
+        <span className={`stage-chip stage-${item.stage}`}>{stageText(item)}</span>
         {inProgress(item.stage) && <span className="muted"> {item.progress}% done</span>}
       </p>
       {item.design && item.design !== 'None' && <DesignPanel item={item} run={run} />}

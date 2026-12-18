@@ -1,0 +1,243 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using DentalPMS.Api.Features.Manufacturing;
+using DentalPMS.Api.Features.Materials;
+using DentalPMS.Api.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace DentalPMS.Tests;
+
+/// <summary>The simulated printer reports progress and resin use, and staff can refill the tank.</summary>
+public sealed class PrinterSimulationTests(PmsTestHost host) : IClassFixture<PmsTestHost>
+{
+    private static readonly byte[] Stl = Encoding.ASCII.GetBytes("solid synthetic\nendsolid synthetic\n");
+
+    private sealed class TestClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public async Task Tick_ReportsProgressAndResinUse_ThenFinishesThePrint()
+    {
+        var (jobId, printerId, clock) = await StartPrintingAsync(Id(7, 1));
+        var control = new SimulatorControl { Enabled = true, Speed = 1 };
+        var tank = (await Read(printerId)).TankMl;
+
+        await Tick(clock, control);
+        var started = await ReadJob(jobId);
+        Assert.NotNull(started.TelemetryProgress);
+
+        // Ten real minutes of a 60 minute print, at normal speed.
+        clock.Now = clock.Now.AddMinutes(10);
+        await Tick(clock, control);
+        var running = await ReadJob(jobId);
+        var expected = 10.0 / running.PrintMinutes;
+        Assert.InRange(running.TelemetryProgress!.Value, expected - 0.02, expected + 0.02);
+        Assert.True(running.ResinUsedMl > 0);
+        Assert.Equal(tank - (running.ResinUsedMl - started.ResinUsedMl), (await Read(printerId)).TankMl, 1);
+        Assert.Equal(PrintJobStatus.Printing, running.Status);
+
+        // Paused printers do not move.
+        control.Paused = true;
+        clock.Now = clock.Now.AddMinutes(10);
+        await Tick(clock, control);
+        Assert.Equal(running.TelemetryProgress, (await ReadJob(jobId)).TelemetryProgress);
+
+        control.Paused = false;
+        clock.Now = clock.Now.AddMinutes(500);
+        await Tick(clock, control);
+        var done = await ReadJob(jobId);
+        Assert.Equal(PrintJobStatus.AwaitingUnload, done.Status);
+        Assert.Equal(1.0, done.TelemetryProgress);
+        Assert.NotNull(done.ActualPrintEndAt);
+        await using var scope = host.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+        Assert.Contains(await database.PrinterEvents.Where(item => item.PrintJobId == jobId).ToListAsync(),
+            item => item.Kind == PrinterEventKind.PrintFinished);
+        Assert.Equal("Finished", (await Read(printerId)).TelemetryState);
+    }
+
+    [Fact]
+    public async Task Tick_WarnsOnceWhenResinGetsLow_AndFailsThePrintWhenItRunsOut()
+    {
+        var (jobId, printerId, clock) = await StartPrintingAsync(Id(7, 3));
+        var control = new SimulatorControl { Enabled = true, Speed = 1 };
+        await Tick(clock, control);
+
+        // Leave just enough for the warning line to be crossed during this print, then not enough to finish.
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+            var printer = await database.Printers.SingleAsync(item => item.Id == printerId);
+            printer.TankMl = printer.TankCapacityMl * 0.2m + 3;
+            await database.SaveChangesAsync();
+        }
+
+        clock.Now = clock.Now.AddMinutes(20);
+        await Tick(clock, control);
+        await Tick(clock, control);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+            Assert.Single(await database.PrinterEvents.Where(item => item.PrinterId == printerId &&
+                item.Kind == PrinterEventKind.ResinLow).ToListAsync());
+            var printer = await database.Printers.SingleAsync(item => item.Id == printerId);
+            printer.TankMl = 0.5m;
+            await database.SaveChangesAsync();
+        }
+
+        clock.Now = clock.Now.AddMinutes(10);
+        await Tick(clock, control);
+        var failed = await ReadJob(jobId);
+        Assert.Equal(PrintJobStatus.Failed, failed.Status);
+        Assert.Equal("Resin ran out mid-print.", failed.OutcomeReason);
+        Assert.Equal("Fault", (await Read(printerId)).TelemetryState);
+        await using var check = host.Services.CreateAsyncScope();
+        var verify = check.ServiceProvider.GetRequiredService<PmsDbContext>();
+        Assert.Contains(await verify.PrinterEvents.Where(item => item.PrinterId == printerId).ToListAsync(),
+            item => item.Kind == PrinterEventKind.ResinEmpty);
+        Assert.All(await verify.ProductionTasks.Where(task => task.PrintJobId == jobId && task.Type != ProductionTaskType.Setup).ToListAsync(),
+            task => Assert.Equal(ProductionTaskStatus.Cancelled, task.Status));
+    }
+
+    [Fact]
+    public async Task Refill_MovesResinFromABottle_AndRefusesExpiredBottlesAndUnconfirmedSwaps()
+    {
+        await SeedAsync();
+        using var admin = await host.SignInAsAsync("admin");
+        var materials = await admin.GetFromJsonAsync<JsonElement>("/api/v1/production/materials");
+        var printer = materials.GetProperty("printers").EnumerateArray().First(item => item.GetProperty("loadedResinTag").ValueKind == JsonValueKind.String);
+        var id = printer.GetProperty("id").GetGuid();
+        var tag = printer.GetProperty("loadedResinTag").GetString();
+        var tank = printer.GetProperty("tankMl").GetDecimal();
+        var lot = materials.GetProperty("lots").EnumerateArray().First(item =>
+            item.GetProperty("resinTag").GetString() == tag && item.GetProperty("remainingMl").GetDecimal() > 150);
+        var other = materials.GetProperty("lots").EnumerateArray().First(item => item.GetProperty("resinTag").GetString() != tag);
+
+        using var swap = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Post, $"/api/v1/production/printers/{id}/refill",
+            new { lotId = other.GetProperty("id").GetGuid(), swap = false });
+        Assert.Equal(HttpStatusCode.Conflict, swap.StatusCode);
+
+        using var added = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Post, $"/api/v1/production/printers/{id}/refill",
+            new { lotId = lot.GetProperty("id").GetGuid(), ml = 100, swap = false });
+        Assert.Equal(HttpStatusCode.OK, added.StatusCode);
+        var after = await added.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(Math.Min(500m, tank + 100m), after.GetProperty("tankMl").GetDecimal());
+        Assert.Equal(lot.GetProperty("remainingMl").GetDecimal() - (after.GetProperty("tankMl").GetDecimal() - tank),
+            after.GetProperty("lotRemainingMl").GetDecimal());
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+            var expired = new ResinLot
+            {
+                Id = Guid.NewGuid(),
+                ResinTag = tag!,
+                LotCode = "EXPIRED-1",
+                VolumeMl = 100,
+                RemainingMl = 100,
+                ExpiresOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1)
+            };
+            database.ResinLots.Add(expired);
+            await database.SaveChangesAsync();
+            using var refused = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Post, $"/api/v1/production/printers/{id}/refill",
+                new { lotId = expired.Id, swap = false });
+            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        }
+
+        using var vat = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Post, $"/api/v1/production/printers/{id}/replace-vat", new { });
+        Assert.Equal(HttpStatusCode.OK, vat.StatusCode);
+        Assert.Equal(0, (await vat.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("vatPrintCount").GetInt32());
+
+        using var desk = await host.SignInAsAsync("frontdesk");
+        using var denied = await PmsTestHost.SendVerifiedAsync(desk, HttpMethod.Put, "/api/v1/demo/simulator", new { speed = 60 });
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var off = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Put, "/api/v1/demo/simulator", new { speed = 60 });
+        Assert.Equal(HttpStatusCode.NotFound, off.StatusCode);
+    }
+
+    private async Task<int> Tick(TestClock clock, SimulatorControl control)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+        return await new PrinterSimulation(database, clock, control).TickAsync(CancellationToken.None);
+    }
+
+    private async Task<Printer> Read(Guid printerId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<PmsDbContext>().Printers.AsNoTracking().SingleAsync(item => item.Id == printerId);
+    }
+
+    private async Task<PrintJob> ReadJob(Guid jobId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<PmsDbContext>().PrintJobs.AsNoTracking().SingleAsync(item => item.Id == jobId);
+    }
+
+    private async Task SeedAsync()
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        await DemoSeed.ApplyAsync(scope.ServiceProvider, PmsTestHost.Password, CancellationToken.None);
+    }
+
+    /// <summary>Orders an appliance, then marks its print as running, as staff pressing Start printing would.</summary>
+    private async Task<(Guid Job, Guid Printer, TestClock Clock)> StartPrintingAsync(Guid patient)
+    {
+        await SeedAsync();
+        await using (var tidy = host.Services.CreateAsyncScope())
+        {
+            // The cases share a database, so free any printer an earlier case left occupied.
+            var db = tidy.ServiceProvider.GetRequiredService<PmsDbContext>();
+            foreach (var old in await db.PrintJobs.Where(row => row.ActualSetupAt != null && row.ActualReleaseAt == null).ToListAsync())
+                old.ActualReleaseAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync();
+        }
+
+        using var provider = await host.SignInAsAsync("provider");
+        using var desk = await host.SignInAsAsync("frontdesk");
+        using var plan = await Post(provider, "/api/v1/treatment-plans", new { patientId = patient, name = "Synthetic appliance plan" });
+        var planId = (await plan.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var item = await Post(provider, $"/api/v1/treatment-plans/{planId}/items", new { catalogId = Id(10, 10) });
+        item.EnsureSuccessStatusCode();
+        var itemId = (await item.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var csrf = JsonDocument.Parse(await desk.GetStringAsync("/api/v1/auth/csrf"));
+        using var upload = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/patients/{patient}/scans?fileName=sim.stl");
+        upload.Headers.Add("X-CSRF-TOKEN", csrf.RootElement.GetProperty("token").GetString());
+        upload.Content = new ByteArrayContent(Stl);
+        upload.Content.Headers.ContentType = new("application/octet-stream");
+        using var uploaded = await desk.SendAsync(upload);
+        var scan = (await uploaded.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var planned = await Post(desk, "/api/v1/appliance-orders/plan", new { treatmentItemId = itemId, scanId = scan });
+        var orderId = (await planned.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var confirmed = await Post(desk, $"/api/v1/appliance-orders/{orderId}/confirm", new { });
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+        var orders = await desk.GetFromJsonAsync<JsonElement>($"/api/v1/patients/{patient}/appliance-orders");
+        var jobId = orders.EnumerateArray().Single().GetProperty("jobId").GetGuid();
+
+        var clock = new TestClock();
+        await using var scope = host.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+        var job = await database.PrintJobs.SingleAsync(row => row.Id == jobId);
+        job.Status = PrintJobStatus.Printing;
+        job.ActualSetupAt = clock.Now;
+        job.ActualPrintAt = clock.Now;
+        var printer = await database.Printers.SingleAsync(row => row.Id == job.PrinterId);
+        printer.LoadedResinTag ??= "sports-guard-resin";
+        printer.TankMl = 400;
+        await database.SaveChangesAsync();
+        return (jobId, printer.Id, clock);
+    }
+
+    private static Task<HttpResponseMessage> Post(HttpClient client, string path, object body) =>
+        PmsTestHost.SendVerifiedAsync(client, HttpMethod.Post, path, body);
+
+    private static Guid Id(int group, int number) => Guid.Parse($"da100000-0000-4000-8{group:x3}-{number:D12}");
+}

@@ -1648,3 +1648,95 @@ td {
 .schedule-draft-note {
   margin: 0 0 0.75rem;
 }
+
+/* Telemetry: printer state dots, resin gauges, materials and demo controls */
+.printer-dot {
+  background: #9aa5a0;
+  border-radius: 50%;
+  display: inline-block;
+  height: 0.6rem;
+  margin-right: 0.3rem;
+  width: 0.6rem;
+}
+
+.printer-dot.state-Printing {
+  background: #1f6f8b;
+}
+
+.printer-dot.state-Finished {
+  background: #c28a1d;
+}
+
+.printer-dot.state-Fault {
+  background: #b3261e;
+}
+
+.resin-gauge {
+  background: #e4e9e6;
+  border-radius: 3px;
+  display: block;
+  height: 5px;
+  margin-top: 3px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.resin-gauge.wide {
+  display: inline-block;
+  height: 8px;
+  min-width: 120px;
+  width: 160px;
+}
+
+.resin-gauge span {
+  background: #2f7d62;
+  display: block;
+  height: 100%;
+}
+
+.resin-gauge.low span {
+  background: #b3261e;
+}
+
+.tank-list,
+.event-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tank-row {
+  align-items: center;
+  border-top: 1px solid var(--line, #d9ded8);
+  display: grid;
+  gap: 0.5rem 1rem;
+  grid-template-columns: minmax(220px, 1.4fr) 170px 140px 150px auto;
+  padding: 0.6rem 0;
+}
+
+.event-list li {
+  border-top: 1px solid var(--line, #d9ded8);
+  padding: 0.4rem 0;
+}
+
+.event-list .event-Critical {
+  color: #982b30;
+}
+
+.event-list .event-Warning {
+  color: #8a5b00;
+}
+
+.materials-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.demo-controls {
+  align-items: center;
+  border-style: dashed;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  margin-bottom: 0.75rem;
+}

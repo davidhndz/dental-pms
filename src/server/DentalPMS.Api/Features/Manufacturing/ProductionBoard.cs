@@ -48,6 +48,7 @@ internal static class ProductionBoard
         var tasks = (await database.ProductionTasks.AsNoTracking().ToListAsync(token))
             .Where(task => task.Status != ProductionTaskStatus.Cancelled).ToLookup(task => task.PrintJobId);
         var printers = await database.Printers.AsNoTracking().OrderBy(item => item.Name).ToListAsync(token);
+        var resinNames = await database.ResinTypes.AsNoTracking().ToDictionaryAsync(item => item.Tag, item => item.Name, token);
         var staff = await database.Staff.AsNoTracking().ToDictionaryAsync(item => item.Id, item => item.Name, token);
         var stations = await database.PostProcessingStations.AsNoTracking().ToDictionaryAsync(item => item.Id, item => item.Name, token);
         var scans = await database.PatientScans.AsNoTracking().Select(item => new { item.Id, item.FileName })
@@ -100,6 +101,8 @@ internal static class ProductionBoard
                 treatmentStatus = item.Status.ToString(),
                 stage,
                 progress = Progress(stage, job, finishing, total, now),
+                telemetryPercent = job?.TelemetryProgress is double reported && stage == "Printing" ? (int)Math.Round(reported * 100) : (int?)null,
+                resinUsedMl = job is null || job.ResinUsedMl <= 0 ? (decimal?)null : Math.Round(job.ResinUsedMl, 1),
                 printer = job?.PrinterId is Guid printer && printerNames.TryGetValue(printer, out var name) ? name : null,
                 plannedStart = job?.ActualSetupAt ?? job?.PlannedStart,
                 readyAt = ready,
@@ -132,6 +135,13 @@ internal static class ProductionBoard
             id = printer.Id,
             name = printer.Name,
             active = printer.Active,
+            state = printer.TelemetryState,
+            resinName = printer.LoadedResinTag is null ? null : resinNames.GetValueOrDefault(printer.LoadedResinTag, printer.LoadedResinTag),
+            tankMl = printer.TankMl,
+            tankCapacityMl = printer.TankCapacityMl,
+            vatPrints = printer.VatPrintCount,
+            vatLifePrints = printer.VatLifePrints,
+            lastSeenAt = printer.LastSeenAt,
             blocks = jobs.Where(job => job.PrinterId == printer.Id &&
                     job.Status is not (PrintJobStatus.Queued or PrintJobStatus.Failed or PrintJobStatus.Cancelled))
                 .SelectMany(job => Blocks(job, tasks[job.Id].ToArray(), requirementItems, labels, now))
@@ -176,6 +186,8 @@ internal static class ProductionBoard
         };
         var begin = job.ActualSetupAt ?? job.PlannedStart ?? now;
         var elapsed = Math.Max(0, (now - begin).TotalMinutes);
+        if (stage == "Printing" && job.TelemetryProgress is double reported)
+            elapsed = job.SetupMinutes + reported * job.PrintMinutes;
         if (stage == "Printing" && job.ActualPrintAt is DateTimeOffset printing)
             elapsed = job.SetupMinutes + Math.Max(0, (now - printing).TotalMinutes);
         if (stage == "Finishing" && finishing?.ActualStart is DateTimeOffset washing)
@@ -204,7 +216,8 @@ internal static class ProductionBoard
                 ? "Print failed. Clear the printer, then reprint."
                 : $"Print failed{(string.IsNullOrWhiteSpace(job.OutcomeReason) ? "" : $": {job.OutcomeReason}")}. Reprint.";
         if (stage == "Waiting" && requirement?.InputReadyAt is null) return "Waiting for the scan to be confirmed.";
-        if (stage == "Printing" && job.Status != PrintJobStatus.Setup && PrintEnd(job) <= now)
+        if (stage == "Printing" && job.Status != PrintJobStatus.Setup &&
+            (job.TelemetryProgress is double reported ? reported >= 1 : PrintEnd(job) <= now))
             return "The print should be done. Unload it, then confirm the printer is cleared.";
         if (stage == "Scheduled")
         {
@@ -252,7 +265,8 @@ internal static class ProductionBoard
             staffName = task is null ? null : staff.GetValueOrDefault(task.StaffId, "Inactive staff"),
             when = task?.PlannedStart,
             // Clearing the printer is only expected once the print should be done.
-            dueAt = action == "release" ? PrintEnd(job) : (DateTimeOffset?)null
+            // Only a clock estimate is useful here; a printer that reports its own progress says it better.
+            dueAt = action == "release" && job.TelemetryProgress is null ? PrintEnd(job) : (DateTimeOffset?)null
         };
     }
 

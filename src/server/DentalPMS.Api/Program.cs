@@ -5,6 +5,7 @@ using DentalPMS.Api.Features.Billing;
 using DentalPMS.Api.Features.Clinical;
 using DentalPMS.Api.Features.Dashboard;
 using DentalPMS.Api.Features.Manufacturing;
+using DentalPMS.Api.Features.Materials;
 using DentalPMS.Api.Features.Optimization;
 using DentalPMS.Api.Features.Patients;
 using DentalPMS.Api.Features.Practice;
@@ -51,6 +52,13 @@ builder.Services.AddScoped<ApplianceOrderPlanner>();
 builder.Services.AddScoped<ApplianceOrderConfirmation>();
 builder.Services.AddScoped<ApplianceReprint>();
 builder.Services.AddSingleton<IScheduleOptimizer, ScheduleOptimizer>();
+builder.Services.AddSingleton(new SimulatorControl
+{
+    Enabled = builder.Configuration.GetValue<bool>("Demo:PrinterSimulator"),
+    Speed = builder.Configuration.GetValue<double?>("Demo:SimulatorSpeed") ?? 10
+});
+builder.Services.AddScoped<PrinterSimulation>();
+if (builder.Configuration.GetValue<bool>("Demo:PrinterSimulator")) builder.Services.AddHostedService<PrinterSimulatorService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<VisitService>();
 builder.Services.AddScoped<TreatmentBooking>();
@@ -182,6 +190,7 @@ api.MapDashboard();
 api.MapProductionEndpoints();
 api.MapRecommendations();
 api.MapApplianceEndpoints();
+api.MapMaterialEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
 app.MapGet("/health/ready", async (PmsDbContext database, CancellationToken cancellationToken) =>

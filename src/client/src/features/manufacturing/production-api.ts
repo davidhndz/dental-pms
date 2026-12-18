@@ -229,6 +229,8 @@ const boardCase = z.object({
   treatmentStatus: z.string(),
   stage,
   progress: z.number(),
+  telemetryPercent: z.number().nullable().optional(),
+  resinUsedMl: z.number().nullable().optional(),
   printer: z.string().nullable(),
   plannedStart: z.string().nullable(),
   readyAt: z.string().nullable(),
@@ -272,6 +274,13 @@ const board = z.object({
       id: z.string(),
       name: z.string(),
       active: z.boolean(),
+      state: z.string().optional(),
+      resinName: z.string().nullable().optional(),
+      tankMl: z.number().optional(),
+      tankCapacityMl: z.number().optional(),
+      vatPrints: z.number().optional(),
+      vatLifePrints: z.number().optional(),
+      lastSeenAt: z.string().nullable().optional(),
       blocks: z.array(
         z.object({
           caseId: z.string(),
@@ -292,3 +301,60 @@ export type CaseStage = z.infer<typeof stage>;
 export function loadBoard(from: string, to: string, signal: AbortSignal) {
   return getJson(`/production/board?${new URLSearchParams({ from, to })}`, board, signal);
 }
+
+const materials = z.object({
+  today: z.string(),
+  resins: z.array(
+    z.object({ tag: z.string(), name: z.string(), costPerMl: z.number(), estimate: z.boolean() }),
+  ),
+  lots: z.array(
+    z.object({
+      id: z.string(),
+      resinTag: z.string(),
+      resinName: z.string(),
+      lotCode: z.string(),
+      volumeMl: z.number(),
+      remainingMl: z.number(),
+      expiresOn: z.string(),
+      daysToExpiry: z.number(),
+    }),
+  ),
+  printers: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      active: z.boolean(),
+      loadedResinTag: z.string().nullable(),
+      resinName: z.string().nullable(),
+      tankMl: z.number(),
+      tankCapacityMl: z.number(),
+      tankExpiresOn: z.string().nullable(),
+      vatPrintCount: z.number(),
+      vatLifePrints: z.number(),
+      state: z.string(),
+      lastSeenAt: z.string().nullable(),
+    }),
+  ),
+  events: z.array(
+    z.object({
+      id: z.string(),
+      printerId: z.string(),
+      printerName: z.string(),
+      kind: z.string(),
+      severity: z.string(),
+      message: z.string(),
+      at: z.string(),
+    }),
+  ),
+});
+export type Materials = z.infer<typeof materials>;
+export const loadMaterials = (signal: AbortSignal) =>
+  getJson('/production/materials', materials, signal);
+
+const simulator = z.object({ enabled: z.boolean(), speed: z.number(), paused: z.boolean() });
+export type SimulatorState = z.infer<typeof simulator>;
+export const loadSimulator = (signal: AbortSignal) => getJson('/demo/simulator', simulator, signal);
+export const setSimulator = (body: { speed?: number; paused?: boolean }) =>
+  writeJson('/demo/simulator', 'PUT', body, simulator);
+export const injectEvent = (kind: string, printerId?: string) =>
+  post('/demo/simulator/events', { kind, printerId });

@@ -58,6 +58,11 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("delivery_buffer_minutes");
 
+                    b.Property<decimal>("LabFee")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("lab_fee");
+
                     b.Property<string>("Material")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -75,6 +80,11 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.Property<int>("PrintMinutes")
                         .HasColumnType("integer")
                         .HasColumnName("print_minutes");
+
+                    b.Property<decimal>("ResinMl")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("resin_ml");
 
                     b.Property<int>("SetupMinutes")
                         .HasColumnType("integer")
@@ -810,6 +820,11 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("printer_id");
 
+                    b.Property<decimal>("ResinUsedMl")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("resin_used_ml");
+
                     b.Property<int>("SetupMinutes")
                         .HasColumnType("integer")
                         .HasColumnName("setup_minutes");
@@ -819,6 +834,14 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)")
                         .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("TelemetryAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("telemetry_at");
+
+                    b.Property<double?>("TelemetryProgress")
+                        .HasColumnType("double precision")
+                        .HasColumnName("telemetry_progress");
 
                     b.Property<int>("UnloadMinutes")
                         .HasColumnType("integer")
@@ -874,6 +897,15 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("compatibility_tags");
 
+                    b.Property<DateTimeOffset?>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<string>("LoadedResinTag")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("loaded_resin_tag");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -887,6 +919,34 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ResourceId")
                         .HasColumnType("uuid")
                         .HasColumnName("resource_id");
+
+                    b.Property<decimal>("TankCapacityMl")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("tank_capacity_ml");
+
+                    b.Property<DateOnly?>("TankExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("tank_expires_on");
+
+                    b.Property<decimal>("TankMl")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("tank_ml");
+
+                    b.Property<string>("TelemetryState")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("telemetry_state");
+
+                    b.Property<int>("VatLifePrints")
+                        .HasColumnType("integer")
+                        .HasColumnName("vat_life_prints");
+
+                    b.Property<int>("VatPrintCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("vat_print_count");
 
                     b.HasKey("Id");
 
@@ -973,6 +1033,125 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("StaffId", "TaskType", "CompatibilityTag");
 
                     b.ToTable("staff_qualification", (string)null);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Materials.PrinterEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("message");
+
+                    b.Property<Guid?>("PrintJobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("print_job_id");
+
+                    b.Property<Guid>("PrinterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("printer_id");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("severity");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.HasIndex("PrintJobId");
+
+                    b.HasIndex("PrinterId");
+
+                    b.ToTable("printer_event", (string)null);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Materials.ResinLot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("ExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("expires_on");
+
+                    b.Property<string>("LotCode")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("lot_code");
+
+                    b.Property<decimal>("RemainingMl")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("remaining_ml");
+
+                    b.Property<string>("ResinTag")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("resin_tag");
+
+                    b.Property<decimal>("VolumeMl")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("volume_ml");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LotCode")
+                        .IsUnique();
+
+                    b.HasIndex("ResinTag");
+
+                    b.ToTable("resin_lot", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_resin_lot_volume", "remaining_ml >= 0 AND remaining_ml <= volume_ml");
+                        });
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Materials.ResinType", b =>
+                {
+                    b.Property<string>("Tag")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("tag");
+
+                    b.Property<decimal>("CostPerMl")
+                        .HasPrecision(10, 4)
+                        .HasColumnType("numeric(10,4)")
+                        .HasColumnName("cost_per_ml");
+
+                    b.Property<bool>("Estimate")
+                        .HasColumnType("boolean")
+                        .HasColumnName("estimate");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Tag");
+
+                    b.ToTable("resin_type", (string)null);
                 });
 
             modelBuilder.Entity("DentalPMS.Api.Features.Patients.MedicalHistoryEntry", b =>
@@ -2579,6 +2758,29 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
                         .WithMany()
                         .HasForeignKey("StaffId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Materials.PrinterEvent", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Manufacturing.PrintJob", null)
+                        .WithMany()
+                        .HasForeignKey("PrintJobId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Manufacturing.Printer", null)
+                        .WithMany()
+                        .HasForeignKey("PrinterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Materials.ResinLot", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Materials.ResinType", null)
+                        .WithMany()
+                        .HasForeignKey("ResinTag")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

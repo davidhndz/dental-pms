@@ -31,6 +31,8 @@ internal static class ApplianceMapping
             entity.Property(item => item.DeliveryAppointmentTypeId).HasColumnName("delivery_appointment_type_id");
             entity.Property(item => item.DeliveryBufferMinutes).HasColumnName("delivery_buffer_minutes");
             entity.Property(item => item.NeedsDesign).HasColumnName("needs_design");
+            entity.Property(item => item.ResinMl).HasColumnName("resin_ml").HasPrecision(10, 2);
+            entity.Property(item => item.LabFee).HasColumnName("lab_fee").HasPrecision(10, 2);
             entity.HasOne<ProcedureCatalogItem>().WithOne().HasForeignKey<ApplianceProfile>(item => item.Id)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<AppointmentType>().WithMany().HasForeignKey(item => item.DeliveryAppointmentTypeId)

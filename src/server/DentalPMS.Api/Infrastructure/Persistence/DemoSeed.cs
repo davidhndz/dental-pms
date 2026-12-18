@@ -65,6 +65,8 @@ public static class DemoSeed
             {
                 await ProductionShowcaseSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             }
+
+            await MaterialsDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);

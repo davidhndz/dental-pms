@@ -20,6 +20,14 @@ internal static class ProductionMapping
             entity.Property(item => item.CompatibilityTags).HasColumnName("compatibility_tags");
             entity.Property(item => item.Active).HasColumnName("active");
             entity.Property(item => item.RemovedAt).HasColumnName("removed_at");
+            entity.Property(item => item.LoadedResinTag).HasColumnName("loaded_resin_tag").HasMaxLength(60);
+            entity.Property(item => item.TankMl).HasColumnName("tank_ml").HasPrecision(10, 2);
+            entity.Property(item => item.TankCapacityMl).HasColumnName("tank_capacity_ml").HasPrecision(10, 2);
+            entity.Property(item => item.TankExpiresOn).HasColumnName("tank_expires_on");
+            entity.Property(item => item.VatPrintCount).HasColumnName("vat_print_count");
+            entity.Property(item => item.VatLifePrints).HasColumnName("vat_life_prints");
+            entity.Property(item => item.TelemetryState).HasColumnName("telemetry_state").HasMaxLength(20);
+            entity.Property(item => item.LastSeenAt).HasColumnName("last_seen_at");
             entity.HasOne<SchedulableResource>().WithOne().HasForeignKey<Printer>(item => item.ResourceId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
@@ -79,6 +87,9 @@ internal static class ProductionMapping
             entity.Property(item => item.ActualReleaseAt).HasColumnName("actual_release_at");
             entity.Property(item => item.ActualReadyAt).HasColumnName("actual_ready_at");
             entity.Property(item => item.OutcomeReason).HasColumnName("outcome_reason").HasMaxLength(240);
+            entity.Property(item => item.TelemetryProgress).HasColumnName("telemetry_progress");
+            entity.Property(item => item.TelemetryAt).HasColumnName("telemetry_at");
+            entity.Property(item => item.ResinUsedMl).HasColumnName("resin_used_ml").HasPrecision(10, 2);
             entity.HasIndex(item => new { item.FabricationRequirementId, item.AttemptNumber }).IsUnique();
             entity.HasIndex(item => item.PrinterId).IsUnique().HasDatabaseName("ux_print_job_occupied_printer")
                 .HasFilter("actual_setup_at IS NOT NULL AND actual_release_at IS NULL");

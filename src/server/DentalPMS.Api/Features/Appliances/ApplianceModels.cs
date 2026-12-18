@@ -19,6 +19,12 @@ public sealed class ApplianceProfile : VersionedRecord
     public Guid DeliveryAppointmentTypeId { get; set; }
     public int DeliveryBufferMinutes { get; set; } = 60;
     public bool NeedsDesign { get; set; }
+
+    /// <summary>Resin one unit uses, in mL. A demo estimate except for crowns.</summary>
+    public decimal ResinMl { get; set; }
+
+    /// <summary>What a dental lab would charge for the same appliance, for the savings comparison.</summary>
+    public decimal LabFee { get; set; }
 }
 
 public sealed class PatientScan

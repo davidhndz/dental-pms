@@ -108,6 +108,7 @@ function CaseRow({ item, actions }: { item: BoardCase; actions: CaseActions }) {
   const mine = item.next?.staffId === actor;
   const facts = [
     item.printer,
+    item.telemetryPercent != null ? `Printer reports ${item.telemetryPercent}%` : null,
     item.stage === 'Scheduled' && item.plannedStart
       ? `Starts ${whenLabel(item.plannedStart, zone)}`
       : null,

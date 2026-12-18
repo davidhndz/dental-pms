@@ -16,6 +16,8 @@ import {
   type ProductionSetup,
   type Requirement,
 } from './production-api';
+import { DemoControls } from './DemoControls';
+import { MaterialsPanel } from './MaterialsPanel';
 import { ProductionBoard } from './ProductionBoard';
 import { ProductionSetupPanel } from './ProductionSetupPanel';
 import { Choice, field, readForm, type Submit } from './production-form';
@@ -61,7 +63,7 @@ export function ProductionPage({ session }: { session: StaffSession }) {
       <div className="page-heading">
         <h1>Production</h1>
       </div>
-      {admin && (
+      {
         <nav className="workspace-tabs" aria-label="Production views">
           <button
             type="button"
@@ -73,14 +75,25 @@ export function ProductionPage({ session }: { session: StaffSession }) {
           </button>
           <button
             type="button"
-            className={tab === 'setup' ? 'selected' : ''}
-            aria-pressed={tab === 'setup'}
-            onClick={() => setTab('setup')}
+            className={tab === 'materials' ? 'selected' : ''}
+            aria-pressed={tab === 'materials'}
+            onClick={() => setTab('materials')}
           >
-            Equipment and staff
+            Materials
           </button>
+          {admin && (
+            <button
+              type="button"
+              className={tab === 'setup' ? 'selected' : ''}
+              aria-pressed={tab === 'setup'}
+              onClick={() => setTab('setup')}
+            >
+              Equipment and staff
+            </button>
+          )}
         </nav>
-      )}
+      }
+      {admin && <DemoControls />}
       {(setup.isPending || jobs.isPending || requirements.isPending) && (
         <p role="status">Loading production…</p>
       )}
@@ -101,6 +114,8 @@ export function ProductionPage({ session }: { session: StaffSession }) {
         >
           {tab === 'setup' && admin ? (
             <ProductionSetupPanel setup={setup.data} submit={run} />
+          ) : tab === 'materials' ? (
+            <MaterialsPanel zone={setup.data.timezone} />
           ) : (
             <ProductionBoard
               session={session}

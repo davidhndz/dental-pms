@@ -151,7 +151,24 @@ function DayLanes({ board, zone, day, cases, selectedId, select }: LaneProps) {
       </div>
       {board.printers.map((printer, row) => (
         <div className="cal-lane" key={printer.id} role="listitem">
-          <span className="cal-name">{printer.name}</span>
+          <span className="cal-name">
+            <span className={`printer-dot state-${printer.state ?? 'Idle'}`} aria-hidden="true" />
+            {printer.name}
+            {printer.tankCapacityMl ? (
+              <span
+                className={`resin-gauge${printer.tankMl! / printer.tankCapacityMl < 0.2 ? ' low' : ''}`}
+                role="img"
+                aria-label={`${printer.resinName ?? 'Resin'} tank ${Math.round(printer.tankMl ?? 0)} of ${Math.round(printer.tankCapacityMl)} millilitres, printer ${(printer.state ?? 'Idle').toLowerCase()}`}
+                title={`${printer.resinName ?? 'Resin'}: ${Math.round(printer.tankMl ?? 0)} mL left · ${printer.state ?? 'Idle'}`}
+              >
+                <span
+                  style={{
+                    width: `${Math.min(100, ((printer.tankMl ?? 0) / printer.tankCapacityMl) * 100)}%`,
+                  }}
+                />
+              </span>
+            ) : null}
+          </span>
           <div className="cal-track">
             {nowPct !== null && (
               <span className="cal-now" style={{ left: `${nowPct}%` }} aria-hidden="true" />

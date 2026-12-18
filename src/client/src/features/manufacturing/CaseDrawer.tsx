@@ -57,6 +57,7 @@ export function CaseDrawer({
         <span className={`stage-chip stage-${item.stage}`}>{stageLabel[item.stage]}</span>
         {inProgress(item.stage) && <span className="muted"> {item.progress}% done</span>}
       </p>
+      {item.resinUsedMl ? <p className="muted">Resin used so far: {item.resinUsedMl} mL</p> : null}
       {(item.attention ?? item.risk) && <p className="case-alert">{item.attention ?? item.risk}</p>}
       {item.stage === 'NeedsOrder' && ordering && (
         <ApplianceOrderPanel

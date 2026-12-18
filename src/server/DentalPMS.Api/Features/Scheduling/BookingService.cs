@@ -18,7 +18,10 @@ internal sealed class BookingService(
             return ApiProblem.Invalid(context, "Enter a valid start time, duration, and distinct treatment items.");
         }
 
-        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
+        // Callers that already hold a scheduling transaction (such as appliance ordering) book inside it, so a later
+        // failure rolls the appointment back together with their other writes.
+        await using var transaction = database.Database.CurrentTransaction is null
+            ? await database.BeginSchedulingWriteAsync(cancellationToken) : null;
         Appointment? appointment = null;
         var previousReservations = new List<ResourceReservation>();
         if (id is Guid existingId)
@@ -126,7 +129,10 @@ internal sealed class BookingService(
         {
             await database.SaveChangesAsync(cancellationToken);
             result = await AppointmentQueries.FindAsync(database, appointment.Id, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
         }
         catch (DbUpdateException error) when (error.InnerException is PostgresException
         { SqlState: PostgresErrorCodes.ExclusionViolation, ConstraintName: "ex_resource_reservation_no_overlap" })

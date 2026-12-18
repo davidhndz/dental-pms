@@ -1,3 +1,4 @@
+using DentalPMS.Api.Features.Appliances;
 using DentalPMS.Api.Features.Auth;
 using DentalPMS.Api.Features.Scheduling;
 using DentalPMS.Api.Features.Treatments;
@@ -49,6 +50,8 @@ internal static class ProductionMapping
             entity.Property(item => item.RequiredBy).HasColumnName("required_by");
             entity.Property(item => item.InputReadyAt).HasColumnName("input_ready_at");
             entity.Property(item => item.InputReadyById).HasColumnName("input_ready_by_id");
+            entity.Property(item => item.ScanId).HasColumnName("scan_id");
+            entity.HasOne<PatientScan>().WithMany().HasForeignKey(item => item.ScanId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(item => item.CompatibilityTag).HasColumnName("compatibility_tag").HasMaxLength(60);
             entity.HasOne<TreatmentItem>().WithMany().HasForeignKey(item => item.TreatmentItemId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Appointment>().WithMany().HasForeignKey(item => item.DeliveryAppointmentId).OnDelete(DeleteBehavior.Restrict);

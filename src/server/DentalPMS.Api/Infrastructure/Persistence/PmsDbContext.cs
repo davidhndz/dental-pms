@@ -1,3 +1,4 @@
+using DentalPMS.Api.Features.Appliances;
 using DentalPMS.Api.Features.Auth;
 using DentalPMS.Api.Features.Billing;
 using DentalPMS.Api.Features.Clinical;
@@ -48,6 +49,8 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<StaffQualification> StaffQualifications => Set<StaffQualification>();
     public DbSet<FabricationRequirement> FabricationRequirements => Set<FabricationRequirement>();
     public DbSet<PrintJob> PrintJobs => Set<PrintJob>();
+    public DbSet<ApplianceProfile> ApplianceProfiles => Set<ApplianceProfile>();
+    public DbSet<PatientScan> PatientScans => Set<PatientScan>();
     public DbSet<ProductionTask> ProductionTasks => Set<ProductionTask>();
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -87,5 +90,6 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         builder.MapCompletedProcedures();
         builder.MapLedger();
         builder.MapProduction();
+        builder.MapAppliances();
     }
 }

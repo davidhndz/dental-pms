@@ -34,6 +34,7 @@ public sealed class FabricationRequirement : VersionedRecord
     public DateTimeOffset? RequiredBy { get; set; }
     public DateTimeOffset? InputReadyAt { get; set; }
     public Guid? InputReadyById { get; set; }
+    public Guid? ScanId { get; set; }
     public required string CompatibilityTag { get; init; }
 }
 

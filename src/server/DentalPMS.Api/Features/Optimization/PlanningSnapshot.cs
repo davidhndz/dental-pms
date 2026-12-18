@@ -11,12 +11,12 @@ namespace DentalPMS.Api.Features.Optimization;
 
 internal sealed class PlanningSnapshot(PmsDbContext database, TimeProvider clock)
 {
-    public async Task<(long Revision, OptimizationRequest Request)> CaptureAsync(CancellationToken token)
+    public async Task<(long Revision, OptimizationRequest Request)> CaptureAsync(CancellationToken token, int horizonDays = 7)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
         var revision = await SchedulingRevision.ReadAsync(database, token);
         var from = clock.GetUtcNow();
-        var to = from.AddDays(7);
+        var to = from.AddDays(horizonDays);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(await database.Practice.Select(item => item.Timezone).SingleAsync(token));
         var activeResourceIds = (await database.Resources.Where(item => item.Active)
             .Select(item => item.Id).ToListAsync(token)).ToHashSet();

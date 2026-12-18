@@ -1,3 +1,4 @@
+using DentalPMS.Api.Features.Appliances;
 using System.Text.Json.Serialization;
 using DentalPMS.Api.Features.Auth;
 using DentalPMS.Api.Features.Billing;
@@ -46,6 +47,8 @@ builder.Services.AddScoped<BookingService>();
 builder.Services.AddScoped<SlotFinder>();
 builder.Services.AddScoped<ProductionJobs>();
 builder.Services.AddScoped<PlanningSnapshot>();
+builder.Services.AddScoped<ApplianceOrderPlanner>();
+builder.Services.AddScoped<ApplianceOrderConfirmation>();
 builder.Services.AddSingleton<IScheduleOptimizer, ScheduleOptimizer>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<VisitService>();
@@ -177,6 +180,7 @@ api.MapLedgerEndpoints();
 api.MapDashboard();
 api.MapProductionEndpoints();
 api.MapRecommendations();
+api.MapApplianceEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
 app.MapGet("/health/ready", async (PmsDbContext database, CancellationToken cancellationToken) =>

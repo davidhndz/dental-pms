@@ -60,6 +60,7 @@ public static class DemoSeed
             await SchedulingDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await WorkflowDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await ProductionDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
+            await ApplianceDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);

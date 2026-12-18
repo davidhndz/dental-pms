@@ -1,0 +1,35 @@
+using DentalPMS.Api.Shared;
+
+namespace DentalPMS.Api.Features.Appliances;
+
+/// <summary>
+/// Everything the system needs to know to make one kind of appliance. Configured once by an administrator so the
+/// office never has to choose tags, durations or visit types when ordering. The profile id is the catalog procedure id.
+/// </summary>
+public sealed class ApplianceProfile : VersionedRecord
+{
+    public Guid Id { get; init; }
+    public required string Category { get; set; }
+    public required string Material { get; set; }
+    public required string CompatibilityTag { get; set; }
+    public int SetupMinutes { get; set; }
+    public int PrintMinutes { get; set; }
+    public int UnloadMinutes { get; set; }
+    public int PostProcessMinutes { get; set; }
+    public Guid DeliveryAppointmentTypeId { get; set; }
+    public int DeliveryBufferMinutes { get; set; } = 60;
+    public bool NeedsDesign { get; set; }
+}
+
+public sealed class PatientScan
+{
+    public Guid Id { get; init; }
+    public Guid PatientId { get; init; }
+    public required string FileName { get; init; }
+    public required string Format { get; init; }
+    public long SizeBytes { get; init; }
+    public required string Sha256 { get; init; }
+    public required byte[] Content { get; init; }
+    public Guid UploadedById { get; init; }
+    public DateTimeOffset UploadedAt { get; init; }
+}

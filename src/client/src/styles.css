@@ -100,7 +100,11 @@ button {
 
 button:disabled {
   opacity: 0.7;
-  cursor: wait;
+  cursor: not-allowed;
+}
+
+button:disabled[aria-busy='true'] {
+  cursor: progress;
 }
 
 .primary-button,

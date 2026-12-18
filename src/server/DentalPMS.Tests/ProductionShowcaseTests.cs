@@ -37,7 +37,7 @@ public sealed class ProductionShowcaseTests(PmsTestHost host) : IClassFixture<Pm
         var to = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddDays(7).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"));
         var board = await desk.GetFromJsonAsync<JsonElement>($"/api/v1/production/board?from={from}&to={to}");
         var stages = board.GetProperty("cases").EnumerateArray().Select(row => row.GetProperty("stage").GetString()).ToHashSet();
-        foreach (var stage in new[] { "NeedsOrder", "Waiting", "Scheduled", "Printing", "Unloading", "Finishing", "Ready", "Fitted", "Failed" })
+        foreach (var stage in new[] { "NeedsOrder", "Waiting", "Scheduled", "Printing", "Finishing", "Ready", "Fitted", "Failed" })
             Assert.Contains(stage, stages);
         Assert.True(board.GetProperty("cases").GetArrayLength() >= 20);
         Assert.Contains(board.GetProperty("cases").EnumerateArray(), row => row.GetProperty("risk").ValueKind == JsonValueKind.String);

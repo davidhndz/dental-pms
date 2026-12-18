@@ -94,8 +94,7 @@ export function PrinterCalendar({
       )}
       <p className="calendar-legend" aria-hidden="true">
         <span className="swatch kind-setup" /> Setup <span className="swatch kind-print" /> Printing{' '}
-        <span className="swatch kind-unload" /> Unload <span className="swatch kind-finish" /> Wash
-        and cure
+        <span className="swatch kind-finish" /> Wash and cure
         <span className="swatch done" /> Done
       </p>
     </section>
@@ -163,13 +162,7 @@ function DayLanes({ board, zone, day, cases, selectedId, select }: LaneProps) {
               const right = Math.min(100, pct(block.end));
               const finished = DateTime.fromISO(block.end) <= now;
               const kind =
-                block.kind === 'Print'
-                  ? 'print'
-                  : block.kind === 'Setup'
-                    ? 'setup'
-                    : block.kind === 'Unload'
-                      ? 'unload'
-                      : 'finish';
+                block.kind === 'Print' ? 'print' : block.kind === 'Setup' ? 'setup' : 'finish';
               const text = `${block.label}. ${block.kind} ${clockLabel(block.start, zone)} to ${clockLabel(block.end, zone)}${owner ? `. ${stageLabel[owner.stage]}` : ''}`;
               return (
                 <button

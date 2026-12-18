@@ -17,7 +17,7 @@ namespace DentalPMS.Api.Infrastructure.Persistence;
 /// </summary>
 internal static class ProductionShowcaseSeed
 {
-    private enum State { NeedsOrder, Proposed, Waiting, Scheduled, Late, Printing, Unloading, Finishing, Ready, Fitted, Failed }
+    private enum State { NeedsOrder, Proposed, Waiting, Scheduled, Late, Printing, PrintDone, Finishing, Ready, Fitted, Failed }
 
     // Live states use an explicit printer and a start offset in minutes from now. Planned states pick the first
     // free compatible printer from a local day, hour and minute. Visit is a local day offset and hour, or null.
@@ -30,7 +30,7 @@ internal static class ProductionShowcaseSeed
         new(State.Printing, 14, Printer: 10, Offset: -55, VisitDay: 2, VisitHour: 10),
         new(State.Printing, 7, Printer: 11, Offset: -40, VisitDay: 1, VisitHour: 11),
         new(State.Finishing, 13, Printer: 4, Offset: -55),
-        new(State.Unloading, 11, Printer: 12, Offset: -52, VisitDay: 1, VisitHour: 14),
+        new(State.PrintDone, 11, Printer: 12, Offset: -52, VisitDay: 1, VisitHour: 14),
         new(State.Failed, 15, Printer: 5, Offset: -130, VisitDay: 1, VisitHour: 9, Tooth: 19),
         new(State.Scheduled, 7, Day: 0, Hour: 14, Minute: 0, VisitDay: 2, VisitHour: 9),
         new(State.Scheduled, 10, Day: 0, Hour: 15, VisitDay: 2, VisitHour: 11),
@@ -193,7 +193,7 @@ internal static class ProductionShowcaseSeed
             var print = profile.PrintMinutes;
             var unload = profile.UnloadMinutes;
             var post = profile.PostProcessMinutes;
-            var live = spec.State is State.Printing or State.Unloading or State.Finishing or State.Failed;
+            var live = spec.State is State.Printing or State.PrintDone or State.Finishing or State.Failed;
             var past = spec.State is State.Ready or State.Fitted;
             var compatible = printers.Where(printer => printer.Active && printer.CompatibilityTags.Contains(profile.CompatibilityTag)).ToList();
             var printer = live ? printers.Single(candidate => candidate.Id == DemoSeed.DemoId(25, spec.Printer)) : compatible.FirstOrDefault();
@@ -363,11 +363,11 @@ internal static class ProductionShowcaseSeed
                     foreach (var task in planned) Add(Hold(staffResource[task.StaffId], task.PlannedStart, task.PlannedEnd, null, task.Id));
                     Add(Hold(stationResource[station.Value], plannedUnloadEnd, plannedReady, null, planned[2].Id));
                     break;
-                case State.Printing or State.Unloading:
+                case State.Printing or State.PrintDone:
                     job.ActualSetupAt = start;
                     job.ActualPrintAt = plannedSetupEnd;
                     job.Status = spec.State == State.Printing ? PrintJobStatus.Printing : PrintJobStatus.AwaitingUnload;
-                    if (spec.State == State.Unloading) job.ActualPrintEndAt = plannedPrintEnd;
+                    if (spec.State == State.PrintDone) job.ActualPrintEndAt = plannedPrintEnd;
                     var unloadTask = Task(ProductionTaskType.Unload, unloadStaff.Value, null, plannedPrintEnd, plannedUnloadEnd, ProductionTaskStatus.Planned);
                     var postTask = Task(ProductionTaskType.PostProcess, postStaff.Value, station, plannedUnloadEnd, plannedReady, ProductionTaskStatus.Planned);
                     tasks.AddRange([Task(ProductionTaskType.Setup, setupStaff.Value, null, start, plannedSetupEnd, ProductionTaskStatus.Completed, start, plannedSetupEnd), unloadTask, postTask]);

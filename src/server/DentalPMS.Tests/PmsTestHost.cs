@@ -47,10 +47,13 @@ public sealed class PmsTestHost : IAsyncLifetime
         await _postgres.DisposeAsync();
     }
 
-    public HttpClient CreateClient(TimeProvider? clock = null)
+    public HttpClient CreateClient(TimeProvider? clock = null, IDictionary<string, string?>? settings = null)
     {
-        var factory = clock is null ? Factory : Factory.WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services => services.AddSingleton(clock)));
+        var factory = clock is null && settings is null ? Factory : Factory.WithWebHostBuilder(builder =>
+        {
+            if (settings is not null) builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(settings));
+            if (clock is not null) builder.ConfigureServices(services => services.AddSingleton(clock));
+        });
         return factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = new Uri("https://localhost"),
@@ -58,9 +61,10 @@ public sealed class PmsTestHost : IAsyncLifetime
         });
     }
 
-    public async Task<HttpClient> SignInAsAsync(string username, TimeProvider? clock = null)
+    public async Task<HttpClient> SignInAsAsync(
+        string username, TimeProvider? clock = null, IDictionary<string, string?>? settings = null)
     {
-        var client = CreateClient(clock);
+        var client = CreateClient(clock, settings);
         using var login = await SignInAsync(client, username);
         login.EnsureSuccessStatusCode();
         return client;

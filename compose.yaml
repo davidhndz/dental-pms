@@ -34,6 +34,9 @@ services:
       ConnectionStrings__Pms: Host=database;Database=dental_pms;Username=dental_pms;Password=${PMS_DB_PASSWORD:-DentalPmsDemoDb2026};GSS Encryption Mode=Disable
       DataProtection__KeyPath: /keys
       Demo__LoopbackHttp: 'true'
+      # Demo only: when a printer is cleared, the next waiting print starts by itself. A real printer needs a person
+      # to load resin and the build plate, so leave this false outside a demo.
+      Production__AutoStartNextPrint: ${PMS_AUTOSTART:-true}
     volumes:
       - session_keys:/keys
     ports:

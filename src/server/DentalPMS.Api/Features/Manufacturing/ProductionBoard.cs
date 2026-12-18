@@ -115,7 +115,7 @@ internal static class ProductionBoard
                 problem = job?.OutcomeReason,
                 tag = requirement?.CompatibilityTag,
                 next,
-                steps = jobTasks.Select(task => new
+                steps = jobTasks.Where(task => task.Type != ProductionTaskType.Unload).Select(task => new
                 {
                     type = task.Type.ToString(),
                     staffName = staff.GetValueOrDefault(task.StaffId, "Inactive staff"),
@@ -150,8 +150,7 @@ internal static class ProductionBoard
         {
             PrintJobStatus.Queued => "Waiting",
             PrintJobStatus.Scheduled => "Scheduled",
-            PrintJobStatus.Setup or PrintJobStatus.Printing => "Printing",
-            PrintJobStatus.AwaitingUnload => "Unloading",
+            PrintJobStatus.Setup or PrintJobStatus.Printing or PrintJobStatus.AwaitingUnload => "Printing",
             PrintJobStatus.PostProcessing => "Finishing",
             PrintJobStatus.Ready => fitted ? "Fitted" : "Ready",
             _ => "Failed"
@@ -168,13 +167,11 @@ internal static class ProductionBoard
         var floor = stage switch
         {
             "Printing" => 0,
-            "Unloading" => job.SetupMinutes + job.PrintMinutes,
             _ => job.SetupMinutes + job.PrintMinutes + job.UnloadMinutes
         };
         var ceiling = stage switch
         {
-            "Printing" => job.SetupMinutes + job.PrintMinutes,
-            "Unloading" => job.SetupMinutes + job.PrintMinutes + job.UnloadMinutes,
+            "Printing" => job.SetupMinutes + job.PrintMinutes + job.UnloadMinutes,
             _ => total
         };
         var begin = job.ActualSetupAt ?? job.PlannedStart ?? now;
@@ -194,7 +191,7 @@ internal static class ProductionBoard
         if (stage == "Failed") return "Needs a reprint before the fitting visit.";
         if (limit <= now) return "Not ready by the needed time.";
         if (stage == "Waiting") return "Not scheduled yet.";
-        if (ready is null) return "No reliable ready time. Check the printer and unload step.";
+        if (ready is null) return "No reliable ready time. Check the printer.";
         return ready > limit ? "Will be ready after the needed time." : null;
     }
 
@@ -207,10 +204,12 @@ internal static class ProductionBoard
                 ? "Print failed. Clear the printer, then reprint."
                 : $"Print failed{(string.IsNullOrWhiteSpace(job.OutcomeReason) ? "" : $": {job.OutcomeReason}")}. Reprint.";
         if (stage == "Waiting" && requirement?.InputReadyAt is null) return "Waiting for the scan to be confirmed.";
-        if (stage == "Unloading" && unload is not null && now >= unload.PlannedEnd && unload.ActualStart is null)
-            return "Unloading is late. The printer is still in use.";
+        if (stage == "Printing" && job.Status != PrintJobStatus.Setup && PrintEnd(job) <= now)
+            return "The print should be done. Unload it, then confirm the printer is cleared.";
         if (stage == "Scheduled")
         {
+            var busy = job.PrinterId is Guid planned && occupied.TryGetValue(planned, out var holder) && holder.Id != job.Id;
+            if (job.PlannedStart <= now && !busy) return "The printer is free. Start setup now.";
             if (job.PlannedStart <= now) return "Setup has not started at the planned time.";
             if (job.PrinterId is Guid printer && occupied.TryGetValue(printer, out var occupant) && occupant.Id != job.Id)
             {
@@ -223,20 +222,20 @@ internal static class ProductionBoard
         return null;
     }
 
+    private static DateTimeOffset PrintEnd(PrintJob job)
+        => job.ActualPrintEndAt ?? (job.ActualPrintAt ?? job.ActualSetupAt ?? job.PlannedStart ?? DateTimeOffset.MinValue)
+            .AddMinutes(job.PrintMinutes);
+
     private static object? NextAction(PrintJob? job, ProductionTask[] tasks, Dictionary<Guid, string> staff)
     {
         if (job is null) return null;
         ProductionTask? Of(ProductionTaskType type) => tasks.SingleOrDefault(task => task.Type == type);
-        var unloading = Of(ProductionTaskType.Unload)?.Status == ProductionTaskStatus.InProgress;
         var washing = Of(ProductionTaskType.PostProcess)?.Status == ProductionTaskStatus.InProgress;
         (string Action, string Label, ProductionTask? Task)? step = job.Status switch
         {
             PrintJobStatus.Scheduled => ("start-setup", "Start setup", Of(ProductionTaskType.Setup)),
             PrintJobStatus.Setup => ("start-print", "Start printing", Of(ProductionTaskType.Setup)),
-            PrintJobStatus.Printing => ("finish-print", "Print finished", Of(ProductionTaskType.Unload)),
-            PrintJobStatus.AwaitingUnload => unloading
-                ? ("release", "Printer unloaded", Of(ProductionTaskType.Unload))
-                : ("start-unload", "Start unloading", Of(ProductionTaskType.Unload)),
+            PrintJobStatus.Printing or PrintJobStatus.AwaitingUnload => ("release", "Printer cleared", Of(ProductionTaskType.Unload)),
             PrintJobStatus.PostProcessing => washing
                 ? ("confirm-ready", "Wash and cure done", Of(ProductionTaskType.PostProcess))
                 : ("start-post-process", "Start wash and cure", Of(ProductionTaskType.PostProcess)),
@@ -251,7 +250,9 @@ internal static class ProductionBoard
             label,
             staffId = task?.StaffId,
             staffName = task is null ? null : staff.GetValueOrDefault(task.StaffId, "Inactive staff"),
-            when = task?.PlannedStart
+            when = task?.PlannedStart,
+            // Clearing the printer is only expected once the print should be done.
+            dueAt = action == "release" ? PrintEnd(job) : (DateTimeOffset?)null
         };
     }
 
@@ -264,13 +265,11 @@ internal static class ProductionBoard
 
         var printStart = job.ActualPrintAt ?? setupStart.AddMinutes(job.SetupMinutes);
         var printEnd = job.ActualPrintEndAt ?? printStart.AddMinutes(job.PrintMinutes);
-        var unload = tasks.SingleOrDefault(task => task.Type == ProductionTaskType.Unload);
+        // A finished print that nobody has unloaded yet still holds the printer, so its bar keeps growing.
+        if (job.ActualSetupAt.HasValue && !job.ActualReleaseAt.HasValue && printEnd < now) printEnd = now;
         var finishing = tasks.SingleOrDefault(task => task.Type == ProductionTaskType.PostProcess);
         yield return new(itemId, label, "Setup", setupStart, printStart);
         yield return new(itemId, label, "Print", printStart, printEnd);
-        if (unload is not null)
-            yield return new(itemId, label, "Unload", unload.ActualStart ?? unload.PlannedStart,
-                unload.ActualEnd ?? (unload.ActualStart is null || now < unload.PlannedEnd ? unload.PlannedEnd : now));
         if (finishing is not null)
             yield return new(itemId, label, "Wash and cure", finishing.ActualStart ?? finishing.PlannedStart,
                 finishing.ActualEnd ?? finishing.PlannedEnd);

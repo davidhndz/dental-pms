@@ -16,6 +16,7 @@ import {
   type ProductionSetup,
   type Requirement,
 } from './production-api';
+import { clockLabel } from './production-labels';
 import { RequirementForm } from './ProductionPage';
 import type { Submit } from './production-form';
 
@@ -83,7 +84,7 @@ export function ProductionBoard({
     {
       key: 'printing',
       label: 'In production',
-      value: count((item) => ['Printing', 'Unloading', 'Finishing'].includes(item.stage)),
+      value: count((item) => ['Printing', 'Finishing'].includes(item.stage)),
     },
     { key: 'ready', label: 'Ready for fitting', value: count((item) => item.stage === 'Ready') },
   ];
@@ -101,6 +102,17 @@ export function ProductionBoard({
     select: (id: string) => select(id),
     order: (item: BoardCase) => select(item.id, true),
     advance: (item: BoardCase) => {
+      const due = item.next?.dueAt;
+      // Clearing the printer is normally done once the print should be finished.
+      if (
+        item.next?.action === 'release' &&
+        due &&
+        new Date(due) > new Date() &&
+        !window.confirm(
+          `The print is not due to finish until ${clockLabel(due, zone)}. Confirm it is unloaded and the printer is cleared anyway?`,
+        )
+      )
+        return;
       if (item.jobId && item.next)
         run(() =>
           productionPost(`jobs/${item.jobId}/${item.next!.action}`, {

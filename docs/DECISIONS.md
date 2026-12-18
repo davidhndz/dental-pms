@@ -72,3 +72,10 @@
 - `POST /production/printers/{id}/remove` (administrator) needs the caller's own password, checked with the same lockout rules as sign-in. Wrong password returns 403 `PASSWORD_INCORRECT`.
 - It is refused with 409 while the printer has scheduled or running jobs, or still holds a failed part that has not been released. Finished and cancelled jobs do not block it.
 - A printer that never ran a job is deleted with its hours, unavailable time and resource. One with history is retired (`removed_at`, inactive) and hidden from setup, the board and planning, so past jobs still name the printer they ran on. Migration `AddPrinterRemovedAt`.
+
+## One-step printer clearing and queue advance
+
+- Unloading is no longer a tracked step. The board offers one **Printer cleared** button (`release`) from the moment a print is running. It records the print end, completes the unload task, frees the printer and moves the case to wash and cure. The old `finish-print` and `start-unload` actions still exist for the Advanced forms and older clients. The Unloading stage, its calendar bar and its drawer step are gone; a finished print that nobody has cleared stays in **Printing** with the alert "The print should be done. Unload it, then confirm the printer is cleared."
+- Clearing early asks for confirmation in the UI. The server does not block it.
+- After a printer is cleared (including after a failed print), the next scheduled job for that printer is moved to the next whole minute through the normal reschedule rules, so staff, station, hours and overlap checks all still apply. If it does not fit, the job keeps its original time. Jobs without a confirmed scan are never moved.
+- Starting the print itself still needs a person to load resin and the build plate. `Production:AutoStartNextPrint` (compose `PMS_AUTOSTART`, default true in the demo, false in tests and Chromium) makes the demo do setup and start printing on behalf of the assigned setup operator. It is a demo behaviour, not a statement about real printers.

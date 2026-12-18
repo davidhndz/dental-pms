@@ -326,13 +326,13 @@ public sealed class ApplianceOrderTests(PmsTestHost host) : IClassFixture<PmsTes
             .SelectMany(lane => lane.GetProperty("blocks").EnumerateArray())
             .Where(block => block.GetProperty("caseId").GetGuid() == item)
             .Select(block => block.GetProperty("kind").GetString()).ToArray();
-        Assert.Equal(new[] { "Setup", "Print", "Unload", "Wash and cure" }, kinds.Select(kind => kind!));
+        Assert.Equal(new[] { "Setup", "Print", "Wash and cure" }, kinds.Select(kind => kind!));
     }
 
     [Theory]
     [InlineData(PrintJobStatus.Scheduled, "Scheduled")]
     [InlineData(PrintJobStatus.Printing, "Printing")]
-    [InlineData(PrintJobStatus.AwaitingUnload, "Unloading")]
+    [InlineData(PrintJobStatus.AwaitingUnload, "Printing")]
     [InlineData(PrintJobStatus.PostProcessing, "Finishing")]
     [InlineData(PrintJobStatus.Failed, "Failed")]
     public void StageOf_UsesOfficeWords_AndProgressNeverFallsWhenTheStageAdvances(PrintJobStatus status, string expected)
@@ -354,7 +354,7 @@ public sealed class ApplianceOrderTests(PmsTestHost host) : IClassFixture<PmsTes
         Assert.Equal("Fitted", ProductionBoard.StageOf(requirement, new PrintJob { Status = PrintJobStatus.Ready }, true));
         Assert.Equal("NeedsOrder", ProductionBoard.StageOf(null, null, false));
 
-        var stages = new[] { "Printing", "Unloading", "Finishing" };
+        var stages = new[] { "Printing", "Finishing" };
         var progress = stages.Select(stage => ProductionBoard.Progress(stage, job, null, 100, now)).ToArray();
         Assert.Equal(progress.OrderBy(value => value), progress);
         Assert.All(progress, value => Assert.InRange(value, 0, 99));

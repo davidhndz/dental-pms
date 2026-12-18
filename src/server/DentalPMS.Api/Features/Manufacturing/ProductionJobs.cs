@@ -9,7 +9,8 @@ using Npgsql;
 
 namespace DentalPMS.Api.Features.Manufacturing;
 
-internal sealed class ProductionJobs(PmsDbContext database, ResourceRegistry registry, TimeProvider clock)
+internal sealed class ProductionJobs(
+    PmsDbContext database, ResourceRegistry registry, TimeProvider clock, IConfiguration configuration)
 {
     public async Task<IResult> ScheduleAsync(
         Guid id, PlanJobRequest request, bool reschedule, HttpContext context, CancellationToken token)
@@ -123,10 +124,88 @@ internal sealed class ProductionJobs(PmsDbContext database, ResourceRegistry reg
         return Results.Ok(job);
     }
 
+    /// <summary>Runs one job action. Clearing the printer then pulls the next waiting job for it forward.</summary>
     public async Task<IResult> ActAsync(
-        Guid id, string action, JobActionRequest request, HttpContext context, CancellationToken token)
+        Guid id, string action, JobActionRequest request, HttpContext context, CancellationToken token,
+        Guid? onBehalfOf = null)
     {
-        var actor = ApiProblem.ActorId(context);
+        var freed = new FreedPrinter();
+        var result = await ActCoreAsync(id, action, request, context, onBehalfOf, freed, token);
+        if (freed.Id is Guid printerId) await AdvanceQueueAsync(printerId, context, token);
+        return result;
+    }
+
+    private sealed class FreedPrinter
+    {
+        public Guid? Id { get; set; }
+    }
+
+    /// <summary>
+    /// A printer was just cleared. If another job is waiting for it, move that job to the earliest minute the same
+    /// people and station can take it, and, where the practice allows it, begin it. Anything that does not fit
+    /// leaves the job on its original plan.
+    /// </summary>
+    private async Task AdvanceQueueAsync(Guid printerId, HttpContext context, CancellationToken token)
+    {
+        try
+        {
+            var now = clock.GetUtcNow();
+            var start = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, TimeSpan.Zero).AddMinutes(1);
+            var next = await database.PrintJobs.Where(item => item.PrinterId == printerId &&
+                item.Status == PrintJobStatus.Scheduled && item.PlannedStart != null).OrderBy(item => item.PlannedStart)
+                .FirstOrDefaultAsync(token);
+            if (next is null) return;
+
+            var ready = await database.FabricationRequirements.AnyAsync(item =>
+                item.Id == next.FabricationRequirementId && item.InputReadyAt != null, token);
+            if (!ready) return;
+
+            var tasks = await database.ProductionTasks.Where(item => item.PrintJobId == next.Id &&
+                item.Status == ProductionTaskStatus.Planned).ToListAsync(token);
+            if (tasks.Count != 3 || tasks.Any(item => item.Type == ProductionTaskType.PostProcess && item.StationId is null)) return;
+
+            if (next.PlannedStart > start)
+            {
+                TaskStaff(ProductionTaskType.Setup, out var setupStaff);
+                TaskStaff(ProductionTaskType.Unload, out var unloadStaff);
+                TaskStaff(ProductionTaskType.PostProcess, out var postStaff);
+                var station = tasks.Single(item => item.Type == ProductionTaskType.PostProcess).StationId!.Value;
+                var plan = new PlanJobRequest(next.Version, start.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"), printerId, station,
+                    setupStaff, unloadStaff, postStaff,
+                    new JobEstimates(next.SetupMinutes, next.PrintMinutes, next.UnloadMinutes, next.PostProcessMinutes));
+                await ScheduleAsync(next.Id, plan, true, context, token);
+                await database.Entry(next).ReloadAsync(token);
+            }
+
+            // The demo can begin the next print by itself. A real printer needs a person to load it.
+            if (!configuration.GetValue<bool>("Production:AutoStartNextPrint") || next.Status != PrintJobStatus.Scheduled ||
+                next.PlannedStart > start)
+                return;
+
+            var operatorId = await database.ProductionTasks.Where(item => item.PrintJobId == next.Id &&
+                item.Type == ProductionTaskType.Setup && item.Status == ProductionTaskStatus.Planned)
+                .Select(item => (Guid?)item.StaffId).SingleOrDefaultAsync(token);
+            if (operatorId is null) return;
+
+            await ActCoreAsync(next.Id, "start-setup", new JobActionRequest(next.Version, null), context, operatorId, new FreedPrinter(), token);
+            await database.Entry(next).ReloadAsync(token);
+            if (next.Status == PrintJobStatus.Setup)
+                await ActCoreAsync(next.Id, "start-print", new JobActionRequest(next.Version, null), context, operatorId, new FreedPrinter(), token);
+
+            void TaskStaff(ProductionTaskType type, out Guid staffId) => staffId = tasks.Single(item => item.Type == type).StaffId;
+        }
+        catch (DbUpdateException error) when (IsReservationConflict(error))
+        {
+            // Someone else holds the slot, so the job simply keeps its original time.
+            database.ChangeTracker.Clear();
+        }
+    }
+
+    private async Task<IResult> ActCoreAsync(
+        Guid id, string action, JobActionRequest request, HttpContext context, Guid? onBehalfOf,
+        FreedPrinter freed, CancellationToken token)
+    {
+        var actor = onBehalfOf ?? ApiProblem.ActorId(context);
         var now = clock.GetUtcNow();
         await using var transaction = await database.BeginSchedulingWriteAsync(token);
         var job = await database.PrintJobs.FindAsync([id], token);
@@ -195,11 +274,14 @@ internal sealed class ProductionJobs(PmsDbContext database, ResourceRegistry reg
                     return Conflict(context, "The unload operator is unavailable. The printer remains occupied.");
                 StartTask(tasks, ProductionTaskType.Unload, now);
                 break;
-            case "release" when occupied && (terminal || (job.Status == PrintJobStatus.AwaitingUnload &&
-                tasks.Any(item => item.Type == ProductionTaskType.Unload && item.Status == ProductionTaskStatus.InProgress))):
+            case "release" when occupied && (terminal || job.Status is PrintJobStatus.Printing or PrintJobStatus.AwaitingUnload):
                 if (!await CanOperateAsync(tasks, ProductionTaskType.Unload, job, actor, token, terminal)) return Results.Forbid();
                 if (!terminal)
                 {
+                    // One confirmation: the part is out and the printer is clear. Unloading needs no separate step.
+                    job.ActualPrintEndAt ??= now;
+                    if (tasks.Single(item => item.Type == ProductionTaskType.Unload).Status == ProductionTaskStatus.Planned)
+                        StartTask(tasks, ProductionTaskType.Unload, now);
                     FinishTask(tasks, ProductionTaskType.Unload, now);
                     job.Status = PrintJobStatus.PostProcessing;
                 }
@@ -207,6 +289,7 @@ internal sealed class ProductionJobs(PmsDbContext database, ResourceRegistry reg
                 job.ActualReleaseAt = now;
                 await ReleaseReservationsAsync(id, tasks.Where(task => terminal || task.Type == ProductionTaskType.Unload),
                     now, releasePrinter: true, token);
+                freed.Id = job.PrinterId;
                 break;
             case "start-post-process" when job.Status == PrintJobStatus.PostProcessing &&
                 tasks.Any(item => item.Type == ProductionTaskType.PostProcess && item.Status == ProductionTaskStatus.Planned):

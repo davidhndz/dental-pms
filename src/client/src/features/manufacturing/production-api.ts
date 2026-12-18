@@ -212,7 +212,6 @@ const stage = z.enum([
   'Waiting',
   'Scheduled',
   'Printing',
-  'Unloading',
   'Finishing',
   'Ready',
   'Fitted',
@@ -251,6 +250,7 @@ const boardCase = z.object({
       staffId: z.string().nullable(),
       staffName: z.string().nullable(),
       when: z.string().nullable(),
+      dueAt: z.string().nullable().optional(),
     })
     .nullable(),
   steps: z.array(

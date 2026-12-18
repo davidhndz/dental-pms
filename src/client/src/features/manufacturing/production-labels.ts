@@ -6,15 +6,13 @@ export const stageLabel: Record<CaseStage, string> = {
   Waiting: 'Waiting to be scheduled',
   Scheduled: 'Scheduled',
   Printing: 'Printing',
-  Unloading: 'Unloading',
   Finishing: 'Wash and cure',
   Ready: 'Ready for fitting',
   Fitted: 'Fitted',
   Failed: 'Print failed',
 };
 
-export const inProgress = (stage: CaseStage) =>
-  stage === 'Printing' || stage === 'Unloading' || stage === 'Finishing';
+export const inProgress = (stage: CaseStage) => stage === 'Printing' || stage === 'Finishing';
 
 /** "Today 2:10 PM", "Tomorrow 9:30 AM", "Wed, Dec 18 9:30 AM". */
 export function whenLabel(instant: string, zone: string, now: DateTime = DateTime.now()) {
@@ -35,6 +33,5 @@ export function clockLabel(instant: string, zone: string) {
 export const blockLabel: Record<string, string> = {
   Setup: 'Setup',
   Print: 'Printing',
-  Unload: 'Unload',
   'Wash and cure': 'Wash and cure',
 };

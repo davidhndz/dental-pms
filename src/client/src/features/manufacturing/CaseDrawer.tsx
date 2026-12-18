@@ -8,7 +8,6 @@ import type { Submit } from './production-form';
 
 const stepLabel: Record<string, string> = {
   Setup: 'Set up printer',
-  Unload: 'Unload',
   PostProcess: 'Wash and cure',
 };
 

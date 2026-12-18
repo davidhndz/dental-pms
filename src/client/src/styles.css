@@ -1347,10 +1347,6 @@ td {
   background: #1f6f8b;
 }
 
-.cal-block.kind-unload {
-  background: #a67c3d;
-}
-
 .cal-block.kind-finish {
   background: #6a5a9a;
 }
@@ -1390,10 +1386,6 @@ td {
 
 .swatch.kind-print {
   background: #1f6f8b;
-}
-
-.swatch.kind-unload {
-  background: #a67c3d;
 }
 
 .swatch.kind-finish {
@@ -1549,8 +1541,7 @@ td {
   font-weight: 620;
 }
 
-.stage-chip.stage-Printing,
-.stage-chip.stage-Unloading {
+.stage-chip.stage-Printing {
   background: #d3e8f0;
   color: #124b61;
 }

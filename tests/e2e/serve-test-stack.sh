@@ -7,6 +7,7 @@ export PMS_PORT="${PMS_E2E_PORT:-18080}"
 export PMS_DEMO_PASSWORD="${PMS_DEMO_PASSWORD:-DentalDemo!2026}"
 # Scenarios start from the small seed; the demo-only showcase data would add unrelated cases.
 export PMS_SHOWCASE=false
+export PMS_AUTOSTART=false
 
 compose() {
   docker compose --project-directory "$repo" -f "$repo/compose.yaml" -p "$project" "$@"

@@ -132,8 +132,17 @@ export function ProductionPage({ session }: { session: StaffSession }) {
             />
           ) : (
             <>
+              <TodaysWork
+                jobs={jobs.data}
+                requirements={requirements.data}
+                actor={session.staffId}
+                open={(id) => {
+                  setFocusedRequirement(id);
+                  requestAnimationFrame(() => document.getElementById(`production-${id}`)?.focus());
+                }}
+              />
               <details className="panel">
-                <summary>Create fabrication requirement</summary>
+                <summary>Advanced: create fabrication requirement manually</summary>
                 <RequirementForm zone={setup.data.timezone} submit={run} />
               </details>
               {requirements.data.length === 0 && <p>No fabrication requirements yet.</p>}
@@ -602,6 +611,63 @@ function JobCard({
         </details>
       )}
     </article>
+  );
+}
+
+const nextAction: Record<string, [string, string]> = {
+  Scheduled: ['Setup', 'Start setup'],
+  Setup: ['Setup', 'Start the print'],
+  Printing: ['Unload', 'Confirm the print finished'],
+  AwaitingUnload: ['Unload', 'Unload the printer'],
+  PostProcessing: ['PostProcess', 'Wash and cure'],
+};
+
+/** The physical steps waiting on the signed-in person, in the order the printer needs them. */
+function TodaysWork({
+  jobs,
+  requirements,
+  actor,
+  open,
+}: {
+  jobs: JobRow[];
+  requirements: { requirement: { id: string }; procedureName: string; patientName: string }[];
+  actor: string;
+  open: (requirementId: string) => void;
+}) {
+  const items = jobs
+    .flatMap(({ job, tasks }) => {
+      const next = nextAction[job.status];
+      const mine =
+        next &&
+        tasks.some(
+          (task) => task.type === next[0] && task.staffId === actor && task.status !== 'Cancelled',
+        );
+      const requirement = requirements.find(
+        (item) => item.requirement.id === job.fabricationRequirementId,
+      );
+      return mine && requirement ? [{ job, label: next[1], requirement }] : [];
+    })
+    .sort((a, b) => (a.job.plannedStart ?? '').localeCompare(b.job.plannedStart ?? ''));
+  if (!items.length) return null;
+
+  return (
+    <section className="panel todays-work" aria-label="Today's work">
+      <h2>Today&apos;s work</h2>
+      <ul className="record-list">
+        {items.map(({ job, label, requirement }) => (
+          <li key={job.id}>
+            <strong>{label}</strong> · {requirement.procedureName} · {requirement.patientName}{' '}
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => open(requirement.requirement.id)}
+            >
+              Open
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

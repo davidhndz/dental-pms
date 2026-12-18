@@ -8,6 +8,31 @@ const appliance = z.object({
   material: z.string(),
   needsDesign: z.boolean(),
   totalMinutes: z.number(),
+  version: z.uuid(),
+  compatibilityTag: z.string(),
+  setupMinutes: z.number(),
+  printMinutes: z.number(),
+  unloadMinutes: z.number(),
+  postProcessMinutes: z.number(),
+  deliveryBufferMinutes: z.number(),
+});
+const order = z.object({
+  requirementId: z.uuid(),
+  procedureName: z.string(),
+  stage: z.string(),
+  jobId: z.uuid().nullable(),
+  jobVersion: z.uuid().nullable(),
+  needsReprint: z.boolean(),
+  problem: z.string().nullable(),
+  readyAt: z.string().nullable(),
+  neededBy: z.string().nullable(),
+  fittingStart: z.string().nullable(),
+  fittingStatus: z.string().nullable(),
+});
+const reprint = z.object({
+  jobId: z.uuid(),
+  scheduled: z.boolean(),
+  reason: z.string().nullable(),
 });
 const scan = z.object({
   id: z.uuid(),
@@ -54,6 +79,7 @@ const confirmed = z.object({
 });
 
 export type Appliance = z.infer<typeof appliance>;
+export type ApplianceOrder = z.infer<typeof order>;
 export type OrderPlan = z.infer<typeof plan>;
 export type OrderConfirmation = z.infer<typeof confirmed>;
 export type UploadedScan = z.infer<typeof scan>;
@@ -85,4 +111,33 @@ export function fileSize(bytes: number) {
   return bytes >= 1_000_000
     ? `${(bytes / 1_000_000).toFixed(1)} MB`
     : `${Math.ceil(bytes / 1000)} KB`;
+}
+
+export function listOrders(patientId: string, signal: AbortSignal) {
+  return getJson(`/patients/${patientId}/appliance-orders`, z.array(order), signal);
+}
+
+export function reprintJob(jobId: string, version: string) {
+  return writeJson(`/production/jobs/${jobId}/reprint`, 'POST', { version }, reprint);
+}
+
+export function saveAppliance(
+  id: string,
+  values: {
+    version: string;
+    material: string;
+    compatibilityTag: string;
+    setupMinutes: number;
+    printMinutes: number;
+    unloadMinutes: number;
+    postProcessMinutes: number;
+    deliveryBufferMinutes: number;
+  },
+) {
+  return writeJson(
+    `/appliances/${id}`,
+    'PUT',
+    values,
+    z.object({ id: z.uuid(), version: z.uuid() }),
+  );
 }

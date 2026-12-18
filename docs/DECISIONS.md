@@ -49,3 +49,12 @@
 
 - Next-available suggestions come from a read-only search that repeats the booking rules in memory. It does not reserve anything, so booking stays the only authority. It starts from the later of now and the requested time, steps in 15 minutes from each opening time, and returns the first provider and operatory that are free. A skipped or repeated local hour is never suggested.
 - The week view shows one provider or operatory and uses real dates, unlike the day view's virtual columns. Days with no practice hours are hidden unless they hold an appointment.
+
+## S13–S15 appliance ordering
+
+- Production and the fitting visit are planned together, because the print must finish before the fitting and the fitting needs an open provider slot afterwards. The plan is a read-only preview. Confirm commits everything in one transaction or nothing, and a stale plan is rejected rather than partly applied.
+- Confirming records patient acceptance when the item is still Proposed, and the screen says so. Acceptance is not skipped.
+- Uploading a scan counts as input confirmed. Scans are stored in PostgreSQL (`bytea`, 50 MB limit) for the prototype. No object storage.
+- Each appliance has one profile (material, workflow tag, durations, buffer). A workflow tag names a validated combination of indication, material, printer and post-processing, so the optimizer is unchanged.
+- Equipment and materials are synthetic and modelled on SprintRay product families by label only. Durations are placeholders that administrators edit.
+- Reprint reuses the failed attempt's estimates and the same optimizer. If no slot exists the attempt stays queued and says why.

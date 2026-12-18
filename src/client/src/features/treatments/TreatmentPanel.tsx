@@ -6,6 +6,7 @@ import type { ChartTreatment } from '../clinical/ChartPanel';
 import { ApiError } from '../../lib/http';
 import { listAppliances } from '../orders/order-api';
 import { ApplianceOrderPanel } from '../orders/ApplianceOrderPanel';
+import { ApplianceOrderStatus } from '../orders/ApplianceOrderStatus';
 import {
   createPlan,
   invalidateTreatment,
@@ -70,77 +71,80 @@ export function TreatmentPanel({
 
   const records = plans.data;
   return (
-    <section className="surface form-surface">
-      <div className="section-heading">
-        <h2>Treatment plans</h2>
-        {clinical && active && (
-          <div className="inline-actions">
-            {!creatingPlan && (
-              <button className="secondary-button" onClick={() => setCreatingPlan(true)}>
-                New plan
-              </button>
+    <>
+      <ApplianceOrderStatus patientId={patientId} />
+      <section className="surface form-surface">
+        <div className="section-heading">
+          <h2>Treatment plans</h2>
+          {clinical && active && (
+            <div className="inline-actions">
+              {!creatingPlan && (
+                <button className="secondary-button" onClick={() => setCreatingPlan(true)}>
+                  New plan
+                </button>
+              )}
+              {!!records.length && !adding && (
+                <button className="primary-button" onClick={() => setAdding(true)}>
+                  Propose treatment
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        {active && clinical && (creatingPlan || (adding && !records.length)) && (
+          <form className="sub-form" onSubmit={addPlan}>
+            <div className="field">
+              <label htmlFor="treatment-plan-name">Plan name</label>
+              <input id="treatment-plan-name" name="name" required maxLength={100} />
+            </div>
+            {create.isError && (
+              <p className="error" role="alert">
+                {message(create.error, 'Unable to create the plan.')}
+              </p>
             )}
-            {!!records.length && !adding && (
-              <button className="primary-button" onClick={() => setAdding(true)}>
-                Propose treatment
+            <div className="inline-actions">
+              <button className="primary-button" disabled={create.isPending}>
+                Save plan
               </button>
-            )}
-          </div>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => {
+                  setCreatingPlan(false);
+                  setAdding(false);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
         )}
-      </div>
-      {active && clinical && (creatingPlan || (adding && !records.length)) && (
-        <form className="sub-form" onSubmit={addPlan}>
-          <div className="field">
-            <label htmlFor="treatment-plan-name">Plan name</label>
-            <input id="treatment-plan-name" name="name" required maxLength={100} />
-          </div>
-          {create.isError && (
-            <p className="error" role="alert">
-              {message(create.error, 'Unable to create the plan.')}
-            </p>
-          )}
-          <div className="inline-actions">
-            <button className="primary-button" disabled={create.isPending}>
-              Save plan
-            </button>
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={() => {
-                setCreatingPlan(false);
-                setAdding(false);
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-      {active && clinical && adding && !!records.length && !creatingPlan && (
-        <ProposalForm
-          patientId={patientId}
-          plans={records}
-          defaultPlan={planId || records[0].id}
-          source={source}
-          close={() => setAdding(false)}
-        />
-      )}
-      {!records.length && <p className="muted">No treatment plans recorded.</p>}
-      {records.map((plan) => (
-        <section className="treatment-plan" key={plan.id}>
-          <h3>{plan.name}</h3>
-          {!plan.items.length ? (
-            <p className="muted">No procedures proposed in this plan.</p>
-          ) : (
-            <ul className="record-list">
-              {plan.items.map((item) => (
-                <TreatmentRow key={item.id} item={item} patientId={patientId} active={active} />
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
-    </section>
+        {active && clinical && adding && !!records.length && !creatingPlan && (
+          <ProposalForm
+            patientId={patientId}
+            plans={records}
+            defaultPlan={planId || records[0].id}
+            source={source}
+            close={() => setAdding(false)}
+          />
+        )}
+        {!records.length && <p className="muted">No treatment plans recorded.</p>}
+        {records.map((plan) => (
+          <section className="treatment-plan" key={plan.id}>
+            <h3>{plan.name}</h3>
+            {!plan.items.length ? (
+              <p className="muted">No procedures proposed in this plan.</p>
+            ) : (
+              <ul className="record-list">
+                {plan.items.map((item) => (
+                  <TreatmentRow key={item.id} item={item} patientId={patientId} active={active} />
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </section>
+    </>
   );
 }
 

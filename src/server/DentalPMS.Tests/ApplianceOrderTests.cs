@@ -223,6 +223,76 @@ public sealed class ApplianceOrderTests(PmsTestHost host) : IClassFixture<PmsTes
         Assert.Equal(1, await CountAsync(database => database.FabricationRequirements.CountAsync(row => row.TreatmentItemId == item)));
     }
 
+    [Fact]
+    public async Task Reprint_AfterACancelledAttemptQueuesAndPlansTheNextAttempt_AndTheOrderTrackerShowsEachStage()
+    {
+        await SeedAsync();
+        using var provider = await host.SignInAsAsync("provider");
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var patient = Id(7, 5);
+        var item = await ProposeAsync(provider, patient, Id(10, 11));
+        var scan = await UploadAsync(desk, patient, "retainer.stl", Stl);
+        var plan = await PlanAsync(desk, item, scan);
+        using var confirmed = await PostAsync(desk, $"/api/v1/appliance-orders/{plan.GetProperty("id").GetGuid()}/confirm", new { });
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+
+        var orders = await desk.GetFromJsonAsync<JsonElement>($"/api/v1/patients/{patient}/appliance-orders");
+        var order = orders.EnumerateArray().Single();
+        Assert.Equal("Planned", order.GetProperty("stage").GetString());
+        Assert.Equal(JsonValueKind.String, order.GetProperty("fittingStart").ValueKind);
+
+        using var cancelled = await PostAsync(desk, $"/api/v1/production/jobs/{order.GetProperty("jobId").GetGuid()}/cancel",
+            new { version = order.GetProperty("jobVersion").GetGuid(), reason = "Synthetic resin shortage" });
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        order = (await desk.GetFromJsonAsync<JsonElement>($"/api/v1/patients/{patient}/appliance-orders")).EnumerateArray().Single();
+        Assert.True(order.GetProperty("needsReprint").GetBoolean());
+
+        using var reprint = await PostAsync(desk, $"/api/v1/production/jobs/{order.GetProperty("jobId").GetGuid()}/reprint",
+            new { version = order.GetProperty("jobVersion").GetGuid() });
+        Assert.Equal(HttpStatusCode.OK, reprint.StatusCode);
+        var result = await reprint.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(result.GetProperty("scheduled").GetBoolean(), result.GetProperty("reason").GetString());
+        order = (await desk.GetFromJsonAsync<JsonElement>($"/api/v1/patients/{patient}/appliance-orders")).EnumerateArray().Single();
+        Assert.Equal("Planned", order.GetProperty("stage").GetString());
+        Assert.False(order.GetProperty("needsReprint").GetBoolean());
+
+        using var again = await PostAsync(desk, $"/api/v1/production/jobs/{order.GetProperty("jobId").GetGuid()}/reprint",
+            new { version = order.GetProperty("jobVersion").GetGuid() });
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task ApplianceProfile_CanOnlyBeEditedByAnAdministratorWithValidDurations()
+    {
+        await SeedAsync();
+        using var admin = await host.SignInAsAsync("admin");
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var catalog = await admin.GetFromJsonAsync<JsonElement>("/api/v1/appliances");
+        var model = catalog.EnumerateArray().Single(row => row.GetProperty("name").GetString() == "Study or ortho model");
+        object Body(Guid version, int print) => new
+        {
+            version,
+            material = "Model resin",
+            compatibilityTag = "model-resin",
+            setupMinutes = 10,
+            printMinutes = print,
+            unloadMinutes = 5,
+            postProcessMinutes = 15,
+            deliveryBufferMinutes = 60
+        };
+        var path = $"/api/v1/appliances/{model.GetProperty("id").GetGuid()}";
+        var version = model.GetProperty("version").GetGuid();
+
+        using var denied = await PmsTestHost.SendVerifiedAsync(desk, HttpMethod.Put, path, Body(version, 40));
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var invalid = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Put, path, Body(version, 0));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var saved = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Put, path, Body(version, 40));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using var stale = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Put, path, Body(version, 41));
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+    }
+
     private async Task<int> CountAsync(Func<PmsDbContext, Task<int>> query)
     {
         await using var scope = host.Services.CreateAsyncScope();

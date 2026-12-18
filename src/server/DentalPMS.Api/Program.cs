@@ -49,6 +49,7 @@ builder.Services.AddScoped<ProductionJobs>();
 builder.Services.AddScoped<PlanningSnapshot>();
 builder.Services.AddScoped<ApplianceOrderPlanner>();
 builder.Services.AddScoped<ApplianceOrderConfirmation>();
+builder.Services.AddScoped<ApplianceReprint>();
 builder.Services.AddSingleton<IScheduleOptimizer, ScheduleOptimizer>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<VisitService>();

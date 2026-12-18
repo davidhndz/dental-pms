@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ApplianceSettings } from './ApplianceSettings';
 import { DirectorySettings } from './DirectorySettings';
 import { PracticeSettings } from './PracticeSettings';
 import type { Directory } from './practice-api';
@@ -10,10 +11,11 @@ const sections = [
   ['operatories', 'Operatories'],
   ['appointment-types', 'Appointment types'],
   ['procedures', 'Procedures'],
+  ['appliances', 'Appliances'],
 ] as const;
 
 export function SettingsPage() {
-  const [section, setSection] = useState<'practice' | Directory>('practice');
+  const [section, setSection] = useState<'practice' | 'appliances' | Directory>('practice');
 
   return (
     <main className="workspace-content">
@@ -32,6 +34,8 @@ export function SettingsPage() {
       </nav>
       {section === 'practice' ? (
         <PracticeSettings />
+      ) : section === 'appliances' ? (
+        <ApplianceSettings />
       ) : (
         <DirectorySettings key={section} directory={section} />
       )}

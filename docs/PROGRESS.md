@@ -266,3 +266,15 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 **Verification** Frontend checks, 10 Vitest cases, `dotnet format`, 32 backend tests and 15 Chromium scenarios all passed locally. The Production queue and timeline were checked by eye in the browser.
 
 **Known limits** No new automated test covers the finder's last-day window. Tablet and phone layouts after these changes and hosted CI were not run. The weekly-hours editor still uses a day dropdown per row, because it supports split shifts.
+
+## S13–S15 — One-form appliance ordering
+
+**Status** Complete locally on `sprint/s13-appliance-ordering`. Adds one migration (`AddApplianceOrdering`).
+
+| Sprint | Change |
+| --- | --- |
+| S13 | Appliance profiles, seeded catalog and SprintRay-style synthetic equipment, scan upload, read-only plan preview. |
+| S14 | Atomic confirm (production and fitting in one transaction), `BookingService` joins an ambient transaction, one-form order UI, Chromium flow. |
+| S15 | Today's work list, one-click Reprint, order status tracker, Settings → Appliances, manual production forms marked Advanced. |
+
+**Verification** 41 backend tests, 10 Vitest cases, lint, format, type check, build and 16 Chromium scenarios passed locally. See `AGENT_HANDOFF.md` for the one earlier backend flake and what was not checked.

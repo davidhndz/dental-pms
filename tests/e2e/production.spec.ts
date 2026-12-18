@@ -13,24 +13,27 @@ test("admin opens printer setup and schedules the demo print with operator estim
   await expect(page.locator('input[value="Demo printer 2"]')).toBeVisible();
   await page.getByRole("button", { name: "Queue", exact: true }).click();
 
-  await page.getByRole("button", { name: "Confirm input", exact: true }).click();
-  await expect(page.getByText("Input confirmed", { exact: false })).toBeVisible();
-  await page.getByText("Plan job", { exact: true }).click();
+  // Other orders may share the database, so work inside the card that still needs its input confirmed.
+  const pending = page.locator("section.production-requirement").filter({ has: page.getByRole("button", { name: "Confirm input", exact: true }) }).first();
+  const card = page.locator(`#${await pending.getAttribute("id")}`);
+  await card.getByRole("button", { name: "Confirm input", exact: true }).click();
+  await expect(card.getByText("Input confirmed", { exact: false })).toBeVisible();
+  await card.getByText("Plan job", { exact: true }).click();
   const next = new Date();
   next.setUTCDate(next.getUTCDate() + 10);
   while (next.getUTCDay() !== 1) next.setUTCDate(next.getUTCDate() + 1);
-  await page.getByLabel("Setup start", { exact: false }).fill(`${next.toISOString().slice(0, 10)}T09:00`);
-  await page.getByRole("combobox", { name: "Printer", exact: true }).selectOption({ label: "Demo printer 1" });
-  await page.getByRole("combobox", { name: "Station", exact: true }).selectOption({ label: "Demo finishing station" });
+  await card.getByLabel("Setup start", { exact: false }).fill(`${next.toISOString().slice(0, 10)}T09:00`);
+  await card.getByRole("combobox", { name: "Printer", exact: true }).selectOption({ label: "Demo printer 1" });
+  await card.getByRole("combobox", { name: "Station", exact: true }).selectOption({ label: "Demo finishing station" });
   for (const task of ["Setup staff", "Unload staff", "Post Process staff"]) {
-    await page.getByRole("combobox", { name: task, exact: true }).selectOption({ label: "Practice Administrator" });
+    await card.getByRole("combobox", { name: task, exact: true }).selectOption({ label: "Practice Administrator" });
   }
-  await page.getByRole("spinbutton", { name: "Print minutes", exact: true }).fill("55");
-  await page.getByRole("button", { name: "Save production plan" }).click();
-  await expect(page.getByRole("heading", { name: "Attempt 1 · Scheduled" })).toBeVisible();
+  await card.getByRole("spinbutton", { name: "Print minutes", exact: true }).fill("55");
+  await card.getByRole("button", { name: "Save production plan" }).click();
+  await expect(card.getByRole("heading", { name: "Attempt 1 · Scheduled" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Attempt 1 · Scheduled" })).toBeVisible();
-  await expect(page.locator(".production-attempt p").filter({ hasText: "Demo printer 1" })).toBeVisible();
+  await expect(card.getByRole("heading", { name: "Attempt 1 · Scheduled" })).toBeVisible();
+  await expect(card.locator(".production-attempt p").filter({ hasText: "Demo printer 1" })).toBeVisible();
   await page.getByRole("button", { name: "Timeline", exact: true }).click();
   await page.getByLabel("Timeline date").fill(next.toISOString().slice(0, 10));
   await expect(page.getByText("Planned occupancy 09:00–10:10", { exact: false })).toBeVisible();

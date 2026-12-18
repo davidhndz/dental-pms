@@ -16,6 +16,10 @@ internal static class ApplianceEndpoints
         group.MapGet("/scans/{id:guid}", DownloadScanAsync);
         group.MapGet("/patients/{patientId:guid}/scans", ListScansAsync);
         group.MapPost("/appliance-orders/plan", PlanAsync);
+        group.MapGet("/patients/{patientId:guid}/appliance-orders", OrdersAsync);
+        group.MapPut("/appliances/{id:guid}", UpdateAsync).RequireAuthorization("ManagePractice");
+        group.MapPost("/production/jobs/{id:guid}/reprint", (Guid id, ReprintRequest request, ApplianceReprint reprint,
+            HttpContext context, CancellationToken token) => reprint.ReprintAsync(id, request, context, token));
         group.MapPost("/appliance-orders/{id:guid}/confirm", (Guid id, ConfirmOrderRequest request,
             ApplianceOrderConfirmation confirmation, HttpContext context, CancellationToken token) =>
             confirmation.ConfirmAsync(id, request, context, token));
@@ -34,6 +38,13 @@ internal static class ApplianceEndpoints
                               profile.Category,
                               profile.Material,
                               profile.NeedsDesign,
+                              profile.Version,
+                              profile.CompatibilityTag,
+                              profile.SetupMinutes,
+                              profile.PrintMinutes,
+                              profile.UnloadMinutes,
+                              profile.PostProcessMinutes,
+                              profile.DeliveryBufferMinutes,
                               totalMinutes = profile.SetupMinutes + profile.PrintMinutes + profile.UnloadMinutes + profile.PostProcessMinutes
                           }).ToListAsync(token);
         return Results.Ok(rows);
@@ -105,6 +116,85 @@ internal static class ApplianceEndpoints
         return plan is null ? ApiProblem.Invalid(context, error ?? "The order could not be planned.") : Results.Ok(plan);
     }
 
+    private static async Task<IResult> UpdateAsync(Guid id, UpdateApplianceRequest request, PmsDbContext database,
+        HttpContext context, TimeProvider clock, CancellationToken token)
+    {
+        var tag = request.CompatibilityTag?.Trim().ToLowerInvariant();
+        var material = request.Material?.Trim();
+        if (string.IsNullOrEmpty(tag) || tag.Length > 60 || string.IsNullOrEmpty(material) || material.Length > 120 ||
+            new[] { request.SetupMinutes, request.PrintMinutes, request.UnloadMinutes, request.PostProcessMinutes }
+                .Any(value => value is < 1 or > 1440) || request.DeliveryBufferMinutes is < 0 or > 1440)
+            return ApiProblem.Invalid(context, "Enter a material, a workflow tag and durations between 1 and 1440 minutes.");
+
+        var profile = await database.ApplianceProfiles.SingleOrDefaultAsync(item => item.Id == id, token);
+        if (profile is null) return Results.NotFound();
+        if (profile.Version != request.Version) return ApiProblem.Stale(context);
+
+        profile.Material = material;
+        profile.CompatibilityTag = tag;
+        profile.SetupMinutes = request.SetupMinutes;
+        profile.PrintMinutes = request.PrintMinutes;
+        profile.UnloadMinutes = request.UnloadMinutes;
+        profile.PostProcessMinutes = request.PostProcessMinutes;
+        profile.DeliveryBufferMinutes = request.DeliveryBufferMinutes;
+        profile.MarkChanged(ApiProblem.ActorId(context), clock.GetUtcNow());
+        await database.SaveChangesAsync(token);
+        return Results.Ok(new { profile.Id, profile.Version });
+    }
+
+    private static async Task<IResult> OrdersAsync(Guid patientId, PmsDbContext database, CancellationToken token)
+    {
+        var rows = await (from requirement in database.FabricationRequirements.AsNoTracking()
+                          join item in database.TreatmentItems on requirement.TreatmentItemId equals item.Id
+                          join plan in database.TreatmentPlans on item.PlanId equals plan.Id
+                          where plan.PatientId == patientId
+                          select new
+                          {
+                              requirementId = requirement.Id,
+                              item.ProcedureName,
+                              item.Status,
+                              requirement.DeliveryAppointmentId,
+                              requirement.RequiredBy,
+                              job = database.PrintJobs.Where(job => job.FabricationRequirementId == requirement.Id)
+                                  .OrderByDescending(job => job.AttemptNumber)
+                                  .Select(job => new { job.Id, job.Version, job.Status, job.PredictedReadyAt, job.ActualReadyAt, job.OutcomeReason })
+                                  .FirstOrDefault(),
+                              fitting = database.Appointments.Where(visit => visit.Id == requirement.DeliveryAppointmentId)
+                                  .Select(visit => new { visit.ScheduledStart, visit.Status }).FirstOrDefault()
+                          }).ToListAsync(token);
+        return Results.Ok(rows.Select(row => new
+        {
+            row.requirementId,
+            procedureName = row.ProcedureName,
+            stage = Stage(row.job?.Status.ToString()),
+            jobId = row.job?.Id,
+            jobVersion = row.job?.Version,
+            needsReprint = row.job?.Status.ToString() is "Failed" or "Cancelled",
+            problem = row.job?.OutcomeReason,
+            readyAt = row.job?.ActualReadyAt ?? row.job?.PredictedReadyAt,
+            neededBy = row.RequiredBy,
+            fittingStart = row.fitting?.ScheduledStart,
+            fittingStatus = row.fitting?.Status.ToString()
+        }).OrderBy(row => row.needsReprint ? 0 : 1));
+    }
+
+    private static string Stage(string? status) => status switch
+    {
+        "Queued" => "Waiting to be planned",
+        "Scheduled" => "Planned",
+        "Setup" or "Printing" or "AwaitingUnload" => "Printing",
+        "PostProcessing" => "Finishing",
+        "Ready" => "Ready for fitting",
+        "Failed" => "Print failed",
+        "Cancelled" => "Cancelled",
+        _ => "Ordered"
+    };
+
     private static object Summary(Guid id, string fileName, string format, long size, DateTimeOffset uploadedAt) =>
         new { id, fileName, format, sizeBytes = size, uploadedAt };
 }
+
+internal sealed record UpdateApplianceRequest(Guid Version, string? Material, string? CompatibilityTag, int SetupMinutes,
+    int PrintMinutes, int UnloadMinutes, int PostProcessMinutes, int DeliveryBufferMinutes);
+
+internal sealed record ReprintRequest(Guid Version);

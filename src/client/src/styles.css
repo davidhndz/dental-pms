@@ -1938,3 +1938,78 @@ td {
   white-space: nowrap;
   width: 1px;
 }
+
+/* Economics */
+.kpi-row {
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  list-style: none;
+  margin: 0.75rem 0;
+  padding: 0;
+}
+
+.kpi-row li {
+  background: #fff;
+  border: 1px solid var(--line, #d9ded8);
+  border-radius: 8px;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.7rem 0.8rem;
+}
+
+.kpi-row strong {
+  font-size: 1.15rem;
+}
+
+.economics-panel .panel {
+  margin-top: 0.75rem;
+}
+
+.resin-spend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.resin-spend li {
+  border-top: 1px solid var(--line, #d9ded8);
+  display: flex;
+  justify-content: space-between;
+  padding: 0.35rem 0;
+}
+
+.payback-chart {
+  max-width: 640px;
+  width: 100%;
+}
+
+.payback-chart .line {
+  stroke: #2f7d62;
+  stroke-width: 2.5;
+}
+
+.payback-chart circle {
+  fill: #2f7d62;
+}
+
+.payback-chart .goal {
+  stroke: #8a5b00;
+  stroke-dasharray: 5 4;
+}
+
+.payback-chart text {
+  fill: #8a5b00;
+  font-size: 11px;
+}
+
+.cost-settings {
+  display: grid;
+  gap: 0.6rem 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.cost-settings label {
+  display: grid;
+  gap: 0.2rem;
+}

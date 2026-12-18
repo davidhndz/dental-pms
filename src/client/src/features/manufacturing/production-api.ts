@@ -362,3 +362,68 @@ export const injectEvent = (kind: string, printerId?: string) =>
 
 export const decideDesign = (requirementId: string, version: string, approve: boolean) =>
   productionPost(`requirements/${requirementId}/design`, { version, approve });
+
+const costSettings = z.object({
+  staffHourly: z.number(),
+  equipmentPrice: z.number(),
+  purchasedOn: z.string(),
+  annualConsumables: z.number(),
+  printsPerYear: z.number(),
+  protectionPlanAnnual: z.number(),
+  vatCost: z.number(),
+  vatLifePrints: z.number(),
+  shipping: z.number(),
+  rushFee: z.number(),
+  rushRate: z.number(),
+  remakeCost: z.number(),
+  remakeRate: z.number(),
+});
+export type CostSettings = z.infer<typeof costSettings>;
+
+const economics = z.object({
+  settings: costSettings,
+  period: z.object({ days: z.number() }),
+  totals: z.object({
+    units: z.number(),
+    revenue: z.number(),
+    inHouseCost: z.number(),
+    labCost: z.number(),
+    savings: z.number(),
+    margin: z.number(),
+    avgCost: z.number(),
+    avgLabCost: z.number(),
+    reprintRate: z.number(),
+    touchMinutesPerUnit: z.number(),
+    resinMl: z.number(),
+    printerHours: z.number(),
+    utilization: z.number(),
+  }),
+  appliances: z.array(
+    z.object({
+      name: z.string(),
+      units: z.number(),
+      revenue: z.number(),
+      avgCost: z.number(),
+      avgLabCost: z.number(),
+      savings: z.number(),
+      margin: z.number(),
+      resinMl: z.number(),
+    }),
+  ),
+  resins: z.array(z.object({ name: z.string(), ml: z.number(), cost: z.number() })),
+  payback: z.object({
+    equipmentPrice: z.number(),
+    purchasedOn: z.string(),
+    savingsToDate: z.number(),
+    protectionPlanCosts: z.number(),
+    net: z.number(),
+    monthlySavings: z.number(),
+    monthsToBreakEven: z.number().nullable(),
+    series: z.array(z.object({ month: z.string(), cumulative: z.number() })),
+  }),
+});
+export type Economics = z.infer<typeof economics>;
+export const loadEconomics = (from: string, to: string, signal: AbortSignal) =>
+  getJson(`/production/economics?${new URLSearchParams({ from, to })}`, economics, signal);
+export const saveCostSettings = (body: CostSettings) =>
+  writeJson('/production/economics/settings', 'PUT', body, z.unknown());

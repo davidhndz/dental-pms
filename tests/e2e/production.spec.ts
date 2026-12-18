@@ -125,4 +125,10 @@ test("the notification bell opens and the materials tab lists tanks and bottles"
   await expect(page.getByRole("heading", { name: "Printer tanks" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Resin on the shelf" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Printer activity" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Economics" }).click();
+  await expect(page.getByRole("list", { name: "Key figures" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payback on the printer" })).toBeVisible();
+  await page.getByText("Cost assumptions").click();
+  await expect(page.getByLabel(/Staff cost per hour/)).toHaveValue("35");
 });

@@ -5,6 +5,7 @@ using DentalPMS.Api.Features.Billing;
 using DentalPMS.Api.Features.Clinical;
 using DentalPMS.Api.Features.Dashboard;
 using DentalPMS.Api.Features.Manufacturing;
+using DentalPMS.Api.Features.Economics;
 using DentalPMS.Api.Features.Materials;
 using DentalPMS.Api.Features.Notifications;
 using DentalPMS.Api.Features.Optimization;
@@ -193,6 +194,7 @@ api.MapProductionEndpoints();
 api.MapRecommendations();
 api.MapApplianceEndpoints();
 api.MapMaterialEndpoints();
+api.MapEconomicsEndpoints();
 api.MapNotificationEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();

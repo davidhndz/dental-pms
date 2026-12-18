@@ -52,7 +52,22 @@ internal static class ProductionShowcaseSeed
         new(State.Ready, 11, Offset: -1500, VisitDay: 1, VisitHour: 9),
         new(State.Ready, 12, Offset: -600, VisitDay: 1, VisitHour: 15),
         new(State.Fitted, 7, Offset: -2800, VisitDay: -1, VisitHour: 10),
-        new(State.Fitted, 11, Offset: -3000, VisitDay: -1, VisitHour: 14)
+        new(State.Fitted, 11, Offset: -3000, VisitDay: -1, VisitHour: 14),
+        // Older finished work, so the unit economics page has a month of history. These fall outside the board's fitted window.
+        new(State.Fitted, 7, Offset: -12000, VisitDay: -8, VisitHour: 10),
+        new(State.Fitted, 15, Offset: -14500, VisitDay: -10, VisitHour: 11, Tooth: 14),
+        new(State.Fitted, 10, Offset: -17000, VisitDay: -12, VisitHour: 9),
+        new(State.Fitted, 14, Offset: -19500, VisitDay: -14, VisitHour: 13),
+        new(State.Fitted, 7, Offset: -22000, VisitDay: -16, VisitHour: 15),
+        new(State.Fitted, 11, Offset: -24500, VisitDay: -18, VisitHour: 10),
+        new(State.Fitted, 15, Offset: -27000, VisitDay: -20, VisitHour: 14, Tooth: 8),
+        new(State.Fitted, 13, Offset: -29500, VisitDay: -22, VisitHour: 9),
+        new(State.Fitted, 7, Offset: -32000, VisitDay: -24, VisitHour: 11),
+        new(State.Fitted, 12, Offset: -34500, VisitDay: -26, VisitHour: 16),
+        new(State.Fitted, 16, Offset: -37000, VisitDay: -28, VisitHour: 10),
+        new(State.Fitted, 15, Offset: -39500, VisitDay: -30, VisitHour: 13, Tooth: 3),
+        new(State.Fitted, 14, Offset: -42000, VisitDay: -32, VisitHour: 9),
+        new(State.Fitted, 10, Offset: -44500, VisitDay: -35, VisitHour: 14)
     ];
 
     private static readonly (string First, string Last)[] Names =
@@ -60,7 +75,9 @@ internal static class ProductionShowcaseSeed
         ("Avery", "Morales"), ("Jordan", "Ellison"), ("Priya", "Shah"), ("Marcus", "Whitfield"), ("Luz", "Herrera"),
         ("Owen", "Takahashi"), ("Elena", "Petrov"), ("Darius", "Coleman"), ("Hana", "Yamamoto"), ("Gabe", "Sullivan"),
         ("Imani", "Brooks"), ("Felix", "Andersson"), ("Noor", "Haddad"), ("Caleb", "Ortiz"), ("Sofia", "Lindqvist"),
-        ("Tobias", "Rhodes"), ("Amara", "Okafor"), ("Liam", "Fitzgerald"), ("Yuki", "Tanaka"), ("Rosa", "Delgado"),
+        ("Maya", "Kowalski"), ("Dev", "Raman"), ("Lena", "Fischer"), ("Omar", "Said"), ("Ines", "Duarte"),
+        ("Theo", "Nakamura"), ("Greta", "Holm"), ("Ravi", "Kapoor"), ("Nora", "Quinn"), ("Sam", "Abara"),
+        ("Willa", "Frost"), ("Hugo", "Marchetti"), ("Tobias", "Rhodes"), ("Amara", "Okafor"), ("Liam", "Fitzgerald"), ("Yuki", "Tanaka"), ("Rosa", "Delgado"),
         ("Ethan", "Novak"), ("Zara", "Qureshi"), ("Miles", "Hartley"), ("Cleo", "Dubois"), ("Arjun", "Mehta"),
         ("Tessa", "Brandt"), ("Isaac", "Romero")
     ];

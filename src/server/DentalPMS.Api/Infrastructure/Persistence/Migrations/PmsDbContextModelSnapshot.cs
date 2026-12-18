@@ -640,6 +640,79 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("clinical_note_addendum", (string)null);
                 });
 
+            modelBuilder.Entity("DentalPMS.Api.Features.Economics.ProductionCostSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AnnualConsumables")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("annual_consumables");
+
+                    b.Property<decimal>("EquipmentPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("equipment_price");
+
+                    b.Property<int>("PrintsPerYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("prints_per_year");
+
+                    b.Property<decimal>("ProtectionPlanAnnual")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("protection_plan_annual");
+
+                    b.Property<DateOnly>("PurchasedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("purchased_on");
+
+                    b.Property<decimal>("RemakeCost")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("remake_cost");
+
+                    b.Property<decimal>("RemakeRate")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("numeric(6,4)")
+                        .HasColumnName("remake_rate");
+
+                    b.Property<decimal>("RushFee")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("rush_fee");
+
+                    b.Property<decimal>("RushRate")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("numeric(6,4)")
+                        .HasColumnName("rush_rate");
+
+                    b.Property<decimal>("Shipping")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("shipping");
+
+                    b.Property<decimal>("StaffHourly")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("staff_hourly");
+
+                    b.Property<decimal>("VatCost")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("vat_cost");
+
+                    b.Property<int>("VatLifePrints")
+                        .HasColumnType("integer")
+                        .HasColumnName("vat_life_prints");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("production_cost_settings", (string)null);
+                });
+
             modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.FabricationRequirement", b =>
                 {
                     b.Property<Guid>("Id")

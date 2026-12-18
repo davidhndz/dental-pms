@@ -42,6 +42,30 @@ internal static class MaterialsDemoSeed
             profile.LabFee = match.Lab;
         }
 
+        // Finished work seeded before resin tracking existed gets a believable amount of resin used.
+        var finished = await database.PrintJobs.Where(item => item.Status == Features.Manufacturing.PrintJobStatus.Ready && item.ResinUsedMl == 0)
+            .ToListAsync(token);
+        if (finished.Count > 0)
+        {
+            var perRequirement = await (from requirement in database.FabricationRequirements
+                                        join item in database.TreatmentItems on requirement.TreatmentItemId equals item.Id
+                                        join profile in database.ApplianceProfiles on item.CatalogId equals profile.Id
+                                        select new { requirement.Id, profile.ResinMl }).ToDictionaryAsync(row => row.Id, row => row.ResinMl, token);
+            var spread = 0;
+            foreach (var job in finished.Where(job => perRequirement.ContainsKey(job.FabricationRequirementId)))
+            {
+                job.ResinUsedMl = perRequirement[job.FabricationRequirementId] * (0.92m + spread++ % 5 * 0.04m);
+                job.TelemetryProgress = 1;
+            }
+        }
+
+        if (!await database.CostSettings.AnyAsync(token))
+            database.CostSettings.Add(new Features.Economics.ProductionCostSettings
+            {
+                Id = Guid.Parse("da100000-0000-4000-8000-000000000060"),
+                PurchasedOn = today.AddDays(-150)
+            });
+
         if (!await database.ResinLots.AnyAsync(token))
         {
             var number = 0;

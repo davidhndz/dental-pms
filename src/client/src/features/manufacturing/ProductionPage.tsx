@@ -17,6 +17,7 @@ import {
   type Requirement,
 } from './production-api';
 import { DemoControls } from './DemoControls';
+import { EconomicsPanel } from './EconomicsPanel';
 import { MaterialsPanel } from './MaterialsPanel';
 import { ProductionBoard } from './ProductionBoard';
 import { ProductionSetupPanel } from './ProductionSetupPanel';
@@ -84,6 +85,16 @@ export function ProductionPage({ session }: { session: StaffSession }) {
           {admin && (
             <button
               type="button"
+              className={tab === 'economics' ? 'selected' : ''}
+              aria-pressed={tab === 'economics'}
+              onClick={() => setTab('economics')}
+            >
+              Economics
+            </button>
+          )}
+          {admin && (
+            <button
+              type="button"
               className={tab === 'setup' ? 'selected' : ''}
               aria-pressed={tab === 'setup'}
               onClick={() => setTab('setup')}
@@ -114,6 +125,8 @@ export function ProductionPage({ session }: { session: StaffSession }) {
         >
           {tab === 'setup' && admin ? (
             <ProductionSetupPanel setup={setup.data} submit={run} />
+          ) : tab === 'economics' && admin ? (
+            <EconomicsPanel />
           ) : tab === 'materials' ? (
             <MaterialsPanel zone={setup.data.timezone} />
           ) : (

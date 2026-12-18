@@ -22,6 +22,7 @@ const item = z.object({
   findingId: z.uuid().nullable(),
   quotedFee: z.string().nullable(),
   appointmentId: z.uuid().nullable(),
+  catalogId: z.uuid(),
 });
 const plan = z.object({ id: z.uuid(), name: z.string(), items: z.array(item) });
 const catalog = z.object({

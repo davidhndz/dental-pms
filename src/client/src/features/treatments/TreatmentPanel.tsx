@@ -4,6 +4,8 @@ import { Link } from 'react-router';
 import { applicableSurfaces } from '../clinical/chart-api';
 import type { ChartTreatment } from '../clinical/ChartPanel';
 import { ApiError } from '../../lib/http';
+import { listAppliances } from '../orders/order-api';
+import { ApplianceOrderPanel } from '../orders/ApplianceOrderPanel';
 import {
   createPlan,
   invalidateTreatment,
@@ -292,6 +294,16 @@ function TreatmentRow({
     onSuccess: () => invalidateTreatment(queryClient, patientId),
   });
   const allowed = active && ['Proposed', 'Accepted', 'Scheduled'].includes(item.status);
+  const [ordering, setOrdering] = useState(false);
+  const appliances = useQuery({
+    queryKey: ['appliances'],
+    queryFn: ({ signal }) => listAppliances(signal),
+    staleTime: 5 * 60_000,
+  });
+  const canOrder =
+    active &&
+    ['Proposed', 'Accepted'].includes(item.status) &&
+    !!appliances.data?.some((appliance) => appliance.id === item.catalogId);
 
   return (
     <li>
@@ -304,7 +316,15 @@ function TreatmentRow({
         {item.toothNumber ? ` · Tooth ${item.toothNumber}` : ''}
         {item.surfaces.length ? ` · ${item.surfaces.join(', ')}` : ''}
       </p>
-      {item.status === 'Accepted' && active && (
+      {canOrder && !ordering && (
+        <button className="primary-button" type="button" onClick={() => setOrdering(true)}>
+          Order appliance
+        </button>
+      )}
+      {ordering && (
+        <ApplianceOrderPanel patientId={patientId} item={item} close={() => setOrdering(false)} />
+      )}
+      {item.status === 'Accepted' && active && !canOrder && (
         <Link className="text-button" to={treatmentBookingLink(patientId, item)}>
           Schedule treatment
         </Link>

@@ -1085,3 +1085,81 @@ td {
 .production-attempt > button {
   justify-self: start;
 }
+
+/* Appliance ordering */
+.order-panel {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 0.9rem;
+  padding: 1.1rem 1.25rem;
+  background: #fff;
+  border: 1px solid #dce6e1;
+  border-radius: 0.6rem;
+}
+
+.order-panel h3,
+.order-panel p {
+  margin: 0;
+}
+
+.order-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+  margin-top: 0.3rem;
+}
+
+.plan-card {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1rem 1.1rem;
+  border-radius: 0.5rem;
+  background: #f2f8f5;
+  border: 1px solid #cfe2d9;
+}
+
+.plan-summary {
+  font-weight: 620;
+  line-height: 1.4;
+}
+
+.plan-risk {
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.4rem;
+  background: #fbefd5;
+  border: 1px solid #e1c27c;
+  color: #6b4a0e;
+}
+
+.plan-stages {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.plan-fittings {
+  display: grid;
+  gap: 0.35rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.plan-fittings legend {
+  font-weight: 620;
+  margin-bottom: 0.25rem;
+}
+
+.plan-acknowledge {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}

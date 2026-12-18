@@ -100,3 +100,27 @@ async function sendMutation(
     throw error;
   }
 }
+
+/** Uploads a file as the raw request body. A rejected CSRF token is refreshed and retried once. */
+export async function postFile<Output>(
+  path: string,
+  file: File,
+  schema: z.ZodType<Output>,
+  retry = true,
+): Promise<Output> {
+  const token = await csrfToken();
+  try {
+    const response = await send(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', 'X-CSRF-TOKEN': token },
+      body: file,
+    });
+    return schema.parse(await response.json());
+  } catch (error) {
+    if (retry && error instanceof ApiError && error.code === 'CSRF_INVALID') {
+      resetCsrfToken();
+      return postFile(path, file, schema, false);
+    }
+    throw error;
+  }
+}

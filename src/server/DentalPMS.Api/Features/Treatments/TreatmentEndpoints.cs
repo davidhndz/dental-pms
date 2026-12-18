@@ -178,7 +178,7 @@ internal static class TreatmentEndpoints
     {
         return new TreatmentItemResponse(item.Id, item.ProcedureName, item.DurationMinutes, item.Status, item.Version,
             clinical ? item.ToothNumber : null, clinical ? item.Surfaces : [], clinical ? item.FindingId : null,
-            clinical ? item.QuotedFee.ToString("0.00", CultureInfo.InvariantCulture) : null, appointmentId);
+            clinical ? item.QuotedFee.ToString("0.00", CultureInfo.InvariantCulture) : null, appointmentId, item.CatalogId);
     }
 
     private static IResult Denied(HttpContext context)

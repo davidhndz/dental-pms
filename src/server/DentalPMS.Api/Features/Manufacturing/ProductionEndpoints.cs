@@ -35,6 +35,7 @@ internal static class ProductionEndpoints
         group.MapPost("/requirements/{id:guid}/confirm-input", ConfirmInputAsync);
         group.MapGet("/jobs", GetJobsAsync);
         group.MapGet("/timeline", ProductionTimeline.GetAsync);
+        group.MapGet("/board", ProductionBoard.GetAsync);
         group.MapPost("/jobs", QueueJobAsync);
         group.MapPut("/jobs/{id:guid}/estimates", ChangeEstimatesAsync);
         group.MapPost("/jobs/{id:guid}/schedule", (Guid id, PlanJobRequest request, ProductionJobs jobs, HttpContext context,

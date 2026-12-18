@@ -1,0 +1,275 @@
+using DentalPMS.Api.Features.Scheduling;
+using DentalPMS.Api.Features.Treatments;
+using DentalPMS.Api.Infrastructure.Persistence;
+using DentalPMS.Api.Shared;
+using Microsoft.EntityFrameworkCore;
+
+namespace DentalPMS.Api.Features.Manufacturing;
+
+/// <summary>
+/// One read model for the Production page: every appliance the practice owes, where it is, how far along it is,
+/// and the printer calendar. It only reads; every change still goes through the existing production endpoints.
+/// </summary>
+internal static class ProductionBoard
+{
+    private static readonly TimeSpan FittedWindow = TimeSpan.FromDays(7);
+
+    internal static async Task<IResult> GetAsync(string from, string to, PmsDbContext database,
+        HttpContext context, TimeProvider clock, CancellationToken token)
+    {
+        if (!ScheduleTime.TryInstant(from, out var start) || !ScheduleTime.TryInstant(to, out var end) ||
+            end <= start || end - start > TimeSpan.FromDays(8))
+            return ApiProblem.Invalid(context, "Select a calendar interval of up to eight days.");
+
+        var now = clock.GetUtcNow();
+        var profileIds = await database.ApplianceProfiles.Select(item => item.Id).ToListAsync(token);
+        var items = await (from item in database.TreatmentItems.AsNoTracking()
+                           join plan in database.TreatmentPlans on item.PlanId equals plan.Id
+                           join patient in database.Patients on plan.PatientId equals patient.Id
+                           where profileIds.Contains(item.CatalogId) && item.Status != TreatmentStatus.Declined &&
+                               item.Status != TreatmentStatus.Cancelled
+                           select new
+                           {
+                               item.Id,
+                               item.ProcedureName,
+                               item.ToothNumber,
+                               item.Status,
+                               PatientId = patient.Id,
+                               PatientName = patient.FirstName + " " + patient.LastName
+                           }).ToListAsync(token);
+        var requirements = (await database.FabricationRequirements.AsNoTracking().ToListAsync(token))
+            .ToDictionary(item => item.TreatmentItemId);
+        var jobs = await database.PrintJobs.AsNoTracking().ToListAsync(token);
+        var latest = jobs.GroupBy(job => job.FabricationRequirementId)
+            .ToDictionary(group => group.Key, group => group.MaxBy(job => job.AttemptNumber)!);
+        var tasks = (await database.ProductionTasks.AsNoTracking().ToListAsync(token))
+            .Where(task => task.Status != ProductionTaskStatus.Cancelled).ToLookup(task => task.PrintJobId);
+        var printers = await database.Printers.AsNoTracking().OrderBy(item => item.Name).ToListAsync(token);
+        var staff = await database.Staff.AsNoTracking().ToDictionaryAsync(item => item.Id, item => item.Name, token);
+        var stations = await database.PostProcessingStations.AsNoTracking().ToDictionaryAsync(item => item.Id, item => item.Name, token);
+        var scans = await database.PatientScans.AsNoTracking().Select(item => new { item.Id, item.FileName })
+            .ToDictionaryAsync(item => item.Id, item => item.FileName, token);
+        var visits = await database.Appointments.AsNoTracking()
+            .Select(item => new { item.Id, item.ScheduledStart, item.Status }).ToDictionaryAsync(item => item.Id, token);
+        var printerNames = printers.ToDictionary(item => item.Id, item => item.Name);
+        var occupied = jobs.Where(job => job.PrinterId.HasValue && job.ActualSetupAt.HasValue && !job.ActualReleaseAt.HasValue)
+            .ToDictionary(job => job.PrinterId!.Value);
+        var requirementItems = requirements.Values.ToDictionary(item => item.Id, item => item.TreatmentItemId);
+
+        var cases = new List<object>();
+        var labels = new Dictionary<Guid, string>();
+        foreach (var item in items)
+        {
+            requirements.TryGetValue(item.Id, out var requirement);
+            if (requirement is null && item.Status is not (TreatmentStatus.Proposed or TreatmentStatus.Accepted)) continue;
+
+            var job = requirement is not null && latest.TryGetValue(requirement.Id, out var found) ? found : null;
+            var jobTasks = job is null ? [] : tasks[job.Id].OrderBy(task => task.PlannedStart).ToArray();
+            var unload = jobTasks.SingleOrDefault(task => task.Type == ProductionTaskType.Unload);
+            var finishing = jobTasks.SingleOrDefault(task => task.Type == ProductionTaskType.PostProcess);
+            var visit = requirement?.DeliveryAppointmentId is Guid visitId && visits.TryGetValue(visitId, out var v) ? v : null;
+            var visitLive = visit is not null && visit.Status is not (AppointmentStatus.Cancelled or AppointmentStatus.NoShow);
+            var fitted = visit is not null && visit.Status is AppointmentStatus.Completed or AppointmentStatus.CheckedOut;
+            var stage = StageOf(requirement, job, fitted);
+            if (stage == "Fitted" && now - visit!.ScheduledStart > FittedWindow) continue;
+
+            var release = job is null ? null : ProductionTimeline.EstimateRelease(job, unload, now);
+            var ready = job is null ? null : job.ActualReadyAt ?? ProductionTimeline.EstimateReady(job, finishing, release, now);
+            var fittingStart = visitLive || fitted ? visit?.ScheduledStart : null;
+            var deadline = requirement?.RequiredBy is DateTimeOffset due && (fittingStart is null || due <= fittingStart)
+                ? due : fittingStart;
+            var risk = Risk(stage, job, ready, deadline, now);
+            var attention = Attention(stage, job, unload, requirement, occupied, tasks, now) ?? risk;
+            var next = NextAction(job, jobTasks, staff);
+            var total = job is null ? 0 : job.SetupMinutes + job.PrintMinutes + job.UnloadMinutes + job.PostProcessMinutes;
+
+            labels[item.Id] = $"{item.ProcedureName}, {item.PatientName}";
+            cases.Add(new
+            {
+                id = item.Id,
+                requirementId = requirement?.Id,
+                patientId = item.PatientId,
+                patientName = item.PatientName,
+                appliance = item.ProcedureName,
+                toothNumber = item.ToothNumber,
+                treatmentStatus = item.Status.ToString(),
+                stage,
+                progress = Progress(stage, job, finishing, total, now),
+                printer = job?.PrinterId is Guid printer && printerNames.TryGetValue(printer, out var name) ? name : null,
+                plannedStart = job?.ActualSetupAt ?? job?.PlannedStart,
+                readyAt = ready,
+                neededBy = requirement?.RequiredBy,
+                fittingStart,
+                fittingId = visitLive ? requirement?.DeliveryAppointmentId : null,
+                scanName = requirement?.ScanId is Guid scan && scans.TryGetValue(scan, out var file) ? file : null,
+                risk,
+                attention,
+                jobId = job?.Id,
+                jobVersion = job?.Version,
+                attempt = job?.AttemptNumber,
+                problem = job?.OutcomeReason,
+                tag = requirement?.CompatibilityTag,
+                next,
+                steps = jobTasks.Select(task => new
+                {
+                    type = task.Type.ToString(),
+                    staffName = staff.GetValueOrDefault(task.StaffId, "Inactive staff"),
+                    station = task.StationId is Guid station ? stations.GetValueOrDefault(station) : null,
+                    start = task.ActualStart ?? task.PlannedStart,
+                    end = task.ActualEnd ?? task.PlannedEnd,
+                    status = task.Status.ToString()
+                })
+            });
+        }
+
+        var lanes = printers.Select(printer => new
+        {
+            id = printer.Id,
+            name = printer.Name,
+            active = printer.Active,
+            blocks = jobs.Where(job => job.PrinterId == printer.Id &&
+                    job.Status is not (PrintJobStatus.Queued or PrintJobStatus.Failed or PrintJobStatus.Cancelled))
+                .SelectMany(job => Blocks(job, tasks[job.Id].ToArray(), requirementItems, labels, now))
+                .Where(block => block.Start < end && block.End > start)
+                .OrderBy(block => block.Start).ToArray()
+        }).ToArray();
+
+        return Results.Ok(new { now, cases, printers = lanes });
+    }
+
+    internal static string StageOf(FabricationRequirement? requirement, PrintJob? job, bool fitted)
+    {
+        if (requirement is null) return "NeedsOrder";
+        if (job is null) return "Waiting";
+        return job.Status switch
+        {
+            PrintJobStatus.Queued => "Waiting",
+            PrintJobStatus.Scheduled => "Scheduled",
+            PrintJobStatus.Setup or PrintJobStatus.Printing => "Printing",
+            PrintJobStatus.AwaitingUnload => "Unloading",
+            PrintJobStatus.PostProcessing => "Finishing",
+            PrintJobStatus.Ready => fitted ? "Fitted" : "Ready",
+            _ => "Failed"
+        };
+    }
+
+    internal static int Progress(string stage, PrintJob? job, ProductionTask? finishing, int total, DateTimeOffset now)
+    {
+        if (job is null || total <= 0) return 0;
+        if (stage is "Ready" or "Fitted") return 100;
+        if (stage is "Waiting" or "Scheduled" or "NeedsOrder" or "Failed") return 0;
+
+        // Whole phases already behind the job set a floor, so progress never drops when the stage advances.
+        var floor = stage switch
+        {
+            "Printing" => 0,
+            "Unloading" => job.SetupMinutes + job.PrintMinutes,
+            _ => job.SetupMinutes + job.PrintMinutes + job.UnloadMinutes
+        };
+        var ceiling = stage switch
+        {
+            "Printing" => job.SetupMinutes + job.PrintMinutes,
+            "Unloading" => job.SetupMinutes + job.PrintMinutes + job.UnloadMinutes,
+            _ => total
+        };
+        var begin = job.ActualSetupAt ?? job.PlannedStart ?? now;
+        var elapsed = Math.Max(0, (now - begin).TotalMinutes);
+        if (stage == "Printing" && job.ActualPrintAt is DateTimeOffset printing)
+            elapsed = job.SetupMinutes + Math.Max(0, (now - printing).TotalMinutes);
+        if (stage == "Finishing" && finishing?.ActualStart is DateTimeOffset washing)
+            elapsed = floor + Math.Max(0, (now - washing).TotalMinutes);
+        var value = Math.Clamp(elapsed, floor, Math.Max(floor, ceiling - 1));
+        return (int)Math.Min(99, Math.Round(value * 100 / total));
+    }
+
+    private static string? Risk(string stage, PrintJob? job, DateTimeOffset? ready, DateTimeOffset? deadline, DateTimeOffset now)
+    {
+        if (deadline is not DateTimeOffset limit || stage is "Fitted" or "NeedsOrder") return null;
+        if (stage == "Ready") return job?.ActualReadyAt > limit ? "Finished after the fitting time." : null;
+        if (stage == "Failed") return "Needs a reprint before the fitting visit.";
+        if (limit <= now) return "Not ready by the needed time.";
+        if (stage == "Waiting") return "Not scheduled yet.";
+        if (ready is null) return "No reliable ready time. Check the printer and unload step.";
+        return ready > limit ? "Will be ready after the needed time." : null;
+    }
+
+    private static string? Attention(string stage, PrintJob? job, ProductionTask? unload, FabricationRequirement? requirement,
+        Dictionary<Guid, PrintJob> occupied, ILookup<Guid, ProductionTask> tasks, DateTimeOffset now)
+    {
+        if (job is null) return null;
+        if (stage == "Failed")
+            return job.ActualSetupAt.HasValue && !job.ActualReleaseAt.HasValue
+                ? "Print failed. Clear the printer, then reprint."
+                : $"Print failed{(string.IsNullOrWhiteSpace(job.OutcomeReason) ? "" : $": {job.OutcomeReason}")}. Reprint.";
+        if (stage == "Waiting" && requirement?.InputReadyAt is null) return "Waiting for the scan to be confirmed.";
+        if (stage == "Unloading" && unload is not null && now >= unload.PlannedEnd && unload.ActualStart is null)
+            return "Unloading is late. The printer is still in use.";
+        if (stage == "Scheduled")
+        {
+            if (job.PlannedStart <= now) return "Setup has not started at the planned time.";
+            if (job.PrinterId is Guid printer && occupied.TryGetValue(printer, out var occupant) && occupant.Id != job.Id)
+            {
+                var done = ProductionTimeline.EstimateRelease(occupant,
+                    tasks[occupant.Id].SingleOrDefault(task => task.Type == ProductionTaskType.Unload), now);
+                if (done is null || done > job.PlannedStart) return "The printer is still busy with an earlier job.";
+            }
+        }
+
+        return null;
+    }
+
+    private static object? NextAction(PrintJob? job, ProductionTask[] tasks, Dictionary<Guid, string> staff)
+    {
+        if (job is null) return null;
+        ProductionTask? Of(ProductionTaskType type) => tasks.SingleOrDefault(task => task.Type == type);
+        var unloading = Of(ProductionTaskType.Unload)?.Status == ProductionTaskStatus.InProgress;
+        var washing = Of(ProductionTaskType.PostProcess)?.Status == ProductionTaskStatus.InProgress;
+        (string Action, string Label, ProductionTask? Task)? step = job.Status switch
+        {
+            PrintJobStatus.Scheduled => ("start-setup", "Start setup", Of(ProductionTaskType.Setup)),
+            PrintJobStatus.Setup => ("start-print", "Start printing", Of(ProductionTaskType.Setup)),
+            PrintJobStatus.Printing => ("finish-print", "Print finished", Of(ProductionTaskType.Unload)),
+            PrintJobStatus.AwaitingUnload => unloading
+                ? ("release", "Printer unloaded", Of(ProductionTaskType.Unload))
+                : ("start-unload", "Start unloading", Of(ProductionTaskType.Unload)),
+            PrintJobStatus.PostProcessing => washing
+                ? ("confirm-ready", "Wash and cure done", Of(ProductionTaskType.PostProcess))
+                : ("start-post-process", "Start wash and cure", Of(ProductionTaskType.PostProcess)),
+            _ => null
+        };
+        if (step is null) return null;
+
+        var (action, label, task) = step.Value;
+        return new
+        {
+            action,
+            label,
+            staffId = task?.StaffId,
+            staffName = task is null ? null : staff.GetValueOrDefault(task.StaffId, "Inactive staff"),
+            when = task?.PlannedStart
+        };
+    }
+
+    private static IEnumerable<LaneBlock> Blocks(PrintJob job, ProductionTask[] tasks,
+        Dictionary<Guid, Guid> requirementItems, Dictionary<Guid, string> labels, DateTimeOffset now)
+    {
+        if (!requirementItems.TryGetValue(job.FabricationRequirementId, out var itemId) || !labels.TryGetValue(itemId, out var label) ||
+            (job.ActualSetupAt ?? job.PlannedStart) is not DateTimeOffset setupStart)
+            yield break;
+
+        var printStart = job.ActualPrintAt ?? setupStart.AddMinutes(job.SetupMinutes);
+        var printEnd = job.ActualPrintEndAt ?? printStart.AddMinutes(job.PrintMinutes);
+        var unload = tasks.SingleOrDefault(task => task.Type == ProductionTaskType.Unload);
+        var finishing = tasks.SingleOrDefault(task => task.Type == ProductionTaskType.PostProcess);
+        yield return new(itemId, label, "Setup", setupStart, printStart);
+        yield return new(itemId, label, "Print", printStart, printEnd);
+        if (unload is not null)
+            yield return new(itemId, label, "Unload", unload.ActualStart ?? unload.PlannedStart,
+                unload.ActualEnd ?? (unload.ActualStart is null || now < unload.PlannedEnd ? unload.PlannedEnd : now));
+        if (finishing is not null)
+            yield return new(itemId, label, "Wash and cure", finishing.ActualStart ?? finishing.PlannedStart,
+                finishing.ActualEnd ?? finishing.PlannedEnd);
+    }
+
+    private sealed record LaneBlock(Guid CaseId, string Label, string Kind, DateTimeOffset Start, DateTimeOffset End);
+}

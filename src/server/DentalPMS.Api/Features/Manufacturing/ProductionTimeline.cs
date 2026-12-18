@@ -162,7 +162,7 @@ internal static class ProductionTimeline
         return release is null || release > job.PlannedStart;
     }
 
-    private static DateTimeOffset? EstimateRelease(PrintJob job, ProductionTask? unload, DateTimeOffset now)
+    internal static DateTimeOffset? EstimateRelease(PrintJob job, ProductionTask? unload, DateTimeOffset now)
     {
         if (job.ActualReleaseAt.HasValue) return job.ActualReleaseAt;
         if (job.Status is PrintJobStatus.Failed or PrintJobStatus.Cancelled || unload is null) return null;
@@ -176,7 +176,7 @@ internal static class ProductionTimeline
         return Max(Max(now, printEnd), unload.PlannedStart).AddMinutes(job.UnloadMinutes);
     }
 
-    private static DateTimeOffset? EstimateReady(PrintJob job, ProductionTask? task, DateTimeOffset? release, DateTimeOffset now)
+    internal static DateTimeOffset? EstimateReady(PrintJob job, ProductionTask? task, DateTimeOffset? release, DateTimeOffset now)
     {
         if (job.ActualReadyAt.HasValue) return job.PredictedReadyAt;
         if (task?.ActualStart is DateTimeOffset started) return Max(now, started.AddMinutes(job.PostProcessMinutes));

@@ -1,3 +1,4 @@
+using DentalPMS.Api.Features.Manufacturing;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -291,6 +292,68 @@ public sealed class ApplianceOrderTests(PmsTestHost host) : IClassFixture<PmsTes
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         using var stale = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Put, path, Body(version, 41));
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+    }
+
+    [Fact]
+    public async Task Board_ListsOwedAppliancesByStage_AndDrawsOrderedJobsOnThePrinterCalendar()
+    {
+        await SeedAsync();
+        using var provider = await host.SignInAsAsync("provider");
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var patient = Id(7, 6);
+        var item = await ProposeAsync(provider, patient, Id(10, 10));
+        var from = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddDays(-1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"));
+        var to = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddDays(7).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"));
+        var url = $"/api/v1/production/board?from={from}&to={to}";
+
+        var board = await desk.GetFromJsonAsync<JsonElement>(url);
+        var owed = board.GetProperty("cases").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == item);
+        Assert.Equal("NeedsOrder", owed.GetProperty("stage").GetString());
+        Assert.Equal(0, owed.GetProperty("progress").GetInt32());
+
+        var scan = await UploadAsync(desk, patient, "sport.stl", Stl);
+        var plan = await PlanAsync(desk, item, scan);
+        using var confirmed = await PostAsync(desk, $"/api/v1/appliance-orders/{plan.GetProperty("id").GetGuid()}/confirm", new { });
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+
+        board = await desk.GetFromJsonAsync<JsonElement>(url);
+        var ordered = board.GetProperty("cases").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == item);
+        Assert.Equal("Scheduled", ordered.GetProperty("stage").GetString());
+        Assert.Equal("start-setup", ordered.GetProperty("next").GetProperty("action").GetString());
+        Assert.Equal(JsonValueKind.String, ordered.GetProperty("fittingStart").ValueKind);
+        Assert.Equal("sport.stl", ordered.GetProperty("scanName").GetString());
+        var kinds = board.GetProperty("printers").EnumerateArray()
+            .SelectMany(lane => lane.GetProperty("blocks").EnumerateArray())
+            .Where(block => block.GetProperty("caseId").GetGuid() == item)
+            .Select(block => block.GetProperty("kind").GetString()).ToArray();
+        Assert.Equal(new[] { "Setup", "Print", "Unload", "Wash and cure" }, kinds.Select(kind => kind!));
+    }
+
+    [Theory]
+    [InlineData(PrintJobStatus.Scheduled, "Scheduled")]
+    [InlineData(PrintJobStatus.Printing, "Printing")]
+    [InlineData(PrintJobStatus.AwaitingUnload, "Unloading")]
+    [InlineData(PrintJobStatus.PostProcessing, "Finishing")]
+    [InlineData(PrintJobStatus.Failed, "Failed")]
+    public void StageOf_UsesOfficeWords_AndProgressNeverFallsWhenTheStageAdvances(PrintJobStatus status, string expected)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var requirement = new FabricationRequirement { CompatibilityTag = "x" };
+        var job = new PrintJob
+        {
+            Status = status, SetupMinutes = 10, PrintMinutes = 60, UnloadMinutes = 10, PostProcessMinutes = 20,
+            PlannedStart = now.AddMinutes(-30), ActualSetupAt = now.AddMinutes(-30)
+        };
+        Assert.Equal(expected, ProductionBoard.StageOf(requirement, job, false));
+        Assert.Equal("Ready", ProductionBoard.StageOf(requirement, new PrintJob { Status = PrintJobStatus.Ready }, false));
+        Assert.Equal("Fitted", ProductionBoard.StageOf(requirement, new PrintJob { Status = PrintJobStatus.Ready }, true));
+        Assert.Equal("NeedsOrder", ProductionBoard.StageOf(null, null, false));
+
+        var stages = new[] { "Printing", "Unloading", "Finishing" };
+        var progress = stages.Select(stage => ProductionBoard.Progress(stage, job, null, 100, now)).ToArray();
+        Assert.Equal(progress.OrderBy(value => value), progress);
+        Assert.All(progress, value => Assert.InRange(value, 0, 99));
+        Assert.Equal(100, ProductionBoard.Progress("Ready", job, null, 100, now));
     }
 
     private async Task<int> CountAsync(Func<PmsDbContext, Task<int>> query)

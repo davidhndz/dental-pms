@@ -341,8 +341,13 @@ public sealed class ApplianceOrderTests(PmsTestHost host) : IClassFixture<PmsTes
         var requirement = new FabricationRequirement { CompatibilityTag = "x" };
         var job = new PrintJob
         {
-            Status = status, SetupMinutes = 10, PrintMinutes = 60, UnloadMinutes = 10, PostProcessMinutes = 20,
-            PlannedStart = now.AddMinutes(-30), ActualSetupAt = now.AddMinutes(-30)
+            Status = status,
+            SetupMinutes = 10,
+            PrintMinutes = 60,
+            UnloadMinutes = 10,
+            PostProcessMinutes = 20,
+            PlannedStart = now.AddMinutes(-30),
+            ActualSetupAt = now.AddMinutes(-30)
         };
         Assert.Equal(expected, ProductionBoard.StageOf(requirement, job, false));
         Assert.Equal("Ready", ProductionBoard.StageOf(requirement, new PrintJob { Status = PrintJobStatus.Ready }, false));

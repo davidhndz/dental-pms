@@ -21,6 +21,8 @@ services:
     environment:
       ConnectionStrings__Pms: Host=database;Database=dental_pms;Username=dental_pms;Password=${PMS_DB_PASSWORD:-DentalPmsDemoDb2026};GSS Encryption Mode=Disable
       Demo__Password: ${PMS_DEMO_PASSWORD:-DentalDemo!2026}
+      # Fills Production with about thirty synthetic patients in every stage. Set to false for an empty practice.
+      Demo__ProductionShowcase: ${PMS_SHOWCASE:-true}
     depends_on:
       database:
         condition: service_healthy

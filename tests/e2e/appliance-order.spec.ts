@@ -64,6 +64,8 @@ test("order a night guard with a scan and let the system plan printing and the f
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText("Scheduled", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Production" }).click();
-  await expect(page.getByRole("heading", { name: "Night guard" }).first()).toBeVisible();
-  await expect(page.getByText(new RegExp(`${fullName}.*Delivery visit linked`))).toBeVisible();
+  const row = page.locator(".case-row").filter({ hasText: fullName });
+  await expect(row).toContainText("Night guard");
+  await expect(row.locator(".stage-chip")).toHaveText("Scheduled");
+  await expect(row).toContainText("Fitting");
 });

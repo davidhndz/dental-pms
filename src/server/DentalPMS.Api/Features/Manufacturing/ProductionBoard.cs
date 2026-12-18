@@ -23,10 +23,11 @@ internal static class ProductionBoard
 
         var now = clock.GetUtcNow();
         var profileIds = await database.ApplianceProfiles.Select(item => item.Id).ToListAsync(token);
+        var ordered = await database.FabricationRequirements.Select(item => item.TreatmentItemId).ToListAsync(token);
         var items = await (from item in database.TreatmentItems.AsNoTracking()
                            join plan in database.TreatmentPlans on item.PlanId equals plan.Id
                            join patient in database.Patients on plan.PatientId equals patient.Id
-                           where profileIds.Contains(item.CatalogId) && item.Status != TreatmentStatus.Declined &&
+                           where (profileIds.Contains(item.CatalogId) || ordered.Contains(item.Id)) && item.Status != TreatmentStatus.Declined &&
                                item.Status != TreatmentStatus.Cancelled
                            select new
                            {
@@ -37,8 +38,10 @@ internal static class ProductionBoard
                                PatientId = patient.Id,
                                PatientName = patient.FirstName + " " + patient.LastName
                            }).ToListAsync(token);
-        var requirements = (await database.FabricationRequirements.AsNoTracking().ToListAsync(token))
-            .ToDictionary(item => item.TreatmentItemId);
+        var allRequirements = await database.FabricationRequirements.AsNoTracking().ToListAsync(token);
+        // The API allows more than one requirement per treatment; the board follows the newest.
+        var requirements = allRequirements.GroupBy(item => item.TreatmentItemId)
+            .ToDictionary(group => group.Key, group => group.MaxBy(item => item.CreatedAt)!);
         var jobs = await database.PrintJobs.AsNoTracking().ToListAsync(token);
         var latest = jobs.GroupBy(job => job.FabricationRequirementId)
             .ToDictionary(group => group.Key, group => group.MaxBy(job => job.AttemptNumber)!);
@@ -54,7 +57,7 @@ internal static class ProductionBoard
         var printerNames = printers.ToDictionary(item => item.Id, item => item.Name);
         var occupied = jobs.Where(job => job.PrinterId.HasValue && job.ActualSetupAt.HasValue && !job.ActualReleaseAt.HasValue)
             .ToDictionary(job => job.PrinterId!.Value);
-        var requirementItems = requirements.Values.ToDictionary(item => item.Id, item => item.TreatmentItemId);
+        var requirementItems = allRequirements.ToDictionary(item => item.Id, item => item.TreatmentItemId);
 
         var cases = new List<object>();
         var labels = new Dictionary<Guid, string>();

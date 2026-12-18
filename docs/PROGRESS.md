@@ -278,3 +278,15 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 | S15 | Today's work list, one-click Reprint, order status tracker, Settings → Appliances, manual production forms marked Advanced. |
 
 **Verification** 41 backend tests, 10 Vitest cases, lint, format, type check, build and 16 Chromium scenarios passed locally. See `AGENT_HANDOFF.md` for the one earlier backend flake and what was not checked.
+
+## S16–S18 — Production board
+
+**Status** Complete locally on `sprint/s16-production-board`. No schema change.
+
+| Sprint | Change |
+| --- | --- |
+| S16 | Read-only board endpoint with office-word stages, computed progress and printer calendar blocks. |
+| S17 | New Production page: chips, printer calendar (day and week), case list, case drawer. Timeline and Recommendations tabs removed. |
+| S18 | One **Schedule waiting cases** button with a plain preview, and optional showcase demo data (27 patients, every stage). |
+
+**Verification** 48 backend tests, 12 Vitest cases, lint, format, type check, build and 16 Chromium scenarios passed locally. The board was checked by eye on a Docker demo with the showcase data.

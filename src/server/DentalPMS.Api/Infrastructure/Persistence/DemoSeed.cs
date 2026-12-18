@@ -61,6 +61,10 @@ public static class DemoSeed
             await WorkflowDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await ProductionDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await ApplianceDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
+            if (services.GetRequiredService<IConfiguration>().GetValue<bool>("Demo:ProductionShowcase"))
+            {
+                await ProductionShowcaseSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
+            }
         }
 
         await transaction.CommitAsync(cancellationToken);

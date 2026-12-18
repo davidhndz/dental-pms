@@ -58,3 +58,11 @@
 - Each appliance has one profile (material, workflow tag, durations, buffer). A workflow tag names a validated combination of indication, material, printer and post-processing, so the optimizer is unchanged.
 - Equipment and materials are synthetic and modelled on SprintRay product families by label only. Durations are placeholders that administrators edit.
 - Reprint reuses the failed attempt's estimates and the same optimizer. If no slot exists the attempt stays queued and says why.
+
+## S16–S18 production board
+
+- Production is organised around the appliance the patient is owed, not around print attempts. One case per treatment item, with a stage in office words. Attempts, requirement versions and workflow tags move into an Advanced section in the case drawer.
+- The calendar shows printers only. Staff and station occupancy appear as text on the case ("Unload by Practice Administrator, 3:10 PM"). A resource grid answered no question the office asks.
+- The Recommendations tab became one button with a plain preview. The optimizer and its apply endpoint are unchanged. The old confirm checkbox was a client-only step and was dropped; the preview and an explicit Schedule button replace it.
+- The board is a read model. Every change still goes through the existing production endpoints, so their rules and tests still apply.
+- Showcase data is demo-only (`PMS_SHOWCASE`, default true in Compose, false in the Chromium stack and in tests) so automated scenarios keep a small, stable seed.

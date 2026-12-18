@@ -16,14 +16,12 @@ import {
   type ProductionSetup,
   type Requirement,
 } from './production-api';
-import { ProductionRecommendations } from './ProductionRecommendations';
-import { ProductionTimeline } from './ProductionTimeline';
+import { ProductionBoard } from './ProductionBoard';
 import { ProductionSetupPanel } from './ProductionSetupPanel';
 import { Choice, field, readForm, type Submit } from './production-form';
 
 export function ProductionPage({ session }: { session: StaffSession }) {
-  const [tab, setTab] = useState('queue');
-  const [focusedRequirement, setFocusedRequirement] = useState<string>();
+  const [tab, setTab] = useState('board');
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: (action: () => Promise<unknown>) => action(),
@@ -63,32 +61,16 @@ export function ProductionPage({ session }: { session: StaffSession }) {
       <div className="page-heading">
         <h1>Production</h1>
       </div>
-      <nav className="workspace-tabs" aria-label="Production views">
-        <button
-          type="button"
-          className={tab === 'queue' ? 'selected' : ''}
-          aria-pressed={tab === 'queue'}
-          onClick={() => setTab('queue')}
-        >
-          Queue
-        </button>
-        <button
-          type="button"
-          className={tab === 'timeline' ? 'selected' : ''}
-          aria-pressed={tab === 'timeline'}
-          onClick={() => setTab('timeline')}
-        >
-          Timeline
-        </button>
-        <button
-          type="button"
-          className={tab === 'recommendations' ? 'selected' : ''}
-          aria-pressed={tab === 'recommendations'}
-          onClick={() => setTab('recommendations')}
-        >
-          Recommendations
-        </button>
-        {admin && (
+      {admin && (
+        <nav className="workspace-tabs" aria-label="Production views">
+          <button
+            type="button"
+            className={tab === 'board' ? 'selected' : ''}
+            aria-pressed={tab === 'board'}
+            onClick={() => setTab('board')}
+          >
+            Board
+          </button>
           <button
             type="button"
             className={tab === 'setup' ? 'selected' : ''}
@@ -97,8 +79,8 @@ export function ProductionPage({ session }: { session: StaffSession }) {
           >
             Equipment and staff
           </button>
-        )}
-      </nav>
+        </nav>
+      )}
       {(setup.isPending || jobs.isPending || requirements.isPending) && (
         <p role="status">Loading production…</p>
       )}
@@ -119,129 +101,14 @@ export function ProductionPage({ session }: { session: StaffSession }) {
         >
           {tab === 'setup' && admin ? (
             <ProductionSetupPanel setup={setup.data} submit={run} />
-          ) : tab === 'recommendations' ? (
-            <ProductionRecommendations openQueue={() => setTab('queue')} />
-          ) : tab === 'timeline' ? (
-            <ProductionTimeline
-              zone={setup.data.timezone}
-              openRequirement={(id) => {
-                setFocusedRequirement(id);
-                setTab('queue');
-                requestAnimationFrame(() => document.getElementById(`production-${id}`)?.focus());
-              }}
-            />
           ) : (
-            <>
-              <TodaysWork
-                jobs={jobs.data}
-                requirements={requirements.data}
-                actor={session.staffId}
-                open={(id) => {
-                  setFocusedRequirement(id);
-                  requestAnimationFrame(() => document.getElementById(`production-${id}`)?.focus());
-                }}
-              />
-              <details className="panel">
-                <summary>Advanced: create fabrication requirement manually</summary>
-                <RequirementForm zone={setup.data.timezone} submit={run} />
-              </details>
-              {requirements.data.length === 0 && <p>No fabrication requirements yet.</p>}
-              {requirements.data.map(
-                ({ requirement, procedureName, toothNumber, patientId, patientName }) => {
-                  const attempts = jobs.data.filter(
-                    ({ job }) => job.fabricationRequirementId === requirement.id,
-                  );
-                  const latest = attempts.reduce<JobRow | undefined>(
-                    (last, row) =>
-                      !last || row.job.attemptNumber > last.job.attemptNumber ? row : last,
-                    undefined,
-                  );
-                  return (
-                    <section
-                      className="panel production-requirement"
-                      key={requirement.id}
-                      id={`production-${requirement.id}`}
-                      tabIndex={focusedRequirement === requirement.id ? -1 : undefined}
-                    >
-                      <h2>
-                        {procedureName}
-                        {toothNumber ? ` · Tooth ${toothNumber}` : ''}
-                      </h2>
-                      <p>
-                        <Link to={`/patients/${patientId}`}>{patientName}</Link> ·{' '}
-                        {requirement.compatibilityTag}
-                        {requirement.requiredBy &&
-                          ` · Due ${displayAppointmentDate(requirement.requiredBy, setup.data.timezone)}`}
-                        {requirement.deliveryAppointmentId && ' · Delivery visit linked'}
-                      </p>
-                      {requirement.inputReadyAt ? (
-                        <p>
-                          Input confirmed{' '}
-                          {displayAppointmentDate(requirement.inputReadyAt, setup.data.timezone)}
-                        </p>
-                      ) : (
-                        <button
-                          className="secondary-button"
-                          onClick={() =>
-                            run(() =>
-                              productionPost(`requirements/${requirement.id}/confirm-input`, {
-                                version: requirement.version,
-                              }),
-                            )
-                          }
-                        >
-                          Confirm input
-                        </button>
-                      )}
-                      <details>
-                        <summary>Edit due time or delivery visit</summary>
-                        <RequirementForm
-                          key={requirement.version}
-                          zone={setup.data.timezone}
-                          submit={run}
-                          requirement={requirement}
-                        />
-                      </details>
-                      {(!latest || ['Failed', 'Cancelled'].includes(latest.job.status)) && (
-                        <details>
-                          <summary>
-                            {latest ? 'Queue replacement attempt' : 'Queue print job'}
-                          </summary>
-                          <form
-                            className="production-form"
-                            onSubmit={(event) => {
-                              const data = readForm(event);
-                              run(() =>
-                                productionPost('jobs', {
-                                  requirementId: requirement.id,
-                                  estimates: readEstimates(data),
-                                }),
-                              );
-                            }}
-                          >
-                            <Estimates />
-                            <button className="primary-button">
-                              {latest ? 'Queue replacement' : 'Queue job'}
-                            </button>
-                          </form>
-                        </details>
-                      )}
-                      {attempts.map((row) => (
-                        <JobCard
-                          key={row.job.version}
-                          row={row}
-                          setup={setup.data!}
-                          tag={requirement.compatibilityTag}
-                          actor={session.staffId}
-                          admin={admin}
-                          submit={run}
-                        />
-                      ))}
-                    </section>
-                  );
-                },
-              )}
-            </>
+            <ProductionBoard
+              session={session}
+              setup={setup.data}
+              jobs={jobs.data}
+              requirements={requirements.data}
+              run={run}
+            />
           )}
         </fieldset>
       )}
@@ -249,7 +116,113 @@ export function ProductionPage({ session }: { session: StaffSession }) {
   );
 }
 
-function RequirementForm({
+export function RequirementPanel({
+  entry,
+  jobs,
+  setup,
+  actor,
+  admin,
+  focused,
+  run,
+}: {
+  entry: {
+    requirement: Requirement;
+    procedureName: string;
+    toothNumber: number | null;
+    patientId: string;
+    patientName: string;
+  };
+  jobs: JobRow[];
+  setup: ProductionSetup;
+  actor: string;
+  admin: boolean;
+  focused: boolean;
+  run: Submit;
+}) {
+  const { requirement, procedureName, toothNumber, patientId, patientName } = entry;
+  const attempts = jobs.filter(({ job }) => job.fabricationRequirementId === requirement.id);
+  const latest = attempts.reduce<JobRow | undefined>(
+    (last, row) => (!last || row.job.attemptNumber > last.job.attemptNumber ? row : last),
+    undefined,
+  );
+  return (
+    <section
+      className="panel production-requirement"
+      key={requirement.id}
+      id={`production-${requirement.id}`}
+      tabIndex={focused ? -1 : undefined}
+    >
+      <h2>
+        {procedureName}
+        {toothNumber ? ` · Tooth ${toothNumber}` : ''}
+      </h2>
+      <p>
+        <Link to={`/patients/${patientId}`}>{patientName}</Link> · {requirement.compatibilityTag}
+        {requirement.requiredBy &&
+          ` · Due ${displayAppointmentDate(requirement.requiredBy, setup.timezone)}`}
+        {requirement.deliveryAppointmentId && ' · Delivery visit linked'}
+      </p>
+      {requirement.inputReadyAt ? (
+        <p>Input confirmed {displayAppointmentDate(requirement.inputReadyAt, setup.timezone)}</p>
+      ) : (
+        <button
+          className="secondary-button"
+          onClick={() =>
+            run(() =>
+              productionPost(`requirements/${requirement.id}/confirm-input`, {
+                version: requirement.version,
+              }),
+            )
+          }
+        >
+          Confirm input
+        </button>
+      )}
+      <details>
+        <summary>Edit due time or delivery visit</summary>
+        <RequirementForm
+          key={requirement.version}
+          zone={setup.timezone}
+          submit={run}
+          requirement={requirement}
+        />
+      </details>
+      {(!latest || ['Failed', 'Cancelled'].includes(latest.job.status)) && (
+        <details>
+          <summary>{latest ? 'Queue replacement attempt' : 'Queue print job'}</summary>
+          <form
+            className="production-form"
+            onSubmit={(event) => {
+              const data = readForm(event);
+              run(() =>
+                productionPost('jobs', {
+                  requirementId: requirement.id,
+                  estimates: readEstimates(data),
+                }),
+              );
+            }}
+          >
+            <Estimates />
+            <button className="primary-button">{latest ? 'Queue replacement' : 'Queue job'}</button>
+          </form>
+        </details>
+      )}
+      {attempts.map((row) => (
+        <JobCard
+          key={row.job.version}
+          row={row}
+          setup={setup}
+          tag={requirement.compatibilityTag}
+          actor={actor}
+          admin={admin}
+          submit={run}
+        />
+      ))}
+    </section>
+  );
+}
+
+export function RequirementForm({
   zone,
   submit,
   requirement,
@@ -355,7 +328,7 @@ function RequirementForm({
   );
 }
 
-function JobCard({
+export function JobCard({
   row,
   setup,
   tag,
@@ -611,63 +584,6 @@ function JobCard({
         </details>
       )}
     </article>
-  );
-}
-
-const nextAction: Record<string, [string, string]> = {
-  Scheduled: ['Setup', 'Start setup'],
-  Setup: ['Setup', 'Start the print'],
-  Printing: ['Unload', 'Confirm the print finished'],
-  AwaitingUnload: ['Unload', 'Unload the printer'],
-  PostProcessing: ['PostProcess', 'Wash and cure'],
-};
-
-/** The physical steps waiting on the signed-in person, in the order the printer needs them. */
-function TodaysWork({
-  jobs,
-  requirements,
-  actor,
-  open,
-}: {
-  jobs: JobRow[];
-  requirements: { requirement: { id: string }; procedureName: string; patientName: string }[];
-  actor: string;
-  open: (requirementId: string) => void;
-}) {
-  const items = jobs
-    .flatMap(({ job, tasks }) => {
-      const next = nextAction[job.status];
-      const mine =
-        next &&
-        tasks.some(
-          (task) => task.type === next[0] && task.staffId === actor && task.status !== 'Cancelled',
-        );
-      const requirement = requirements.find(
-        (item) => item.requirement.id === job.fabricationRequirementId,
-      );
-      return mine && requirement ? [{ job, label: next[1], requirement }] : [];
-    })
-    .sort((a, b) => (a.job.plannedStart ?? '').localeCompare(b.job.plannedStart ?? ''));
-  if (!items.length) return null;
-
-  return (
-    <section className="panel todays-work" aria-label="Today's work">
-      <h2>Today&apos;s work</h2>
-      <ul className="record-list">
-        {items.map(({ job, label, requirement }) => (
-          <li key={job.id}>
-            <strong>{label}</strong> · {requirement.procedureName} · {requirement.patientName}{' '}
-            <button
-              className="text-button"
-              type="button"
-              onClick={() => open(requirement.requirement.id)}
-            >
-              Open
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

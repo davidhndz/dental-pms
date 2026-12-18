@@ -206,3 +206,87 @@ export const generateProposal = () =>
 export const reviewProposal = (id: string, signal: AbortSignal) =>
   getJson(`/production/recommendations/${id}`, proposal, signal);
 export const applyProposal = (id: string) => productionPost(`recommendations/${id}/apply`, {});
+
+const stage = z.enum([
+  'NeedsOrder',
+  'Waiting',
+  'Scheduled',
+  'Printing',
+  'Unloading',
+  'Finishing',
+  'Ready',
+  'Fitted',
+  'Failed',
+]);
+const boardCase = z.object({
+  id: z.string(),
+  requirementId: z.string().nullable(),
+  patientId: z.string(),
+  patientName: z.string(),
+  appliance: z.string(),
+  toothNumber: z.number().nullable(),
+  treatmentStatus: z.string(),
+  stage,
+  progress: z.number(),
+  printer: z.string().nullable(),
+  plannedStart: z.string().nullable(),
+  readyAt: z.string().nullable(),
+  neededBy: z.string().nullable(),
+  fittingStart: z.string().nullable(),
+  fittingId: z.string().nullable(),
+  scanName: z.string().nullable(),
+  risk: z.string().nullable(),
+  attention: z.string().nullable(),
+  jobId: z.string().nullable(),
+  jobVersion: z.string().nullable(),
+  attempt: z.number().nullable(),
+  problem: z.string().nullable(),
+  tag: z.string().nullable(),
+  next: z
+    .object({
+      action: z.string(),
+      label: z.string(),
+      staffId: z.string().nullable(),
+      staffName: z.string().nullable(),
+      when: z.string().nullable(),
+    })
+    .nullable(),
+  steps: z.array(
+    z.object({
+      type: z.string(),
+      staffName: z.string(),
+      station: z.string().nullable(),
+      start: z.string(),
+      end: z.string(),
+      status: z.string(),
+    }),
+  ),
+});
+const board = z.object({
+  now: z.string(),
+  cases: z.array(boardCase),
+  printers: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      active: z.boolean(),
+      blocks: z.array(
+        z.object({
+          caseId: z.string(),
+          label: z.string(),
+          kind: z.string(),
+          start: z.string(),
+          end: z.string(),
+        }),
+      ),
+    }),
+  ),
+});
+
+export type BoardCase = z.infer<typeof boardCase>;
+export type Board = z.infer<typeof board>;
+export type CaseStage = z.infer<typeof stage>;
+
+export function loadBoard(from: string, to: string, signal: AbortSignal) {
+  return getJson(`/production/board?${new URLSearchParams({ from, to })}`, board, signal);
+}

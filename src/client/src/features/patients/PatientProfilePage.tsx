@@ -9,6 +9,7 @@ import { getLedger, usd } from '../billing/ledger-api';
 import { LedgerPanel } from '../billing/LedgerPanel';
 import { ChartPanel, type ChartTreatment } from '../clinical/ChartPanel';
 import { TreatmentPanel } from '../treatments/TreatmentPanel';
+import { ScanPanel } from '../imaging/ScanPanel';
 import {
   AppointmentLink,
   PatientAppointments,
@@ -63,15 +64,18 @@ function PatientOverview({ patient }: { patient: Patient }) {
     | 'Medical history'
     | 'Appointments'
     | 'Dental chart'
+    | '3D scan'
     | 'Treatments'
     | 'Notes'
     | 'Billing'
   >(() =>
-    params.get('tab') === 'billing'
-      ? 'Billing'
-      : params.get('tab') === 'notes'
-        ? 'Notes'
-        : 'Overview',
+    params.get('tab') === 'scan'
+      ? '3D scan'
+      : params.get('tab') === 'billing'
+        ? 'Billing'
+        : params.get('tab') === 'notes'
+          ? 'Notes'
+          : 'Overview',
   );
   const session = useQuery({
     queryKey: STAFF_SESSION_KEY,
@@ -165,6 +169,7 @@ function PatientOverview({ patient }: { patient: Patient }) {
             'Medical history',
             'Appointments',
             'Dental chart',
+            '3D scan',
             'Treatments',
             'Notes',
             'Billing',
@@ -199,6 +204,8 @@ function PatientOverview({ patient }: { patient: Patient }) {
             setTab('Treatments');
           }}
         />
+      ) : tab === '3D scan' ? (
+        <ScanPanel patientId={patient.id} active={patient.active} clinical={clinical} />
       ) : tab === 'Treatments' ? (
         <TreatmentPanel
           patientId={patient.id}

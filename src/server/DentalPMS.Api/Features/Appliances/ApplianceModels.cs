@@ -36,6 +36,9 @@ public sealed class PatientScan
     public long SizeBytes { get; init; }
     public required string Sha256 { get; init; }
     public required byte[] Content { get; init; }
+
+    /// <summary>Which jaw the scan shows, when the uploader says: "upper" or "lower". Optional.</summary>
+    public string? Arch { get; init; }
     public Guid UploadedById { get; init; }
     public DateTimeOffset UploadedAt { get; init; }
 }

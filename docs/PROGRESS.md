@@ -309,3 +309,19 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 **Verification** 73 backend tests, 17 Vitest cases, lint, format, type check, build and 19 Chromium scenarios passed locally.
 
 **Known limits** The drawer does not show a per-case cost breakdown (the Economics tab does). Telemetry is simulated, not read from a device. Real ntfy and Resend delivery was not exercised (it needs the operator's own topic or key). Hosted CI and phone layouts were not run. The booking-time capacity check was not built.
+
+## S27 — 3D scan and chairside case presentation
+
+**Status** Complete locally on `sprint/s27-chairside-3d`. Adds one migration (`AddChairsidePresentation`).
+
+| Area | Change |
+| --- | --- |
+| 3D scan | A **3D scan** tab in the patient workspace shows the patient's STL, PLY or OBJ scan with three.js (lazy-loaded). The doctor presses **Mark finding**, clicks the tooth surface, picks the tooth number, condition and surfaces, and can propose a treatment in the same step. Pins sit on the mesh, follow amended findings, and fly the camera to the tooth. |
+| Options | For each treatment the system builds the choices: printed here (ready and fitting times from the real order planner), outside lab, done in the office, or not now. |
+| Money | Practice fee, a labelled **Demo benefits** estimate (deductible, coverage by category, annual maximum) and in-house payment splits of 3, 6 or 12 months, all plain tested code. |
+| Presentation | The doctor reviews and edits the wording, then opens a full-screen patient view with the scan turning to each pin, option cards and a signature pad. **Accept and book** orders and schedules the print, books the fitting visit and accepts the treatment in one step. |
+| Agent | Wording comes from a fixed template by default. With `PMS_AGENT=anthropic` and a key, Claude writes it through the Anthropic C# SDK's tool runner using read-only tools that see no names or ids. A guard rejects any price, percentage or time the system did not compute, and the template is used instead. Every run is recorded with its steps and token counts. |
+
+**Verification** 89 backend tests (including the real SDK tool loop against a local fake of the Messages API), 25 Vitest cases, lint, format, type check, build and 20 Chromium scenarios passed locally. three.js is only in the viewer's lazy chunk.
+
+**Known limits** No real intraoral scans are in the repository; the Chromium scenario uses a generated cube. Large scans (20 to 50 MB) and tablet touch were not tried. The payment plan is recorded on the presentation, not posted to the ledger. The live Claude path was not run against the real API (no key yet).

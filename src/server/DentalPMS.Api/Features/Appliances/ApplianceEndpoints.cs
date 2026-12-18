@@ -51,11 +51,15 @@ internal static class ApplianceEndpoints
     }
 
     private static async Task<IResult> UploadScanAsync(Guid patientId, string? fileName, HttpContext context,
-        PmsDbContext database, TimeProvider clock, CancellationToken token)
+        PmsDbContext database, TimeProvider clock, CancellationToken token, string? arch = null)
     {
         var name = Path.GetFileName(fileName?.Trim() ?? "");
         if (string.IsNullOrEmpty(name) || name.Length > 200)
             return ApiProblem.Invalid(context, "Provide the scan file name.");
+
+        arch = string.IsNullOrWhiteSpace(arch) ? null : arch.Trim().ToLowerInvariant();
+        if (arch is not (null or "upper" or "lower"))
+            return ApiProblem.Invalid(context, "Arch must be upper or lower.");
 
         if (!await database.Patients.AnyAsync(item => item.Id == patientId && item.Active, token))
             return Results.NotFound();
@@ -87,19 +91,20 @@ internal static class ApplianceEndpoints
             SizeBytes = content.Length,
             Sha256 = Convert.ToHexStringLower(SHA256.HashData(content)),
             Content = content,
+            Arch = arch,
             UploadedById = ApiProblem.ActorId(context),
             UploadedAt = clock.GetUtcNow()
         };
         database.PatientScans.Add(scan);
         await database.SaveChangesAsync(token);
-        return Results.Ok(Summary(scan.Id, scan.FileName, scan.Format, scan.SizeBytes, scan.UploadedAt));
+        return Results.Ok(Summary(scan.Id, scan.FileName, scan.Format, scan.SizeBytes, scan.UploadedAt, scan.Arch));
     }
 
     private static async Task<IResult> ListScansAsync(Guid patientId, PmsDbContext database, CancellationToken token)
     {
         var scans = await database.PatientScans.AsNoTracking().Where(item => item.PatientId == patientId)
             .OrderByDescending(item => item.UploadedAt)
-            .Select(item => new { item.Id, item.FileName, item.Format, item.SizeBytes, item.UploadedAt }).ToListAsync(token);
+            .Select(item => new { item.Id, item.FileName, item.Format, item.SizeBytes, item.UploadedAt, item.Arch }).ToListAsync(token);
         return Results.Ok(scans);
     }
 
@@ -190,8 +195,8 @@ internal static class ApplianceEndpoints
         _ => "Ordered"
     };
 
-    private static object Summary(Guid id, string fileName, string format, long size, DateTimeOffset uploadedAt) =>
-        new { id, fileName, format, sizeBytes = size, uploadedAt };
+    private static object Summary(Guid id, string fileName, string format, long size, DateTimeOffset uploadedAt,
+        string? arch) => new { id, fileName, format, sizeBytes = size, uploadedAt, arch };
 }
 
 internal sealed record UpdateApplianceRequest(Guid Version, string? Material, string? CompatibilityTag, int SetupMinutes,

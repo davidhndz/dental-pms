@@ -42,7 +42,10 @@ internal static class ApplianceMapping
         builder.Entity<PatientScan>(entity =>
         {
             entity.ToTable("patient_scan", table =>
-                table.HasCheckConstraint("ck_patient_scan_size", "size_bytes BETWEEN 1 AND 52428800"));
+            {
+                table.HasCheckConstraint("ck_patient_scan_size", "size_bytes BETWEEN 1 AND 52428800");
+                table.HasCheckConstraint("ck_patient_scan_arch", "arch IS NULL OR arch IN ('upper', 'lower')");
+            });
             entity.Property(item => item.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(item => item.PatientId).HasColumnName("patient_id");
             entity.Property(item => item.FileName).HasColumnName("file_name").HasMaxLength(200);
@@ -50,6 +53,7 @@ internal static class ApplianceMapping
             entity.Property(item => item.SizeBytes).HasColumnName("size_bytes");
             entity.Property(item => item.Sha256).HasColumnName("sha256").HasMaxLength(64);
             entity.Property(item => item.Content).HasColumnName("content");
+            entity.Property(item => item.Arch).HasColumnName("arch").HasMaxLength(8);
             entity.Property(item => item.UploadedById).HasColumnName("uploaded_by_id");
             entity.Property(item => item.UploadedAt).HasColumnName("uploaded_at");
             entity.HasIndex(item => item.PatientId);

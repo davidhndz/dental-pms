@@ -10,6 +10,8 @@ export PMS_SHOWCASE=false
 export PMS_AUTOSTART=false
 export PMS_AUTOREPLAN=false
 export PMS_SIMULATOR=false
+export PMS_AGENT=template
+export PMS_ANTHROPIC_API_KEY=
 
 compose() {
   docker compose --project-directory "$repo" -f "$repo/compose.yaml" -p "$project" "$@"

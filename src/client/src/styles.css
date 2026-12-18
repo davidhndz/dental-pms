@@ -2146,3 +2146,603 @@ td {
   margin: 1rem 0 0;
   font-size: 0.95rem;
 }
+
+/* ---- 3D scan ------------------------------------------------------------------------------------------------- */
+
+.scan-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem);
+  gap: 1.2rem;
+  margin-top: 0.8rem;
+}
+
+@media (max-width: 900px) {
+  .scan-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.scan-main {
+  min-width: 0;
+}
+
+.scan-viewer {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.scan-stage {
+  position: relative;
+  height: clamp(22rem, 56vh, 36rem);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 35%, #ffffff 0, #e9efeb 70%, #dce5df 100%);
+  border: 1px solid #d5e1d9;
+  touch-action: none;
+}
+
+.scan-stage[data-marking] {
+  box-shadow: inset 0 0 0 3px #147664;
+}
+
+.scan-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.scan-loading {
+  height: clamp(22rem, 56vh, 36rem);
+  place-items: center;
+  border-radius: 0.75rem;
+  background: #eef3ef;
+}
+
+.scan-status,
+.scan-hint {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.92);
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.scan-status {
+  top: 50%;
+}
+
+.scan-hint {
+  top: 0.75rem;
+  color: #0f5a4c;
+  font-weight: 600;
+}
+
+.scan-pin-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 1.9rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  border: 2px solid #147664;
+  background: #fff;
+  color: #19322e;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.3;
+  transition: opacity 0.15s;
+  will-change: transform;
+}
+
+.scan-pin-label[data-focused] {
+  background: #19322e;
+  color: #fff;
+}
+
+.scan-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.icon-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid #c4d3ca;
+  border-radius: 0.45rem;
+  background: #fff;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.scan-meta,
+.scan-caption {
+  font-size: 0.82rem;
+}
+
+.scan-side {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.pin-list {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.pin-row {
+  display: flex;
+  gap: 0.6rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #d5e1d9;
+  border-radius: 0.55rem;
+  background: #fff;
+}
+
+.pin-row[aria-pressed='true'] {
+  border-color: #147664;
+  background: #eef7f3;
+}
+
+.pin-row > span:last-child {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.pin-row small {
+  color: #52665f;
+  overflow-wrap: anywhere;
+}
+
+.pin-row .pin-treatment {
+  color: #254c8a;
+}
+
+.pin-dot {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-top: 0.25rem;
+  border-radius: 50%;
+}
+
+.mark-finding {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.compact-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.surface-picks,
+.treatment-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  border: 0;
+  padding: 0;
+}
+
+.surface-picks legend,
+.treatment-picks legend {
+  width: 100%;
+  font-weight: 640;
+  font-size: 0.94rem;
+  margin-bottom: 0.3rem;
+}
+
+.treatment-picks {
+  display: grid;
+  margin-bottom: 0.9rem;
+}
+
+.scan-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.8rem;
+  margin-top: 1.2rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e1e9e4;
+}
+
+.scan-upload .field {
+  flex: 1 1 14rem;
+}
+
+.inline-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.scan-prepare {
+  grid-column: 1 / -1;
+}
+
+/* ---- Presentation: doctor's review --------------------------------------------------------------------------- */
+
+.prepare-presentation {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #c4d3ca;
+  border-radius: 0.75rem;
+  background: #f7faf8;
+}
+
+.draft-review {
+  display: grid;
+  gap: 1rem;
+}
+
+.draft-item {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  border: 1px solid #d5e1d9;
+  border-radius: 0.6rem;
+  background: #fff;
+}
+
+.draft-item header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.draft-options {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.option-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+}
+
+.option-summary[data-available='false'] {
+  color: #6b7c76;
+}
+
+.agent-trace {
+  padding: 0.7rem 0.85rem;
+  border: 1px dashed #9fb4aa;
+  border-radius: 0.55rem;
+  background: #fff;
+  font-size: 0.9rem;
+}
+
+.agent-trace summary {
+  cursor: pointer;
+  font-weight: 620;
+}
+
+.agent-trace ol {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  list-style: decimal;
+}
+
+.compact-list li {
+  padding: 0.45rem 0;
+}
+
+/* ---- Presentation: patient screen ---------------------------------------------------------------------------- */
+
+.present-page {
+  min-height: 100svh;
+  background: #f5f7f3;
+}
+
+.present-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.9rem clamp(1rem, 3vw, 2.2rem);
+  background: #102d2a;
+  color: #f2fbf5;
+}
+
+.present-brand {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.present-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #f2fbf5;
+  font-weight: 600;
+}
+
+.present-message {
+  padding: 3rem;
+  text-align: center;
+}
+
+.present-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(22rem, 1fr);
+  gap: clamp(1rem, 2.5vw, 2rem);
+  padding: clamp(1rem, 2.5vw, 2rem);
+  max-width: 96rem;
+  margin: 0 auto;
+}
+
+@media (max-width: 980px) {
+  .present-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.present-visual {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+}
+
+.present-visual .scan-stage,
+.present-visual .scan-loading {
+  height: clamp(20rem, 62vh, 44rem);
+}
+
+.present-noscan {
+  display: grid;
+  place-items: center;
+  height: 16rem;
+  border-radius: 0.75rem;
+  background: #eef3ef;
+}
+
+.present-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.present-steps button {
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid #c4d3ca;
+  background: #fff;
+  font-weight: 650;
+}
+
+.present-steps button[aria-pressed='true'] {
+  background: #174b41;
+  border-color: #174b41;
+  color: #fff;
+}
+
+.present-content {
+  display: grid;
+  align-content: start;
+  gap: 1.2rem;
+  min-width: 0;
+}
+
+.present-item {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.present-item h1 {
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+  margin: 0;
+}
+
+.present-eyebrow {
+  color: #147664;
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.present-explanation {
+  font-size: 1.18rem;
+  line-height: 1.55;
+}
+
+.present-why {
+  font-size: 1.02rem;
+  color: #3e534c;
+}
+
+.present-outcome {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 650;
+  color: #0f5a4c;
+}
+
+.option-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+  gap: 0.8rem;
+}
+
+.option-card {
+  display: grid;
+  align-content: start;
+  gap: 0.55rem;
+  padding: 0.3rem;
+  border: 2px solid #d5e1d9;
+  border-radius: 0.9rem;
+  background: #fff;
+}
+
+.option-card[data-selected] {
+  border-color: #147664;
+  box-shadow: 0 6px 20px rgb(20 118 100 / 0.14);
+}
+
+.option-card[data-unavailable] {
+  background: #f3f5f4;
+}
+
+.option-choose {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.75rem 0.8rem 0.4rem;
+  text-align: left;
+  border-radius: 0.7rem;
+}
+
+.option-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.option-description {
+  color: #3e534c;
+  font-size: 0.95rem;
+}
+
+.option-ready {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 650;
+  color: #0f5a4c;
+}
+
+.option-fitting,
+.option-note {
+  font-size: 0.88rem;
+  color: #52665f;
+}
+
+.option-price {
+  display: grid;
+  margin-top: 0.3rem;
+}
+
+.option-you-pay {
+  font-size: 1.7rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.option-price-label {
+  font-size: 0.85rem;
+  color: #52665f;
+}
+
+.estimate-lines {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0 0.8rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid #e1e9e4;
+  font-size: 0.84rem;
+}
+
+.estimate-lines div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  color: #52665f;
+}
+
+.option-payments {
+  margin: 0 0.8rem 0.7rem;
+}
+
+.present-summary {
+  padding: 0.9rem 1rem;
+  border-radius: 0.7rem;
+  background: #fff;
+  border: 1px solid #d5e1d9;
+}
+
+.present-caveats {
+  margin-top: 0.5rem;
+  padding-left: 1.1rem;
+  list-style: disc;
+  font-size: 0.86rem;
+  color: #52665f;
+}
+
+.present-sign,
+.present-done {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  border-radius: 0.8rem;
+  background: #fff;
+  border: 1px solid #c4d3ca;
+}
+
+.present-done h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #0f5a4c;
+}
+
+.present-total {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  font-size: 1.05rem;
+}
+
+.present-accept {
+  min-width: 12rem;
+}
+
+.signature-pad canvas {
+  display: block;
+  width: 100%;
+  height: 9rem;
+  border: 1px dashed #71867e;
+  border-radius: 0.55rem;
+  background: #fcfdfc;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.signature-pad canvas[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.signature-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.3rem;
+  font-size: 0.85rem;
+}
+
+@media (min-width: 981px) {
+  .present-visual {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+  }
+}

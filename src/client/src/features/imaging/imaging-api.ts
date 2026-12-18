@@ -1,0 +1,74 @@
+import { z } from 'zod';
+import { ApiError, getJson, post, postFile } from '../../lib/http';
+import { toothCondition, toothSurface } from '../clinical/chart-api';
+
+export const scanSummary = z.object({
+  id: z.uuid(),
+  fileName: z.string(),
+  format: z.string(),
+  sizeBytes: z.number(),
+  uploadedAt: z.string(),
+  arch: z.enum(['upper', 'lower']).nullable().optional(),
+});
+const vector = z.tuple([z.number(), z.number(), z.number()]);
+export const scanMarker = z.object({
+  id: z.uuid(),
+  scanId: z.uuid(),
+  findingId: z.uuid(),
+  toothNumber: z.number(),
+  condition: toothCondition.nullable(),
+  surfaces: z.array(toothSurface),
+  note: z.string().nullable(),
+  resolved: z.boolean(),
+  point: vector,
+  normal: vector,
+  createdAt: z.string(),
+});
+
+export type ScanSummary = z.infer<typeof scanSummary>;
+export type ScanMarker = z.infer<typeof scanMarker>;
+export type Vector3Tuple = z.infer<typeof vector>;
+
+export const imagingKeys = {
+  scans: (patientId: string) => ['scans', patientId],
+  markers: (scanId: string) => ['scan-markers', scanId],
+  bytes: (scanId: string) => ['scan-bytes', scanId],
+};
+
+export function listScans(patientId: string, signal: AbortSignal) {
+  return getJson(`/patients/${patientId}/scans`, z.array(scanSummary), signal);
+}
+
+export function uploadScan(patientId: string, file: File, arch: 'upper' | 'lower' | '') {
+  const query = new URLSearchParams({ fileName: file.name });
+  if (arch) query.set('arch', arch);
+  return postFile(`/patients/${patientId}/scans?${query}`, file, scanSummary);
+}
+
+/** The raw mesh file. Kept out of React Query's JSON path because it can be tens of megabytes. */
+export async function scanBytes(scanId: string, signal: AbortSignal): Promise<ArrayBuffer> {
+  const response = await fetch(`/api/v1/scans/${scanId}`, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal,
+  });
+  if (!response.ok) throw new ApiError(response.status, undefined, 'Unable to load the scan.');
+  return response.arrayBuffer();
+}
+
+export function listMarkers(scanId: string, signal: AbortSignal) {
+  return getJson(`/scans/${scanId}/markers`, z.array(scanMarker), signal);
+}
+
+export async function createMarker(
+  scanId: string,
+  values: { findingId: string; point: Vector3Tuple; normal: Vector3Tuple },
+) {
+  const response = await post(`/scans/${scanId}/markers`, values);
+  return scanMarker.parse(await response.json());
+}
+
+export function formatBytes(bytes: number) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}

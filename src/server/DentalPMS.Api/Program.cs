@@ -6,6 +6,9 @@ using DentalPMS.Api.Features.Clinical;
 using DentalPMS.Api.Features.Dashboard;
 using DentalPMS.Api.Features.Manufacturing;
 using DentalPMS.Api.Features.Economics;
+using DentalPMS.Api.Features.Imaging;
+using DentalPMS.Api.Features.Presentation;
+using DentalPMS.Api.Features.Presentation.Agent;
 using DentalPMS.Api.Features.Materials;
 using DentalPMS.Api.Features.Notifications;
 using DentalPMS.Api.Features.Optimization;
@@ -56,6 +59,10 @@ if (builder.Configuration.GetValue<bool>("Production:AutoReplan")) builder.Servi
 builder.Services.AddScoped<ApplianceOrderPlanner>();
 builder.Services.AddScoped<ApplianceOrderConfirmation>();
 builder.Services.AddScoped<ApplianceReprint>();
+builder.Services.AddScoped<CaseOptionBuilder>();
+builder.Services.AddScoped<PresentationAcceptance>();
+builder.Services.AddScoped<PresentationWriter>();
+builder.Services.AddSingleton<IPresentationModel, ClaudePresentationWriter>();
 builder.Services.AddSingleton<IScheduleOptimizer, ScheduleOptimizer>();
 builder.Services.AddSingleton(new SimulatorControl
 {
@@ -201,9 +208,12 @@ api.MapMaterialEndpoints();
 api.MapEconomicsEndpoints();
 api.MapNotificationEndpoints();
 api.MapScheduleFlowEndpoints();
+api.MapScanMarkerEndpoints();
+api.MapBenefitEndpoints();
+api.MapPresentationEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
-app.MapGet("/health/ready", async (PmsDbContext database, CancellationToken cancellationToken) =>
+app.MapGet("/health/ready", async (PmsDbContext database, IConfiguration configuration, CancellationToken cancellationToken) =>
 {
     if (!await database.Database.CanConnectAsync(cancellationToken) ||
         (await database.Database.GetPendingMigrationsAsync(cancellationToken)).Any())
@@ -211,7 +221,8 @@ app.MapGet("/health/ready", async (PmsDbContext database, CancellationToken canc
         return Results.StatusCode(503);
     }
 
-    return Results.Ok();
+    // Says which writer drafts patient wording; never the key.
+    return Results.Ok(new { agent = PresentationWriter.Mode(configuration) });
 }).AllowAnonymous();
 if (app.Environment.IsDevelopment() || loopbackDemo)
 {

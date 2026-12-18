@@ -44,6 +44,12 @@ services:
       Notifications__Resend__ApiKey: ${PMS_RESEND_API_KEY:-}
       Notifications__Resend__From: ${PMS_RESEND_FROM:-}
       Notifications__Resend__To: ${PMS_RESEND_TO:-}
+      # Chairside presentation wording. "template" needs nothing; "anthropic" uses Claude when a key is set in a local
+      # .env as PMS_ANTHROPIC_API_KEY (never commit it). Without a key the standard wording is used.
+      Agent__Provider: ${PMS_AGENT:-template}
+      Agent__Model: ${PMS_AGENT_MODEL:-claude-sonnet-5-5}
+      Agent__MaxRunsPerDay: ${PMS_AGENT_MAX_RUNS:-50}
+      ANTHROPIC_API_KEY: ${PMS_ANTHROPIC_API_KEY:-}
       Demo__PrinterSimulator: ${PMS_SIMULATOR:-true}
       Demo__SimulatorSpeed: ${PMS_SIM_SPEED:-10}
     volumes:

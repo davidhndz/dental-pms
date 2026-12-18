@@ -29,6 +29,12 @@ const PatientProfilePage = lazy(() =>
   })),
 );
 
+const PatientPresentationPage = lazy(() =>
+  import('../features/presentation/PatientPresentation').then((module) => ({
+    default: module.PatientPresentationPage,
+  })),
+);
+
 const ProductionPage = lazy(() =>
   import('../features/manufacturing/ProductionPage').then((module) => ({
     default: module.ProductionPage,
@@ -100,6 +106,10 @@ export function App() {
             }
           />
         </Route>
+        <Route
+          path="/patients/:id/present/:presentationId"
+          element={session.data ? <PatientPresentationPage /> : <Navigate to="/login" replace />}
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>

@@ -1,3 +1,5 @@
+using DentalPMS.Api.Features.Presentation;
+using DentalPMS.Api.Features.Imaging;
 using DentalPMS.Api.Features.Appliances;
 using DentalPMS.Api.Features.Auth;
 using DentalPMS.Api.Features.Billing;
@@ -61,6 +63,10 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<ResinLot> ResinLots => Set<ResinLot>();
     public DbSet<PrinterEvent> PrinterEvents => Set<PrinterEvent>();
     public DbSet<ProductionTask> ProductionTasks => Set<ProductionTask>();
+    public DbSet<ScanMarker> ScanMarkers => Set<ScanMarker>();
+    public DbSet<PatientBenefitPlan> BenefitPlans => Set<PatientBenefitPlan>();
+    public DbSet<CasePresentation> CasePresentations => Set<CasePresentation>();
+    public DbSet<AgentRun> AgentRuns => Set<AgentRun>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -104,5 +110,8 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         builder.MapNotifications();
         builder.MapEconomics();
         builder.MapScheduleChanges();
+        builder.MapImaging();
+        builder.MapBenefits();
+        builder.MapPresentations();
     }
 }

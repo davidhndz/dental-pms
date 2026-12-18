@@ -1,0 +1,174 @@
+import { useQuery } from '@tanstack/react-query';
+import { RotateCcw, Rotate3d } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { formatBytes, imagingKeys, scanBytes, type Vector3Tuple } from './imaging-api';
+import { conditionColor, type ConditionName } from './scan-math';
+import { createScanScene, type Pick, type ScanScene } from './scan-scene';
+
+export type ViewerMarker = {
+  id: string;
+  point: Vector3Tuple;
+  normal: Vector3Tuple;
+  condition: ConditionName | null;
+  label: string;
+  title: string;
+};
+
+export type ScanViewerProps = {
+  scanId: string;
+  format: 'stl' | 'ply' | 'obj';
+  sizeBytes: number;
+  markers: ViewerMarker[];
+  marking?: boolean;
+  focusId?: string | null;
+  autoRotate?: boolean;
+  className?: string;
+  onPick?: (pick: Pick) => void;
+  onMarkerSelect?: (id: string) => void;
+};
+
+/** A lazily loaded 3D view of one scan. three.js lives only in this chunk. */
+export default function ScanViewer({
+  scanId,
+  format,
+  sizeBytes,
+  markers,
+  marking = false,
+  focusId = null,
+  autoRotate = false,
+  className,
+  onPick,
+  onMarkerSelect,
+}: ScanViewerProps) {
+  const stage = useRef<HTMLDivElement>(null);
+  const scene = useRef<ScanScene | undefined>(undefined);
+  const labels = useRef(new Map<string, HTMLButtonElement>());
+  const [problem, setProblem] = useState<string>();
+  const [triangles, setTriangles] = useState<number>();
+  const [webgl] = useState(hasWebGL);
+  const handlers = useRef({ onPick, onMarkerSelect });
+  useEffect(() => {
+    handlers.current = { onPick, onMarkerSelect };
+  }, [onPick, onMarkerSelect]);
+
+  const bytes = useQuery({
+    queryKey: imagingKeys.bytes(scanId),
+    queryFn: ({ signal }) => scanBytes(scanId, signal),
+    staleTime: Infinity,
+    gcTime: 5 * 60_000,
+  });
+
+  useEffect(() => {
+    const container = stage.current;
+    if (!container || !webgl) return;
+    const created = createScanScene(container);
+    scene.current = created;
+    created.onPick((pick) => handlers.current.onPick?.(pick));
+    created.onMarkerClick((id) => handlers.current.onMarkerSelect?.(id));
+    created.onFrame((positions) => {
+      for (const position of positions) {
+        const element = labels.current.get(position.id);
+        if (!element) continue;
+        element.style.transform = `translate(${position.x}px, ${position.y}px) translate(-50%, -100%)`;
+        element.style.opacity = position.visible ? '1' : '0';
+        element.style.pointerEvents = position.visible ? 'auto' : 'none';
+      }
+    });
+    return () => {
+      created.dispose();
+      scene.current = undefined;
+    };
+  }, [webgl]);
+
+  useEffect(() => {
+    if (!bytes.data || !scene.current) return;
+    try {
+      setTriangles(scene.current.load(bytes.data, format).triangles);
+      setProblem(undefined);
+    } catch {
+      setProblem('This file could not be read as a 3D scan.');
+    }
+  }, [bytes.data, format]);
+
+  useEffect(() => {
+    scene.current?.setMarkers(
+      markers.map((marker) => ({
+        id: marker.id,
+        point: marker.point,
+        normal: marker.normal,
+        color: conditionColor(marker.condition),
+      })),
+    );
+  }, [markers, triangles]);
+
+  useEffect(() => scene.current?.setMarking(marking), [marking]);
+  useEffect(() => scene.current?.setAutoRotate(autoRotate), [autoRotate, triangles]);
+  useEffect(() => {
+    if (triangles !== undefined) scene.current?.focus(focusId);
+  }, [focusId, triangles]);
+
+  return (
+    <div className={`scan-viewer ${className ?? ''}`}>
+      <div ref={stage} className="scan-stage" data-marking={marking || undefined}>
+        {markers.map((marker) => (
+          <button
+            key={marker.id}
+            type="button"
+            className="scan-pin-label"
+            data-focused={marker.id === focusId || undefined}
+            style={{ borderColor: conditionColor(marker.condition), opacity: 0 }}
+            title={marker.title}
+            aria-label={marker.title}
+            ref={(element) => {
+              if (element) labels.current.set(marker.id, element);
+              else labels.current.delete(marker.id);
+            }}
+            onClick={() => onMarkerSelect?.(marker.id)}
+          >
+            {marker.label}
+          </button>
+        ))}
+        {(bytes.isPending || (bytes.data && triangles === undefined && !problem)) && (
+          <p className="scan-status" role="status">
+            Loading scan ({formatBytes(sizeBytes)})…
+          </p>
+        )}
+        {(bytes.isError || problem || !webgl) && (
+          <p className="scan-status error" role="alert">
+            {!webgl
+              ? 'This browser cannot show 3D graphics (WebGL is off).'
+              : (problem ?? 'Unable to download the scan.')}
+          </p>
+        )}
+        {marking && triangles !== undefined && (
+          <p className="scan-hint">Click the tooth surface to place a finding.</p>
+        )}
+      </div>
+      <div className="scan-toolbar" role="toolbar" aria-label="3D view">
+        <button
+          type="button"
+          className="icon-text-button"
+          onClick={() => scene.current?.resetView()}
+        >
+          <RotateCcw size={16} aria-hidden="true" /> Reset view
+        </button>
+        <button type="button" className="icon-text-button" onClick={() => scene.current?.turn()}>
+          <Rotate3d size={16} aria-hidden="true" /> Turn 90°
+        </button>
+        {triangles !== undefined && (
+          <span className="muted scan-meta">
+            {triangles.toLocaleString()} triangles · drag to turn, scroll to zoom
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function hasWebGL() {
+  try {
+    return !!document.createElement('canvas').getContext('webgl2');
+  } catch {
+    return false;
+  }
+}

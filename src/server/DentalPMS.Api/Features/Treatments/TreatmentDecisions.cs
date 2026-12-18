@@ -19,7 +19,7 @@ internal sealed class TreatmentDecisions(PmsDbContext database, ResourceRegistry
             return Results.NotFound();
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         var patient = await PatientEndpoints.LockPatientAsync(patientId.Value, database, resources, cancellationToken);
         if (patient is null || !patient.Active)
         {

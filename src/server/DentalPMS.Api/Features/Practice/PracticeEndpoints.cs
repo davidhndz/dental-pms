@@ -57,7 +57,7 @@ public static class PracticeEndpoints
             return ApiProblem.Invalid(context, "Enter a valid practice name, IANA timezone, contact details and non-overlapping hours.");
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         await database.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT id FROM practice WHERE id = {PracticeProfile.SingletonId} FOR UPDATE", cancellationToken);
         var practice = await database.Practice.SingleOrDefaultAsync(cancellationToken);

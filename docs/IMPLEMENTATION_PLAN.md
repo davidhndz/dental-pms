@@ -380,7 +380,7 @@ For P0/P1/P2: all corresponding SRS gates must pass. Record test evidence and ma
 | A08 | S05, S07 | NOT RUN | — |
 | A09 | S01/S06, S07 | NOT RUN | — |
 | A10 | S07/S11 | NOT RUN | — |
-| B01–B03 | S08–S09 | NOT RUN | — |
-| C01–C02 | S10 | NOT RUN | — |
+| B01–B03 | S08–S09 | PASS locally | PostgreSQL printer conflicts, clinical unload conflict and delayed reservation, and delivery risk with unchanged visit. Chromium verified the production timeline. |
+| C01–C02 | S10 | PASS locally | Deterministic fixture, stale-plan regeneration, concurrent apply, atomic rollback, and Chromium review/approval. |
 
 **First action when authorized:** Start S01 only, report environment and quota observations, execute the bounded sprint, then present the checkpoint. Do not begin now.

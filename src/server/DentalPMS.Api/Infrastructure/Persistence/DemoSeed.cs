@@ -22,7 +22,7 @@ public static class DemoSeed
         var roles = services.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
         var clock = services.GetRequiredService<TimeProvider>();
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         foreach (var account in Accounts)
         {
             if (!await roles.RoleExistsAsync(account.Role))
@@ -59,6 +59,7 @@ public static class DemoSeed
         {
             await SchedulingDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await WorkflowDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
+            await ProductionDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);

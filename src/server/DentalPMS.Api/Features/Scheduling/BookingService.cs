@@ -18,7 +18,7 @@ internal sealed class BookingService(
             return ApiProblem.Invalid(context, "Enter a valid start time, duration, and distinct treatment items.");
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         Appointment? appointment = null;
         var previousReservations = new List<ResourceReservation>();
         if (id is Guid existingId)
@@ -243,7 +243,7 @@ internal sealed class BookingService(
         }
 
         var conflicts = await database.Reservations.Where(item => booking.All.Contains(item.ResourceId) &&
-                item.ReleasedAt == null && item.AppointmentId != excluding && item.StartAt < end && item.EndAt > start)
+                item.ReleasedAt == null && (excluding == null || item.AppointmentId != excluding) && item.StartAt < end && item.EndAt > start)
             .Select(item => item.ResourceId).Distinct().ToListAsync(cancellationToken);
         if (conflicts.Contains(booking.Patient)) return "This patient already has an appointment during that time.";
         if (conflicts.Contains(booking.Provider)) return "This provider already has an appointment during that time.";

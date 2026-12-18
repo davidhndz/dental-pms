@@ -1,3 +1,4 @@
+using DentalPMS.Api.Features.Manufacturing;
 using DentalPMS.Api.Features.Auth;
 using DentalPMS.Api.Features.Patients;
 using DentalPMS.Api.Features.Practice;
@@ -57,7 +58,14 @@ internal static class AppointmentMapping
         builder.Entity<ResourceReservation>(entity =>
         {
             entity.ToTable("resource_reservation", table =>
-                table.HasCheckConstraint("ck_reservation_interval", "end_at > start_at"));
+            {
+                table.HasCheckConstraint("ck_reservation_interval", "end_at > start_at");
+                table.HasCheckConstraint("ck_reservation_one_owner", "num_nonnulls(appointment_id, print_job_id, production_task_id) = 1");
+            });
+            entity.Property(item => item.PrintJobId).HasColumnName("print_job_id");
+            entity.Property(item => item.ProductionTaskId).HasColumnName("production_task_id");
+            entity.HasOne<PrintJob>().WithMany().HasForeignKey(item => item.PrintJobId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ProductionTask>().WithMany().HasForeignKey(item => item.ProductionTaskId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(item => item.Id).HasColumnName("id");
             entity.Property(item => item.ResourceId).HasColumnName("resource_id");
             entity.Property(item => item.AppointmentId).HasColumnName("appointment_id");

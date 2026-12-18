@@ -8,6 +8,8 @@ const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: '.',
+  // The scenarios share one database. Parallel schedule writes invalidate optimizer proposals.
+  workers: 1,
   webServer: {
     command: 'sh ./serve-test-stack.sh',
     url: `${baseURL}/health/ready`,

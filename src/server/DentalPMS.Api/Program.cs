@@ -3,6 +3,8 @@ using DentalPMS.Api.Features.Auth;
 using DentalPMS.Api.Features.Billing;
 using DentalPMS.Api.Features.Clinical;
 using DentalPMS.Api.Features.Dashboard;
+using DentalPMS.Api.Features.Manufacturing;
+using DentalPMS.Api.Features.Optimization;
 using DentalPMS.Api.Features.Patients;
 using DentalPMS.Api.Features.Practice;
 using DentalPMS.Api.Features.Scheduling;
@@ -42,6 +44,10 @@ builder.Services.AddScoped<StaffSessionService>();
 builder.Services.AddScoped<ResourceRegistry>();
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddScoped<SlotFinder>();
+builder.Services.AddScoped<ProductionJobs>();
+builder.Services.AddScoped<PlanningSnapshot>();
+builder.Services.AddSingleton<IScheduleOptimizer, ScheduleOptimizer>();
+builder.Services.AddMemoryCache();
 builder.Services.AddScoped<VisitService>();
 builder.Services.AddScoped<TreatmentBooking>();
 builder.Services.AddScoped<TreatmentDecisions>();
@@ -169,6 +175,8 @@ api.MapTreatmentEndpoints();
 api.MapProcedureCompletion();
 api.MapLedgerEndpoints();
 api.MapDashboard();
+api.MapProductionEndpoints();
+api.MapRecommendations();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();
 app.MapGet("/health/ready", async (PmsDbContext database, CancellationToken cancellationToken) =>

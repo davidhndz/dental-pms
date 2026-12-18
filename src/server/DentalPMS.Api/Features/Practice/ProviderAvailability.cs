@@ -26,7 +26,7 @@ internal static class ProviderAvailability
             return ApiProblem.Invalid(context, "Enter non-overlapping working hours and valid unavailable periods with explicit UTC offsets.");
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         await database.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT id FROM practice WHERE id = {PracticeProfile.SingletonId} FOR SHARE", cancellationToken);
         await resources.LockAsync(id, cancellationToken);

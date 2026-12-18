@@ -89,7 +89,7 @@ internal static class PatientEndpoints
         Guid id, PatientRequest request, HttpContext context, PmsDbContext database, ResourceRegistry resources,
         TimeProvider clock, CancellationToken cancellationToken)
     {
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         var patient = await LockPatientAsync(id, database, resources, cancellationToken);
         if (patient is null)
         {
@@ -119,7 +119,7 @@ internal static class PatientEndpoints
         Guid id, PatientDeactivateRequest request, HttpContext context, PmsDbContext database,
         ResourceRegistry resources, TimeProvider clock, CancellationToken cancellationToken)
     {
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         var patient = await LockPatientAsync(id, database, resources, cancellationToken);
         if (patient is null)
         {

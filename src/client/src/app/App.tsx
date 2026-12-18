@@ -29,6 +29,12 @@ const PatientProfilePage = lazy(() =>
   })),
 );
 
+const ProductionPage = lazy(() =>
+  import('../features/manufacturing/ProductionPage').then((module) => ({
+    default: module.ProductionPage,
+  })),
+);
+
 export function App() {
   const session = useQuery({
     queryKey: STAFF_SESSION_KEY,
@@ -80,6 +86,9 @@ export function App() {
           <Route path="patients/:id/edit" element={<PatientProfilePage edit />} />
           <Route path="schedule" element={<SchedulePage />} />
           <Route path="treatments" element={<TreatmentWorklistPage />} />
+          {session.data && (
+            <Route path="production" element={<ProductionPage session={session.data} />} />
+          )}
           <Route
             path="settings"
             element={

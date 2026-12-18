@@ -47,18 +47,20 @@ public sealed class PmsTestHost : IAsyncLifetime
         await _postgres.DisposeAsync();
     }
 
-    public HttpClient CreateClient()
+    public HttpClient CreateClient(TimeProvider? clock = null)
     {
-        return Factory.CreateClient(new WebApplicationFactoryClientOptions
+        var factory = clock is null ? Factory : Factory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton(clock)));
+        return factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = new Uri("https://localhost"),
             AllowAutoRedirect = false
         });
     }
 
-    public async Task<HttpClient> SignInAsAsync(string username)
+    public async Task<HttpClient> SignInAsAsync(string username, TimeProvider? clock = null)
     {
-        var client = CreateClient();
+        var client = CreateClient(clock);
         using var login = await SignInAsync(client, username);
         login.EnsureSuccessStatusCode();
         return client;

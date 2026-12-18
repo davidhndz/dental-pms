@@ -34,6 +34,7 @@ export function StaffShell({ session }: { session: StaffSession }) {
           <NavLink to="/patients">Patients</NavLink>
           <NavLink to="/schedule">Schedule</NavLink>
           <NavLink to="/treatments">Treatments</NavLink>
+          <NavLink to="/production">Production</NavLink>
           {session.roles.includes('Administrator') && <NavLink to="/settings">Settings</NavLink>}
         </nav>
         <div className="session-controls">

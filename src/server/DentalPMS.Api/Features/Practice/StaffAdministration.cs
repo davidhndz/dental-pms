@@ -52,7 +52,7 @@ internal static class StaffAdministration
 
         var actor = ApiProblem.ActorId(context);
         var now = clock.GetUtcNow();
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         StaffMember staff;
         SchedulableResource resource;
         ApplicationUser user;

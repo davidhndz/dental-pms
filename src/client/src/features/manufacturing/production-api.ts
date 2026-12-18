@@ -1,0 +1,208 @@
+import { z } from 'zod';
+import { getJson, post, writeJson } from '../../lib/http';
+
+const taskType = z.enum(['Setup', 'Unload', 'PostProcess']);
+const equipment = z.object({
+  id: z.string(),
+  resourceId: z.string(),
+  name: z.string(),
+  active: z.boolean(),
+});
+const setup = z.object({
+  printers: z.array(equipment.extend({ compatibilityTags: z.array(z.string()) })),
+  stations: z.array(equipment),
+  staff: z.array(equipment.omit({ active: true })),
+  qualifications: z.array(
+    z.object({ staffId: z.string(), taskType, compatibilityTag: z.string() }),
+  ),
+  hours: z.array(
+    z.object({
+      resourceId: z.string(),
+      dayOfWeek: z.string(),
+      localStart: z.string(),
+      localEnd: z.string(),
+    }),
+  ),
+  unavailable: z.array(
+    z.object({
+      id: z.string(),
+      resourceId: z.string(),
+      startAt: z.string(),
+      endAt: z.string(),
+      reason: z.string(),
+    }),
+  ),
+  timezone: z.string(),
+});
+const requirement = z.object({
+  id: z.string(),
+  treatmentItemId: z.string(),
+  version: z.string(),
+  deliveryAppointmentId: z.string().nullable(),
+  requiredBy: z.string().nullable(),
+  inputReadyAt: z.string().nullable(),
+  compatibilityTag: z.string(),
+});
+const treatment = z.object({
+  procedureName: z.string(),
+  toothNumber: z.number().nullable(),
+  patientId: z.string(),
+  patientName: z.string(),
+});
+const job = z.object({
+  id: z.string(),
+  version: z.string(),
+  fabricationRequirementId: z.string(),
+  attemptNumber: z.number(),
+  status: z.enum([
+    'Queued',
+    'Scheduled',
+    'Setup',
+    'Printing',
+    'AwaitingUnload',
+    'PostProcessing',
+    'Ready',
+    'Failed',
+    'Cancelled',
+  ]),
+  printerId: z.string().nullable(),
+  setupMinutes: z.number(),
+  printMinutes: z.number(),
+  unloadMinutes: z.number(),
+  postProcessMinutes: z.number(),
+  plannedStart: z.string().nullable(),
+  predictedReadyAt: z.string().nullable(),
+  actualSetupAt: z.string().nullable(),
+  actualReleaseAt: z.string().nullable(),
+  actualReadyAt: z.string().nullable(),
+  outcomeReason: z.string().nullable(),
+});
+const jobRow = z.object({
+  job,
+  tasks: z.array(
+    z.object({
+      id: z.string(),
+      type: taskType,
+      staffId: z.string(),
+      stationId: z.string().nullable(),
+      status: z.string(),
+      plannedStart: z.string(),
+      plannedEnd: z.string(),
+      actualStart: z.string().nullable(),
+      actualEnd: z.string().nullable(),
+    }),
+  ),
+});
+
+export type ProductionSetup = z.infer<typeof setup>;
+export type JobRow = z.infer<typeof jobRow>;
+export type Requirement = z.infer<typeof requirement>;
+export const productionKey = ['production'];
+
+export const loadSetup = (signal: AbortSignal) => getJson('/production/setup', setup, signal);
+export const loadJobs = (signal: AbortSignal) =>
+  getJson('/production/jobs', z.array(jobRow), signal);
+export const loadRequirements = (signal: AbortSignal) =>
+  getJson('/production/requirements', z.array(treatment.extend({ requirement })), signal);
+export const loadTreatments = (signal: AbortSignal) =>
+  getJson('/production/links', z.array(treatment.extend({ id: z.string() })), signal);
+export const loadVisits = (id: string, signal: AbortSignal) =>
+  getJson(
+    `/production/links?treatmentId=${id}`,
+    z.array(z.object({ id: z.string(), scheduledStart: z.string() })),
+    signal,
+  );
+export const productionPost = (path: string, body: object) => post(`/production/${path}`, body);
+export const productionPut = (path: string, body: object) =>
+  writeJson(`/production/${path}`, 'PUT', body, z.unknown());
+
+const timeline = z.object({
+  now: z.string(),
+  resources: z.array(z.object({ resourceId: z.string(), name: z.string(), kind: z.string() })),
+  blocks: z.array(
+    z.object({
+      resourceId: z.string(),
+      jobId: z.string().nullable(),
+      kind: z.string(),
+      label: z.string(),
+      start: z.string(),
+      end: z.string(),
+    }),
+  ),
+  milestones: z.array(
+    z.object({
+      requirementId: z.string(),
+      jobId: z.string().nullable(),
+      patientId: z.string(),
+      visitId: z.string().nullable(),
+      visitStart: z.string().nullable(),
+      procedureName: z.string(),
+      deadline: z.string().nullable(),
+      predictedReady: z.string().nullable(),
+      actualReady: z.string().nullable(),
+      risk: z.string().nullable(),
+    }),
+  ),
+  alerts: z.array(
+    z.object({
+      id: z.string(),
+      fabricationRequirementId: z.string(),
+      attemptNumber: z.number(),
+      status: z.string(),
+      reason: z.string(),
+    }),
+  ),
+});
+
+export function loadTimeline(from: string, to: string, signal: AbortSignal) {
+  return getJson(`/production/timeline?${new URLSearchParams({ from, to })}`, timeline, signal);
+}
+
+const proposal = z.object({
+  id: z.string(),
+  expiresAt: z.string(),
+  from: z.string(),
+  to: z.string(),
+  timezone: z.string(),
+  result: z.object({
+    plans: z.array(
+      z.object({
+        jobId: z.string(),
+        label: z.string(),
+        printerName: z.string(),
+        setupStaffName: z.string(),
+        unloadStaffName: z.string(),
+        postProcessStaffName: z.string(),
+        stationName: z.string(),
+        start: z.string(),
+        setupEnd: z.string(),
+        printEnd: z.string(),
+        unloadStart: z.string(),
+        release: z.string(),
+        postProcessStart: z.string(),
+        ready: z.string(),
+        deadline: z.string().nullable(),
+        slackMinutes: z.number().nullable(),
+        printMinutes: z.number(),
+        waitingMinutes: z.number(),
+        occupiedMinutes: z.number(),
+        comparedCandidates: z.number(),
+      }),
+    ),
+    unresolved: z.array(z.object({ jobId: z.string(), label: z.string(), reason: z.string() })),
+  }),
+  printers: z.array(
+    z.object({
+      name: z.string(),
+      availableMinutes: z.number(),
+      occupiedMinutes: z.number(),
+      occupationRatio: z.number().nullable(),
+    }),
+  ),
+});
+
+export const generateProposal = () =>
+  writeJson('/production/recommendations', 'POST', {}, proposal);
+export const reviewProposal = (id: string, signal: AbortSignal) =>
+  getJson(`/production/recommendations/${id}`, proposal, signal);
+export const applyProposal = (id: string) => productionPost(`recommendations/${id}/apply`, {});

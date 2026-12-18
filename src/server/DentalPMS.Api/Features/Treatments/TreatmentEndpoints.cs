@@ -96,7 +96,7 @@ internal static class TreatmentEndpoints
             return Denied(context);
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         var patient = await PatientEndpoints.LockPatientAsync(request.PatientId, database, resources, cancellationToken);
         if (patient is null)
         {
@@ -131,7 +131,7 @@ internal static class TreatmentEndpoints
             return Results.NotFound();
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         var patient = await PatientEndpoints.LockPatientAsync(plan.PatientId, database, resources, cancellationToken);
         if (patient is null || !patient.Active)
         {

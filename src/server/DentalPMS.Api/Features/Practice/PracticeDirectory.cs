@@ -35,7 +35,7 @@ internal static class PracticeDirectory
             return ApiProblem.Invalid(context, "Enter a provider display name.");
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         var resourceId = await database.Staff.Where(staff => staff.Id == request.StaffId)
             .Select(staff => (Guid?)staff.ResourceId).SingleOrDefaultAsync(cancellationToken);
         if (resourceId is null)
@@ -80,7 +80,7 @@ internal static class PracticeDirectory
             return ApiProblem.Invalid(context, "Enter a provider display name.");
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         var resourceId = await database.Providers.Where(provider => provider.Id == id)
             .Select(provider => (Guid?)provider.Staff.ResourceId).SingleOrDefaultAsync(cancellationToken);
         if (resourceId is null)
@@ -154,7 +154,7 @@ internal static class PracticeDirectory
             return ApiProblem.Invalid(context, "Enter an operatory name.");
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         var resourceId = await database.Operatories.Where(room => room.Id == id)
             .Select(room => (Guid?)room.ResourceId).SingleOrDefaultAsync(cancellationToken);
         if (resourceId is null)

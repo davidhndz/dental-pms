@@ -869,3 +869,119 @@ td {
     padding-inline: 0;
   }
 }
+
+.production-workspace {
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 1rem 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.production-workspace .panel {
+  padding: 1rem;
+}
+
+.production-workspace summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.production-workspace details {
+  margin-block: 0.75rem;
+}
+
+.production-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: end;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+}
+
+.production-form label,
+.production-attempt label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.production-form .production-checkbox {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+}
+
+.production-attempt {
+  margin-top: 1rem;
+  border-top: 1px solid #dce6e1;
+  padding-block: 0.75rem;
+}
+
+.production-timeline {
+  overflow-x: auto;
+  border: 1px solid #dce6e1;
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.production-timeline > section {
+  min-width: 52rem;
+}
+
+.production-timeline-axis,
+.production-timeline-grid {
+  display: grid;
+  gap: 0.2rem 0;
+}
+
+.production-timeline-axis {
+  font-size: 0.85rem;
+}
+
+.production-timeline-resource {
+  border-top: 1px solid #dce6e1;
+  padding-block: 0.5rem;
+}
+
+.production-timeline-block {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.75rem;
+  background: #e2efe9;
+  color: #173d33;
+  border-left: 3px solid #46917c;
+  padding-inline: 0.25rem;
+}
+
+.production-timeline-block.actual {
+  background: #dce9f9;
+  color: #203a61;
+  border-left-color: #577fae;
+}
+
+.production-timeline-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding: 0;
+  margin: 0.25rem 0 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.production-recommendation-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+  margin-block: 0.5rem;
+}
+
+.production-recommendation-details dt {
+  font-weight: 600;
+}
+
+.production-recommendation-details dd {
+  margin: 0;
+}

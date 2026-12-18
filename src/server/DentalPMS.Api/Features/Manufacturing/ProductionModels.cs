@@ -1,0 +1,79 @@
+using DentalPMS.Api.Shared;
+
+namespace DentalPMS.Api.Features.Manufacturing;
+
+public sealed class Printer
+{
+    public Guid Id { get; init; }
+    public Guid ResourceId { get; init; }
+    public required string Name { get; set; }
+    public string[] CompatibilityTags { get; set; } = [];
+    public bool Active { get; set; } = true;
+}
+
+public sealed class PostProcessingStation
+{
+    public Guid Id { get; init; }
+    public Guid ResourceId { get; init; }
+    public required string Name { get; set; }
+    public bool Active { get; set; } = true;
+}
+
+public sealed class StaffQualification
+{
+    public Guid StaffId { get; init; }
+    public ProductionTaskType TaskType { get; init; }
+    public required string CompatibilityTag { get; init; }
+}
+
+public sealed class FabricationRequirement : VersionedRecord
+{
+    public Guid Id { get; init; }
+    public Guid TreatmentItemId { get; init; }
+    public Guid? DeliveryAppointmentId { get; set; }
+    public DateTimeOffset? RequiredBy { get; set; }
+    public DateTimeOffset? InputReadyAt { get; set; }
+    public Guid? InputReadyById { get; set; }
+    public required string CompatibilityTag { get; init; }
+}
+
+public sealed class PrintJob : VersionedRecord
+{
+    public Guid Id { get; init; }
+    public Guid FabricationRequirementId { get; init; }
+    public int AttemptNumber { get; init; }
+    public PrintJobStatus Status { get; set; }
+    public Guid? PrinterId { get; set; }
+    public int SetupMinutes { get; set; }
+    public int PrintMinutes { get; set; }
+    public int UnloadMinutes { get; set; }
+    public int PostProcessMinutes { get; set; }
+    public DateTimeOffset? PlannedStart { get; set; }
+    public DateTimeOffset? PredictedReadyAt { get; set; }
+    public DateTimeOffset? ActualSetupAt { get; set; }
+    public DateTimeOffset? ActualPrintAt { get; set; }
+    public DateTimeOffset? ActualPrintEndAt { get; set; }
+    public DateTimeOffset? ActualReleaseAt { get; set; }
+    public DateTimeOffset? ActualReadyAt { get; set; }
+    public string? OutcomeReason { get; set; }
+}
+
+public sealed class ProductionTask
+{
+    public Guid Id { get; init; }
+    public Guid PrintJobId { get; init; }
+    public ProductionTaskType Type { get; init; }
+    public Guid StaffId { get; init; }
+    public Guid? StationId { get; init; }
+    public DateTimeOffset PlannedStart { get; init; }
+    public DateTimeOffset PlannedEnd { get; init; }
+    public DateTimeOffset? ActualStart { get; set; }
+    public DateTimeOffset? ActualEnd { get; set; }
+    public ProductionTaskStatus Status { get; set; }
+}
+
+public enum ProductionTaskType { Setup, Unload, PostProcess }
+
+public enum ProductionTaskStatus { Planned, InProgress, Completed, Cancelled }
+
+public enum PrintJobStatus { Queued, Scheduled, Setup, Printing, AwaitingUnload, PostProcessing, Ready, Failed, Cancelled }

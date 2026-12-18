@@ -32,7 +32,7 @@ internal sealed class ProcedureCompletion(PmsDbContext database, BookingService 
 
         var fingerprint = RequestIdentity.Fingerprint(request);
         var actor = ApiProblem.ActorId(context);
-        await using var transaction = await database.Database.BeginTransactionAsync(token);
+        await using var transaction = await database.BeginSchedulingWriteAsync(token);
         await RequestIdentity.LockAsync(database, "procedure", request.RequestId, token);
         var appointment = await bookings.LockAppointmentAsync(request.AppointmentId, token);
         if (appointment is null)

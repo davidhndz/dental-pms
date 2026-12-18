@@ -23,7 +23,7 @@ internal sealed class VisitService(PmsDbContext database, ResourceRegistry resou
             return ApiProblem.Result(context, 403, "Only the assigned clinical provider can start or complete this visit.", "ACCESS_DENIED");
         }
 
-        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await using var transaction = await database.BeginSchedulingWriteAsync(cancellationToken);
         var appointment = await bookings.LockAppointmentAsync(id, cancellationToken);
         if (appointment is null)
         {

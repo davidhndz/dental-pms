@@ -200,3 +200,53 @@ The search is a read-only suggestion built from the same rules as booking: pract
 - Still deferred: a ghost block while booking and keyboard shortcuts.
 
 Model and effort: Sonnet 5.5 at the session default. The search only reads data, so no escalation was needed. Usage telemetry is unknown.
+
+## S08 — P1 manufacturing foundations
+
+David approved S08 after the S07 review. The **Production** workspace supports printer and station setup, staff qualifications and resource availability, fabrication requirements linked to accepted treatments and optional delivery visits, estimates, scheduling, and operator-confirmed job actions.
+
+- A production plan reserves the printer through unload, staff during each active task, and the station during post-processing. These reservations share PostgreSQL’s overlap constraint with appointments.
+- Failed and cancelled attempts remain in the queue history. A partial unique index prevents a second attempt from occupying the printer until an authorized operator records physical release. Readiness requires explicit input, setup, print, unload, and post-processing confirmations.
+- The demo seeds two printers, one finishing station, and a queued attempt linked to Iris Wells’s accepted night guard and delivery visit.
+- S09 owns coordinated timeline and delivery-risk reporting. B01–B03 remain pending.
+
+**Verification** 30 PostgreSQL integration tests passed, including an S07 schema round trip with an existing appointment and all three reservations, occupied printer uniqueness, the failed-attempt replacement workflow, and invalid transition handling. The 13 existing Chromium scenarios and the new production scenario passed in separate runs. Frontend lint, formatting, type check, production build and 10 Vitest tests passed. Hosted CI and tablet layouts remain unverified.
+
+## S09 — P1 coordinated scheduling and risk
+
+The production timeline displays clinical bookings, planned and actual printer intervals, staff touch tasks, and station use. The queue plan accepts an optional unload start after print completion and keeps the printer reserved through unload. The timeline uses the earlier of the applicable due time and linked visit start, and displays predicted and actual readiness. Production changes do not update the visit.
+
+| Gate | Result | Evidence |
+| --- | --- | --- |
+| B01 | PASS locally | PostgreSQL rejected a second overlapping printer plan, and a failed attempt continued to prevent physical setup of its replacement until release. |
+| B02 | PASS locally | A clinical booking prevented immediate unload. A later unload passed, the printer stayed reserved across the wait, and the finishing station was reserved separately. |
+| B03 | PASS locally | The timeline reported predicted readiness after the deadline. The linked visit start and version matched before and after. |
+
+Verification covered 30 PostgreSQL tests, 14 Chromium scenarios, 10 Vitest tests, frontend lint, formatting, and the production build. Hosted CI and tablet layouts have not been verified. P2 requires David’s approval.
+
+## S10 — P2 deterministic optimizer
+
+The **Production → Recommendations** view compares slots for queued, input-ready attempts across a seven-day horizon. The optimizer orders by deadline, checks setup starts every five minutes, and compares feasible plans by lateness, printer wait, readiness, and stable IDs. It accounts for booked staff, printer and station time, and adds each selected plan to the working snapshot before evaluating the next job. It stops after five seconds and explains jobs left unresolved. Physically occupied printers stay out of recommendations until released.
+
+Proposals are bound to the generating staff member and expire after ten minutes. A repeatable-read snapshot captures the planning revision. Apply locks that revision before resource locks and uses the same validation and reservation writes as manual scheduling. Any stale or failed assignment rolls back the batch. The prototype serializes planning writes through the singleton revision, and proposals are held in memory for the current process.
+
+| Gate | Result | Evidence |
+| --- | --- | --- |
+| C01 | PASS locally | Deterministic fixture produced the same order and assignments with reordered inputs. It checked deadlines, qualifications, reserved printer occupation, and delayed unload and finishing. Chromium verified explicit approval and scheduling. |
+| C02 | PASS locally | A staff exception invalidated the original proposal and changed the regenerated plan. A forced second-job conflict rolled back the first assignment and all reservations. Two concurrent approvals produced one committed batch and one stale response. |
+
+Verification covered 32 backend tests, including 31 PostgreSQL integration tests and one pure optimizer test, 15 Chromium scenarios, 10 Vitest tests, frontend lint, formatting, and production build. Hosted CI and tablet layouts remain unverified.
+
+## S11 — Release candidate verification
+
+Selected S10 with the full P0, P1, and P2 scope. S11 updated release documentation, normalized the new migration source encoding, and made the shared-database Chromium suite run serially so background test writes cannot invalidate another scenario’s optimizer proposal.
+
+| Check | Evidence |
+| --- | --- |
+| Clean startup and persistence | Started a fresh disposable Compose stack from the packaged source tree and verified all four demo accounts and readiness. After creating a synthetic patient, stopped and recreated the stack with the same named volumes. Database fingerprints matched across 13 domain and scheduling tables. The original staff session and newly registered patient remained accessible after migration and reseed. |
+| Walkthrough | Chromium covered registration, booking, check-in, charting, accepted treatment, signed SOAP and addenda, posted charges, payment and checkout, dashboard reporting, production planning, and explicit optimizer approval. The PostgreSQL manufacturing scenarios covered delayed unload and delivery risk. |
+| Backend | Locked restore, full formatting verification, warning-free Release build, and 32 backend tests passed from the clean source tree. |
+| Frontend | Locked install, lint, formatting, 10 Vitest cases, type check, and production build passed. All 15 Chromium scenarios passed from the clean tree. |
+| Source handoff | The ZIP contains application source, lockfiles, migrations, tests, workflow configuration, and documentation. It excludes local data and keys, installed dependencies, build and test outputs, unrelated experiments, and unpublished planning files. |
+
+Hosted CI and tablet layouts remain unverified. The two S07 availability-finder issues remain documented in the README. The archive is prepared for local handoff.

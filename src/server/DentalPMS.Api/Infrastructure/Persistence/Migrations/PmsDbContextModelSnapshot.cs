@@ -478,6 +478,341 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("clinical_note_addendum", (string)null);
                 });
 
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.FabricationRequirement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CompatibilityTag")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("compatibility_tag");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid?>("DeliveryAppointmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("delivery_appointment_id");
+
+                    b.Property<DateTimeOffset?>("InputReadyAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("input_ready_at");
+
+                    b.Property<Guid?>("InputReadyById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("input_ready_by_id");
+
+                    b.Property<DateTimeOffset?>("RequiredBy")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("required_by");
+
+                    b.Property<Guid>("TreatmentItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("treatment_item_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_id");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("version")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DeliveryAppointmentId");
+
+                    b.HasIndex("InputReadyById");
+
+                    b.HasIndex("TreatmentItemId");
+
+                    b.HasIndex("UpdatedById");
+
+                    b.ToTable("fabrication_requirement", (string)null);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.PostProcessingStation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResourceId")
+                        .IsUnique();
+
+                    b.ToTable("post_processing_station", (string)null);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.PrintJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ActualPrintAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actual_print_at");
+
+                    b.Property<DateTimeOffset?>("ActualPrintEndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actual_print_end_at");
+
+                    b.Property<DateTimeOffset?>("ActualReadyAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actual_ready_at");
+
+                    b.Property<DateTimeOffset?>("ActualReleaseAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actual_release_at");
+
+                    b.Property<DateTimeOffset?>("ActualSetupAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actual_setup_at");
+
+                    b.Property<int>("AttemptNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_number");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<Guid>("FabricationRequirementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fabrication_requirement_id");
+
+                    b.Property<string>("OutcomeReason")
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)")
+                        .HasColumnName("outcome_reason");
+
+                    b.Property<DateTimeOffset?>("PlannedStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("planned_start");
+
+                    b.Property<int>("PostProcessMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("post_process_minutes");
+
+                    b.Property<DateTimeOffset?>("PredictedReadyAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("predicted_ready_at");
+
+                    b.Property<int>("PrintMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("print_minutes");
+
+                    b.Property<Guid?>("PrinterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("printer_id");
+
+                    b.Property<int>("SetupMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("setup_minutes");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("UnloadMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("unload_minutes");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_id");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("version")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("PrinterId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_print_job_occupied_printer")
+                        .HasFilter("actual_setup_at IS NOT NULL AND actual_release_at IS NULL");
+
+                    b.HasIndex("UpdatedById");
+
+                    b.HasIndex("FabricationRequirementId", "AttemptNumber")
+                        .IsUnique();
+
+                    b.ToTable("print_job", (string)null);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.Printer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.PrimitiveCollection<string[]>("CompatibilityTags")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("compatibility_tags");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResourceId")
+                        .IsUnique();
+
+                    b.ToTable("printer", (string)null);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.ProductionTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ActualEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actual_end");
+
+                    b.Property<DateTimeOffset?>("ActualStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actual_start");
+
+                    b.Property<DateTimeOffset>("PlannedEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("planned_end");
+
+                    b.Property<DateTimeOffset>("PlannedStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("planned_start");
+
+                    b.Property<Guid>("PrintJobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("print_job_id");
+
+                    b.Property<Guid>("StaffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("staff_id");
+
+                    b.Property<Guid?>("StationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PrintJobId");
+
+                    b.HasIndex("StaffId");
+
+                    b.HasIndex("StationId");
+
+                    b.ToTable("production_task", (string)null);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.StaffQualification", b =>
+                {
+                    b.Property<Guid>("StaffId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("staff_id");
+
+                    b.Property<string>("TaskType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("task_type");
+
+                    b.Property<string>("CompatibilityTag")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("compatibility_tag");
+
+                    b.HasKey("StaffId", "TaskType", "CompatibilityTag");
+
+                    b.ToTable("staff_qualification", (string)null);
+                });
+
             modelBuilder.Entity("DentalPMS.Api.Features.Patients.MedicalHistoryEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1134,13 +1469,21 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("AppointmentId")
+                    b.Property<Guid?>("AppointmentId")
                         .HasColumnType("uuid")
                         .HasColumnName("appointment_id");
 
                     b.Property<DateTimeOffset>("EndAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("end_at");
+
+                    b.Property<Guid?>("PrintJobId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("print_job_id");
+
+                    b.Property<Guid?>("ProductionTaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("production_task_id");
 
                     b.Property<DateTimeOffset?>("ReleasedAt")
                         .HasColumnType("timestamp with time zone")
@@ -1158,11 +1501,17 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("AppointmentId");
 
+                    b.HasIndex("PrintJobId");
+
+                    b.HasIndex("ProductionTaskId");
+
                     b.HasIndex("ResourceId");
 
                     b.ToTable("resource_reservation", null, t =>
                         {
                             t.HasCheckConstraint("ck_reservation_interval", "end_at > start_at");
+
+                            t.HasCheckConstraint("ck_reservation_one_owner", "num_nonnulls(appointment_id, print_job_id, production_task_id) = 1");
                         });
                 });
 
@@ -1653,7 +2002,7 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("schedulable_resource", null, t =>
                         {
-                            t.HasCheckConstraint("ck_schedulable_resource_type", "type IN ('Staff', 'Patient', 'Operatory')");
+                            t.HasCheckConstraint("ck_schedulable_resource_type", "type IN ('Staff', 'Patient', 'Operatory', 'Printer', 'PostProcessingStation')");
                         });
                 });
 
@@ -1927,6 +2276,106 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.FabricationRequirement", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Scheduling.Appointment", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveryAppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("InputReadyById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Treatments.TreatmentItem", null)
+                        .WithMany()
+                        .HasForeignKey("TreatmentItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.PostProcessingStation", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Infrastructure.Persistence.SchedulableResource", null)
+                        .WithOne()
+                        .HasForeignKey("DentalPMS.Api.Features.Manufacturing.PostProcessingStation", "ResourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.PrintJob", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Manufacturing.FabricationRequirement", null)
+                        .WithMany()
+                        .HasForeignKey("FabricationRequirementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalPMS.Api.Features.Manufacturing.Printer", null)
+                        .WithMany()
+                        .HasForeignKey("PrinterId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.Printer", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Infrastructure.Persistence.SchedulableResource", null)
+                        .WithOne()
+                        .HasForeignKey("DentalPMS.Api.Features.Manufacturing.Printer", "ResourceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.ProductionTask", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Manufacturing.PrintJob", null)
+                        .WithMany()
+                        .HasForeignKey("PrintJobId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("StaffId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalPMS.Api.Features.Manufacturing.PostProcessingStation", null)
+                        .WithMany()
+                        .HasForeignKey("StationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.StaffQualification", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("StaffId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DentalPMS.Api.Features.Patients.MedicalHistoryEntry", b =>
                 {
                     b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", "Author")
@@ -2125,8 +2574,17 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("DentalPMS.Api.Features.Scheduling.Appointment", null)
                         .WithMany()
                         .HasForeignKey("AppointmentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Manufacturing.PrintJob", null)
+                        .WithMany()
+                        .HasForeignKey("PrintJobId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Manufacturing.ProductionTask", null)
+                        .WithMany()
+                        .HasForeignKey("ProductionTaskId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DentalPMS.Api.Infrastructure.Persistence.SchedulableResource", null)
                         .WithMany()

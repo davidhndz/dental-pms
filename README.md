@@ -1,6 +1,6 @@
 # Dental PMS
 
-A staff-facing dental practice management prototype for one practice. The S06 checkpoint adds signed visit notes, a daily dashboard, and a walkthrough from patient registration through payment.
+A staff-facing dental practice management prototype for one practice. The release candidate includes the patient and visit workflow, manufacturing scheduling and delivery risk, and an operator-approved production optimizer.
 
 ## Run the demo
 
@@ -30,7 +30,19 @@ Once a visit is in treatment, the assigned provider can choose **Record procedur
 
 Open **Visit note** from an encounter as its assigned provider. Save the SOAP draft and sign the version you reviewed. The patient’s **Notes** tab shows signed notes and their dated addenda. **Dashboard** shows appointments, patient flow, and accepted treatment awaiting booking. Sign in as `admin` to see production, net collections, and outstanding balances. Iris Wells has a synthetic completed visit with linked chart, note, treatment, and ledger records when a suitable demo slot is available.
 
+Open **Production** to see the seeded fabrication requirement and print attempt linked to Iris Wells’s accepted treatment and delivery visit. As `admin`, use **Equipment and staff** to manage printers, finishing stations, qualifications, hours, and unavailable time. Return to the queue to confirm input and enter estimates for setup, printing, unload, and post-processing. Qualified assigned staff record each step and confirm physical release. A failed attempt stays in history and can have a replacement. The demo records operator actions without sending commands to a printer.
+
+In **Production → Timeline**, choose a date to see printers, staff, and stations. The printer lane shows both continuous occupation and active printing. When an operator is busy at print completion, enter a later unload time in the job plan to hold the printer through that wait. Review delivery deadlines and risk reasons in the timeline, then return to the corresponding queue item to reschedule production.
+
+In **Production → Recommendations**, confirm the job’s input in the queue, then generate a plan. Compare the proposed printer and staff assignments, deadline slack, and printer time. Select **Confirm these assignments** and **Apply proposal** to schedule the recommended work. Proposals expire after ten minutes and need to be regenerated after a planning change. The optimizer schedules queued work across a seven-day window, checks setup starts in five-minute increments, and searches for up to five seconds. Results are best among the slots it evaluated. Printer occupation uses configured weekly hours at whole-minute resolution. A printer still occupied by an active or failed job is excluded until physical release.
+
 Liveness is available at `/health/live`, readiness at `/health/ready`, and the local demo OpenAPI document at `/openapi/v1.json`. `docker compose down` stops the demo and preserves the database and cookie keys in named volumes. To start a separate empty demo, pass a new Compose project name and a free port. `docker compose down --volumes` deletes the data and keys for the selected project. Use it only when intentionally resetting disposable demo data.
+
+## Architecture and limits
+
+The React client and ASP.NET Core API run in one application container backed by PostgreSQL. Clinical appointments and manufacturing tasks use the same reservation table with an overlap constraint. Actual printer occupancy is tracked independently so a failed attempt can hold a printer until physical release. Optimizer proposals require staff approval and expire when their planning revision changes.
+
+The demo uses synthetic records. Payments and printing are recorded by the application as simulated workflows. The calendar's next-available finder can retain old suggestions after form details change and may suggest a time beyond its search cutoff. Server-side booking validation still applies. The optimizer searches a finite window and compares eligible options within a time budget. Hosted CI and tablet layouts have not been verified for this release candidate.
 
 ## Verify locally
 

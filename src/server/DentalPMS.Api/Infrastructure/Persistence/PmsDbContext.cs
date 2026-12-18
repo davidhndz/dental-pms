@@ -1,6 +1,7 @@
 using DentalPMS.Api.Features.Auth;
 using DentalPMS.Api.Features.Billing;
 using DentalPMS.Api.Features.Clinical;
+using DentalPMS.Api.Features.Manufacturing;
 using DentalPMS.Api.Features.Patients;
 using DentalPMS.Api.Features.Practice;
 using DentalPMS.Api.Features.Scheduling;
@@ -42,13 +43,20 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<VisitNote> VisitNotes => Set<VisitNote>();
     public DbSet<VisitNoteAddendum> VisitNoteAddenda => Set<VisitNoteAddendum>();
 
+    public DbSet<Printer> Printers => Set<Printer>();
+    public DbSet<PostProcessingStation> PostProcessingStations => Set<PostProcessingStation>();
+    public DbSet<StaffQualification> StaffQualifications => Set<StaffQualification>();
+    public DbSet<FabricationRequirement> FabricationRequirements => Set<FabricationRequirement>();
+    public DbSet<PrintJob> PrintJobs => Set<PrintJob>();
+    public DbSet<ProductionTask> ProductionTasks => Set<ProductionTask>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.Entity<SchedulableResource>(entity =>
         {
             entity.ToTable("schedulable_resource", table =>
-                table.HasCheckConstraint("ck_schedulable_resource_type", "type IN ('Staff', 'Patient', 'Operatory')"));
+                table.HasCheckConstraint("ck_schedulable_resource_type", "type IN ('Staff', 'Patient', 'Operatory', 'Printer', 'PostProcessingStation')"));
             entity.Property(resource => resource.Id).HasColumnName("id");
             entity.Property(resource => resource.Type).HasColumnName("type").HasMaxLength(32);
             entity.Property(resource => resource.Active).HasColumnName("active");
@@ -78,5 +86,6 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         builder.MapTreatmentPlans();
         builder.MapCompletedProcedures();
         builder.MapLedger();
+        builder.MapProduction();
     }
 }

@@ -1205,6 +1205,7 @@ td {
 /* Production board */
 .production-board {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   min-inline-size: 0;
 }
@@ -1290,7 +1291,7 @@ td {
 
 .cal-track {
   position: relative;
-  height: 2.5rem;
+  min-height: 3.6rem;
   border-radius: 0.35rem;
   background: repeating-linear-gradient(
     90deg,
@@ -1303,6 +1304,7 @@ td {
 }
 
 .cal-axis .cal-track {
+  min-height: 0;
   height: 1.2rem;
   background: none;
   overflow: visible;
@@ -1325,18 +1327,127 @@ td {
 
 .cal-block {
   position: absolute;
-  top: 0.25rem;
-  bottom: 0.25rem;
-  padding: 0 0.4rem;
+  height: 3.1rem;
+  padding: 0;
   border: 0;
-  border-radius: 0.3rem;
-  font-size: 0.78rem;
-  line-height: 2rem;
+  border-radius: 0.4rem;
   text-align: left;
-  white-space: nowrap;
   overflow: hidden;
   cursor: pointer;
   color: #fff;
+  container-type: inline-size;
+}
+
+.cal-text {
+  position: relative;
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.15;
+}
+
+.cal-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-text strong {
+  font-weight: 650;
+}
+
+/* Narrow: the person's name matters more than the appliance, which is in the tooltip and the strip above. */
+@container (max-width: 6.5rem) {
+  .cal-text strong {
+    display: none;
+  }
+
+  .cal-text span {
+    font-weight: 650;
+  }
+}
+
+/* Too narrow to read: the tooltip and the card strip above carry the details. */
+@container (max-width: 3.4rem) {
+  .cal-text {
+    display: none;
+  }
+}
+
+.cal-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgb(255 255 255 / 0.22);
+}
+
+.cal-block.live {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px #1f6f8b;
+  z-index: 1;
+}
+
+.cal-wash .cal-name {
+  color: #5b6b64;
+  font-weight: 560;
+}
+
+.on-printers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.on-printer {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #d5e0d9;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #1f2d28;
+  font-size: 0.85rem;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.on-printer:disabled {
+  cursor: default;
+}
+
+.on-printer.busy {
+  border-color: #1f6f8b;
+  background: #eef6f9;
+}
+
+.on-printer.state-Fault {
+  border-color: #c0392b;
+}
+
+.on-printer > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.on-printer-name {
+  font-size: 0.75rem;
+  font-weight: 620;
+  color: #5b6b64;
+}
+
+.swatch.live {
+  background: #1f6f8b;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 3px #1f6f8b;
 }
 
 .cal-block.kind-setup {
@@ -1430,6 +1541,9 @@ td {
 }
 
 .cal-chip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0.2rem 0.35rem;
   border: 0;
   border-radius: 0.3rem;
@@ -2026,4 +2140,9 @@ td {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
+}
+
+.on-printers-title {
+  margin: 1rem 0 0;
+  font-size: 0.95rem;
 }

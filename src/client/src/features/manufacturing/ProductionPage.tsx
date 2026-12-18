@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import type { StaffSession } from '../auth/staff-session';
 import { dateTimeInput, displayAppointmentDate, resolveStart } from '../scheduling/schedule-time';
@@ -29,6 +29,21 @@ export function ProductionPage({ session }: { session: StaffSession }) {
     mutationFn: (action: () => Promise<unknown>) => action(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: productionKey }),
   });
+  // Ignore repeat submits while a save runs instead of disabling the page, which would drop keyboard focus.
+  const run: Submit = (action) => {
+    if (!mutation.isPending) {
+      mutation.mutate(action);
+    }
+  };
+  const { isSuccess: saved, reset: dismissNotice } = mutation;
+  useEffect(() => {
+    if (!saved) {
+      return;
+    }
+
+    const timer = window.setTimeout(dismissNotice, 4000);
+    return () => window.clearTimeout(timer);
+  }, [saved, dismissNotice]);
   const setup = useQuery({
     queryKey: [...productionKey, 'setup'],
     queryFn: ({ signal }) => loadSetup(signal),
@@ -48,16 +63,18 @@ export function ProductionPage({ session }: { session: StaffSession }) {
       <div className="page-heading">
         <h1>Production</h1>
       </div>
-      <div className="form-actions" aria-label="Production views">
+      <nav className="workspace-tabs" aria-label="Production views">
         <button
-          className="secondary-button"
+          type="button"
+          className={tab === 'queue' ? 'selected' : ''}
           aria-pressed={tab === 'queue'}
           onClick={() => setTab('queue')}
         >
           Queue
         </button>
         <button
-          className="secondary-button"
+          type="button"
+          className={tab === 'timeline' ? 'selected' : ''}
           aria-pressed={tab === 'timeline'}
           onClick={() => setTab('timeline')}
         >
@@ -65,7 +82,7 @@ export function ProductionPage({ session }: { session: StaffSession }) {
         </button>
         <button
           type="button"
-          className="secondary-button"
+          className={tab === 'recommendations' ? 'selected' : ''}
           aria-pressed={tab === 'recommendations'}
           onClick={() => setTab('recommendations')}
         >
@@ -73,14 +90,15 @@ export function ProductionPage({ session }: { session: StaffSession }) {
         </button>
         {admin && (
           <button
-            className="secondary-button"
+            type="button"
+            className={tab === 'setup' ? 'selected' : ''}
             aria-pressed={tab === 'setup'}
             onClick={() => setTab('setup')}
           >
             Equipment and staff
           </button>
         )}
-      </div>
+      </nav>
       {(setup.isPending || jobs.isPending || requirements.isPending) && (
         <p role="status">Loading production…</p>
       )}
@@ -97,12 +115,12 @@ export function ProductionPage({ session }: { session: StaffSession }) {
         <fieldset
           className="production-workspace"
           aria-label="Production workspace"
-          disabled={mutation.isPending}
+          aria-busy={mutation.isPending}
         >
           {tab === 'setup' && admin ? (
-            <ProductionSetupPanel setup={setup.data} submit={mutation.mutate} />
+            <ProductionSetupPanel setup={setup.data} submit={run} />
           ) : tab === 'recommendations' ? (
-            <ProductionRecommendations />
+            <ProductionRecommendations openQueue={() => setTab('queue')} />
           ) : tab === 'timeline' ? (
             <ProductionTimeline
               zone={setup.data.timezone}
@@ -116,7 +134,7 @@ export function ProductionPage({ session }: { session: StaffSession }) {
             <>
               <details className="panel">
                 <summary>Create fabrication requirement</summary>
-                <RequirementForm zone={setup.data.timezone} submit={mutation.mutate} />
+                <RequirementForm zone={setup.data.timezone} submit={run} />
               </details>
               {requirements.data.length === 0 && <p>No fabrication requirements yet.</p>}
               {requirements.data.map(
@@ -156,7 +174,7 @@ export function ProductionPage({ session }: { session: StaffSession }) {
                         <button
                           className="secondary-button"
                           onClick={() =>
-                            mutation.mutate(() =>
+                            run(() =>
                               productionPost(`requirements/${requirement.id}/confirm-input`, {
                                 version: requirement.version,
                               }),
@@ -171,7 +189,7 @@ export function ProductionPage({ session }: { session: StaffSession }) {
                         <RequirementForm
                           key={requirement.version}
                           zone={setup.data.timezone}
-                          submit={mutation.mutate}
+                          submit={run}
                           requirement={requirement}
                         />
                       </details>
@@ -184,7 +202,7 @@ export function ProductionPage({ session }: { session: StaffSession }) {
                             className="production-form"
                             onSubmit={(event) => {
                               const data = readForm(event);
-                              mutation.mutate(() =>
+                              run(() =>
                                 productionPost('jobs', {
                                   requirementId: requirement.id,
                                   estimates: readEstimates(data),
@@ -207,7 +225,7 @@ export function ProductionPage({ session }: { session: StaffSession }) {
                           tag={requirement.compatibilityTag}
                           actor={session.staffId}
                           admin={admin}
-                          submit={mutation.mutate}
+                          submit={run}
                         />
                       ))}
                     </section>

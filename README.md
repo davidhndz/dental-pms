@@ -42,7 +42,7 @@ Liveness is available at `/health/live`, readiness at `/health/ready`, and the l
 
 The React client and ASP.NET Core API run in one application container backed by PostgreSQL. Clinical appointments and manufacturing tasks use the same reservation table with an overlap constraint. Actual printer occupancy is tracked independently so a failed attempt can hold a printer until physical release. Optimizer proposals require staff approval and expire when their planning revision changes.
 
-The demo uses synthetic records. Payments and printing are recorded by the application as simulated workflows. The calendar's next-available finder can retain old suggestions after form details change and may suggest a time beyond its search cutoff. Server-side booking validation still applies. The optimizer searches a finite window and compares eligible options within a time budget. Hosted CI and tablet layouts have not been verified for this release candidate.
+The demo uses synthetic records. Payments and printing are recorded by the application as simulated workflows. Server-side booking validation remains the final authority for every appointment. The optimizer searches a finite window and compares eligible options within a time budget. Hosted CI and tablet layouts have not been verified for this release candidate.
 
 ## Verify locally
 

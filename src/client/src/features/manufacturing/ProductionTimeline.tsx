@@ -23,16 +23,32 @@ export function ProductionTimeline({
     enabled: !!from && !!to,
     refetchInterval: 30_000,
   });
-  const minutes = end.diff(start, 'minutes').minutes;
-  const columns = Math.ceil(minutes / 15);
-  const position = (instant: string) => DateTime.fromISO(instant).diff(start, 'minutes').minutes;
+  // Show the working day rather than 24 hours: 08:00–18:00, widened to include any commitment outside it.
+  const blockHours = (query.data?.blocks ?? []).flatMap((block) => [
+    DateTime.fromISO(block.start).diff(start, 'hours').hours,
+    DateTime.fromISO(block.end).diff(start, 'hours').hours,
+  ]);
+  const firstHour = Math.max(0, Math.min(8, Math.floor(Math.min(...blockHours, 8))));
+  const lastHour = Math.min(24, Math.max(18, Math.ceil(Math.max(...blockHours, 18))));
+  const rangeStart = start.plus({ hours: firstHour });
+  const hours = lastHour - firstHour;
+  const columns = hours * 4;
+  const position = (instant: string) =>
+    DateTime.fromISO(instant).diff(rangeStart, 'minutes').minutes;
+  const idleStaff = (query.data?.resources ?? [])
+    .filter(
+      (resource) =>
+        resource.kind === 'Staff' &&
+        !query.data?.blocks.some((block) => block.resourceId === resource.resourceId),
+    )
+    .map((resource) => resource.name);
   const clockTime = (instant: string) => DateTime.fromISO(instant).setZone(zone).toFormat('HH:mm');
   const formatted = (instant: string | null) =>
     instant ? displayAppointmentDate(instant, zone) : 'Pending';
 
   return (
     <section aria-label="Production timeline">
-      <div className="form-actions">
+      <div className="timeline-toolbar">
         <label>
           Timeline date{' '}
           <input
@@ -67,18 +83,18 @@ export function ProductionTimeline({
                   style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
                   aria-hidden="true"
                 >
-                  {Array.from({ length: Math.ceil(columns / 12) }, (_, index) => (
-                    <span
-                      key={index}
-                      style={{
-                        gridColumn: `${index * 12 + 1} / span ${Math.min(12, columns - index * 12)}`,
-                      }}
-                    >
-                      {start.plus({ hours: index * 3 }).toFormat('HH:mm')}
+                  {Array.from({ length: hours }, (_, index) => (
+                    <span key={index} style={{ gridColumn: `${index * 4 + 1} / span 4` }}>
+                      {rangeStart.plus({ hours: index }).toFormat('HH:mm')}
                     </span>
                   ))}
                 </div>
                 {query.data.resources
+                  .filter(
+                    (resource) =>
+                      resource.kind !== 'Staff' ||
+                      query.data.blocks.some((block) => block.resourceId === resource.resourceId),
+                  )
                   .filter((resource) => resource.kind === kind)
                   .map((resource) => {
                     const blocks = query.data.blocks
@@ -123,6 +139,9 @@ export function ProductionTimeline({
                       </div>
                     );
                   })}
+                {kind === 'Staff' && idleStaff.length > 0 && (
+                  <p className="muted">No commitments today: {idleStaff.join(', ')}.</p>
+                )}
               </section>
             ))}
           </div>

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { ApiError } from '../../lib/http';
 import { getPatient, searchPatients } from '../patients/patient-api';
 import { invalidateTreatment, schedulingChoices, treatmentKeys } from '../treatments/treatment-api';
@@ -79,7 +79,7 @@ export function AppointmentEditor({
   const treatments = [...linked, ...(choices.data ?? [])];
   const unavailableSelection =
     choices.isSuccess && treatmentIds.some((id) => !treatments.some((item) => item.id === id));
-  const { register, handleSubmit, setValue, getValues } = useForm<FormValues>({
+  const { register, handleSubmit, setValue, getValues, control } = useForm<FormValues>({
     defaultValues: {
       providerId: previous?.providerId ?? input.providerId ?? '',
       operatoryId: previous?.operatoryId ?? input.operatoryId ?? '',
@@ -92,6 +92,17 @@ export function AppointmentEditor({
   });
   const [pickedInstant, setPickedInstant] = useState<string>();
   const [search, setSearch] = useState<SlotSearch | null>(null);
+  const [watchedProvider, watchedOperatory, watchedType, watchedDuration] = useWatch({
+    control,
+    name: ['providerId', 'operatoryId', 'appointmentTypeId', 'durationMinutes'],
+  });
+  const searchStale =
+    !!search &&
+    (search.patientId !== selection?.id ||
+      search.providerId !== watchedProvider ||
+      search.operatoryId !== watchedOperatory ||
+      search.appointmentTypeId !== watchedType ||
+      Number(search.durationMinutes) !== Number(watchedDuration));
   const suggestions = useQuery({
     queryKey: ['next-available', search],
     queryFn: ({ signal }) => getNextAvailable(search as SlotSearch, signal),
@@ -284,16 +295,21 @@ export function AppointmentEditor({
             <button className="secondary-button" type="button" onClick={findTimes}>
               Find next available
             </button>
-            {search && suggestions.isPending && <p role="status">Searching…</p>}
-            {suggestions.isError && (
+            {searchStale && (
+              <p className="muted" role="status">
+                Choices changed. Search again for current times.
+              </p>
+            )}
+            {!searchStale && search && suggestions.isPending && <p role="status">Searching…</p>}
+            {!searchStale && suggestions.isError && (
               <p className="error" role="alert">
                 Unable to search for available times.
               </p>
             )}
-            {suggestions.data?.length === 0 && (
+            {!searchStale && suggestions.data?.length === 0 && (
               <p className="muted">No openings in the next 28 days for these choices.</p>
             )}
-            {!!suggestions.data?.length && (
+            {!searchStale && !!suggestions.data?.length && (
               <ul className="record-list">
                 {suggestions.data.map((slot) => (
                   <li key={`${slot.start}-${slot.providerId}-${slot.operatoryId}`}>

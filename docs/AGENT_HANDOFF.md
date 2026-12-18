@@ -8,13 +8,15 @@ Use this file to record active work and handoffs across coding agents. Before ed
 | Codex | Implemented and verified locally | S09 production timeline, delayed unload, and delivery risk | `main` |
 | Codex | Implemented and verified locally | S10 optimizer, revision migration, and proposal review | `main` |
 | Codex | Verified locally, source archive prepared | S11 release verification and source handoff | Working tree from S10 |
+| Claude | Implemented and verified locally | S12 bug fixes, Production UI polish and handoff update | `sprint/s12-polish-fixes`, branched from `main` at `9ab19d6` |
 
 Verification covered 30 PostgreSQL tests, the 13 existing Chromium scenarios, the new production Chromium scenario, and 10 frontend unit tests. No hosted CI run was performed.
 
 ## Open follow-ups
 
-- S07 next-available search can return times beyond its busy-data cutoff. The booking transaction still rejects conflicts.
-- S07 next-available results can stay visible after the patient, duration, or resource filters change.
+- None carried over from S07. Both S07 finder issues were fixed in S12 (below).
+- Not done in S12: a regression test for the finder's last-day window, tablet and phone layout passes, and a hosted CI run.
+- The `main` branch has no push or remote verification. Nothing in this repo has been pushed.
 
 ## S08 integration notes
 
@@ -38,3 +40,23 @@ Verification covered 30 PostgreSQL tests, the 13 existing Chromium scenarios, th
 
 - The S10 release candidate passed clean-source installs, the complete local test suite, and Compose restart and reseed persistence.
 - Chromium is serial because the scenarios share one scheduling revision. The archive is intended for review before any external submission or push.
+
+## S12 handoff (Claude)
+
+Branch `sprint/s12-polish-fixes`. It has two commits: the S08–S11 work that was sitting uncommitted on `main` (committed unchanged as the baseline), then the S12 changes. Nothing is merged or pushed. `PMS-Product-Brainstorm.md`, `SprintRay-Research-Profile.md` and `experiments/` are untracked and were deliberately left out of both commits.
+
+**Changed files and why**
+
+- `Features/Scheduling/SlotFinder.cs`: busy time is now loaded for `Days + 1` days. The search loop visits `Days + 1` calendar dates, so the last date used to have no busy data and could be suggested over booked time.
+- `AppointmentEditor.tsx`: the finder compares its last search against the current patient, type, duration, provider and operatory (`useWatch`). When they differ it shows "Choices changed. Search again" instead of the old results.
+- `ProductionPage.tsx`: tabs now use the shared `workspace-tabs` pattern with a visible selected state. The workspace fieldset is no longer `disabled` during a save, because that dropped keyboard focus. A `run` guard ignores repeat submits while a save is pending, and the "Production updated." notice clears itself after 4 seconds.
+- `ProductionTimeline.tsx`: the axis shows 08:00–18:00 (widened only if a commitment falls outside) rather than 24 hours. Staff with no commitments are collapsed into one line.
+- `ProductionRecommendations.tsx`: takes an `openQueue` prop and links unresolved jobs to the Queue tab.
+- `styles.css`: Production cards, spacing and button widths; wider shared content column (84rem); compact weekly-hours rows; completed visits on the calendar use a green style so they no longer look like closed time.
+
+**Behaviour you should know**
+
+- Production tab buttons keep `aria-pressed` and their names, so existing Chromium selectors still work.
+- The Production timeline range depends on the day's blocks, so the pixel position of a block can change between days.
+
+**Verification (local)** Prettier, `tsc`, ESLint, 10 Vitest cases and the client build passed. `dotnet format --verify-no-changes` and 32 backend tests passed. All 15 Chromium scenarios passed on a fresh disposable stack. The new Production tabs, queue and timeline were checked by eye at desktop width. Not run: hosted CI, tablet and phone layouts after the change.

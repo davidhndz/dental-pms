@@ -4,7 +4,7 @@ import { ApiError } from '../../lib/http';
 import { displayAppointmentDate } from '../scheduling/schedule-time';
 import { applyProposal, generateProposal, productionKey, reviewProposal } from './production-api';
 
-export function ProductionRecommendations() {
+export function ProductionRecommendations({ openQueue }: { openQueue: () => void }) {
   const queryClient = useQueryClient();
   const [approved, setApproved] = useState(false);
   const generate = useMutation({
@@ -141,6 +141,13 @@ export function ProductionRecommendations() {
           {!!proposal.result.unresolved.length && (
             <>
               <h3>Unresolved jobs</h3>
+              <p className="muted">
+                Resolve these in the{' '}
+                <button type="button" className="text-button" onClick={openQueue}>
+                  queue
+                </button>
+                , then regenerate.
+              </p>
               <ul className="record-list">
                 {proposal.result.unresolved.map((job) => (
                   <li key={job.jobId}>

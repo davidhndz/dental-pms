@@ -250,3 +250,19 @@ Selected S10 with the full P0, P1, and P2 scope. S11 updated release documentati
 | Source handoff | The ZIP contains application source, lockfiles, migrations, tests, workflow configuration, and documentation. It excludes local data and keys, installed dependencies, build and test outputs, unrelated experiments, and unpublished planning files. |
 
 Hosted CI and tablet layouts remain unverified. The two S07 availability-finder issues remain documented in the README. The archive is prepared for local handoff.
+
+## S12 — Bug fixes and Production UI polish
+
+**Status** Complete locally on `sprint/s12-polish-fixes`. No schema change, no new endpoints, no booking rule change.
+
+| Item | Change |
+| --- | --- |
+| Finder window bug | Busy time now covers every date the search visits, so a suggestion on the last day can no longer land on booked time. |
+| Stale suggestions | Changing the patient, type, duration, provider or operatory marks the old results stale and asks for a new search. |
+| Production page | Visible tab state, card styling, button widths, spacing, no focus loss while saving, a self-clearing success notice, and a link from unresolved jobs to the Queue. |
+| Production timeline | Working-day axis (08:00–18:00), idle staff collapsed to one line, narrower date control. |
+| Polish | One shared content width, compact weekly-hours rows, and completed visits no longer look like closed time on the calendar. |
+
+**Verification** Frontend checks, 10 Vitest cases, `dotnet format`, 32 backend tests and 15 Chromium scenarios all passed locally. The Production queue and timeline were checked by eye in the browser.
+
+**Known limits** No new automated test covers the finder's last-day window. Tablet and phone layouts after these changes and hosted CI were not run. The weekly-hours editor still uses a day dropdown per row, because it supports split shifts.

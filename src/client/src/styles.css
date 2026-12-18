@@ -144,7 +144,7 @@ button:disabled {
 }
 
 .workspace-content {
-  width: min(100%, 76rem);
+  width: min(100%, 84rem);
   margin: 0 auto;
   padding: 3rem clamp(1rem, 4vw, 3rem);
 }
@@ -475,9 +475,13 @@ td {
 .hours-row,
 .exception-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(9rem, 12rem) repeat(2, minmax(8rem, 12rem)) auto;
   gap: 0.6rem;
   align-items: end;
+}
+
+.hours-row .secondary-button {
+  min-height: 2.5rem;
 }
 
 @media (max-width: 680px) {
@@ -567,8 +571,10 @@ td {
 
 .schedule-calendar .fc-timegrid-event.visit-Completed,
 .schedule-calendar .fc-timegrid-event.visit-CheckedOut {
-  border-color: #6c7f75;
-  background: #eef1ef;
+  border-color: #5f9a84;
+  border-left-width: 4px;
+  background: #e8f4ee;
+  color: #34554a;
 }
 
 .schedule-event-time,
@@ -984,4 +990,98 @@ td {
 
 .production-recommendation-details dd {
   margin: 0;
+}
+
+/* S12 polish: production workspace */
+.production-workspace .panel {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1.25rem 1.35rem;
+}
+
+.production-workspace .panel h2,
+.production-workspace .panel h3,
+.production-workspace .panel p {
+  margin: 0;
+}
+
+.production-workspace .panel > p {
+  color: #3e544c;
+}
+
+.production-workspace summary {
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.45rem;
+  list-style-position: inside;
+}
+
+.production-workspace summary:hover {
+  background: #e8f1ed;
+}
+
+.production-workspace details {
+  margin-block: 0;
+  border-top: 1px solid #e4ece8;
+  padding-top: 0.35rem;
+}
+
+.production-workspace details[open] > summary {
+  margin-bottom: 0.4rem;
+}
+
+.production-form > button,
+.production-form > .primary-button,
+.production-form > .secondary-button {
+  justify-self: start;
+  align-self: end;
+  min-width: 9rem;
+}
+
+.production-attempt {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.production-attempt h3,
+.production-attempt p {
+  margin: 0;
+}
+
+.timeline-toolbar {
+  display: flex;
+  align-items: end;
+  gap: 0.7rem;
+  margin-bottom: 1rem;
+}
+
+.timeline-toolbar input[type='date'] {
+  width: auto;
+}
+
+.production-timeline-block {
+  min-height: 1.4rem;
+  line-height: 1.4rem;
+  border-radius: 0.2rem;
+}
+
+.production-timeline-axis span {
+  border-left: 1px solid #dce6e1;
+  padding-left: 0.2rem;
+}
+
+.production-workspace .muted,
+.production-timeline .muted {
+  color: #52665f;
+  font-size: 0.88rem;
+}
+
+.production-workspace .panel {
+  background: #fff;
+  border: 1px solid #dce6e1;
+  border-radius: 0.6rem;
+}
+
+.production-workspace .panel > button,
+.production-attempt > button {
+  justify-self: start;
 }

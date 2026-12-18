@@ -42,7 +42,8 @@ internal sealed class SlotFinder(PmsDbContext database, TimeProvider clock)
 
         var now = clock.GetUtcNow();
         var earliest = Max(search.From ?? now, now);
-        var latest = earliest.AddDays(search.Days);
+        // The loop visits Days + 1 calendar dates, so busy time must cover the last visited date in full.
+        var latest = earliest.AddDays(search.Days + 1);
         var resourceIds = providers.Concat(rooms).Select(item => item.ResourceId).Append(patient).ToArray();
         var busy = await LoadBusyAsync(resourceIds, earliest, latest, cancellationToken);
         var practiceHours = await database.PracticeHours.AsNoTracking()

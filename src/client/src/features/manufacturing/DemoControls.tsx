@@ -57,6 +57,13 @@ export function DemoControls() {
       <button
         className="secondary-button"
         type="button"
+        onClick={() => inject.mutate('design-ready')}
+      >
+        Design ready
+      </button>
+      <button
+        className="secondary-button"
+        type="button"
         onClick={() => inject.mutate('fail-print')}
       >
         Fail a print

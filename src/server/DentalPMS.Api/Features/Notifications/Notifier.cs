@@ -110,6 +110,22 @@ internal sealed class Notifier(PmsDbContext database, TimeProvider clock, IEnume
             $"{info.Printer} is free. Set up the next print."), Some(info.Setup), token);
     }
 
+    /// <summary>The simulated design tool finished. Clinicians review it.</summary>
+    public async Task DesignReadyAsync(Guid requirementId, CancellationToken token)
+    {
+        var row = await (from requirement in database.FabricationRequirements.AsNoTracking()
+                         join item in database.TreatmentItems on requirement.TreatmentItemId equals item.Id
+                         join plan in database.TreatmentPlans on item.PlanId equals plan.Id
+                         join patient in database.Patients on plan.PatientId equals patient.Id
+                         where requirement.Id == requirementId
+                         select new { item.Id, item.ProcedureName, Patient = patient.FirstName + " " + patient.LastName }).SingleOrDefaultAsync(token);
+        if (row is null) return;
+        await PublishAsync(new Notice("DesignReady", "Design ready for review",
+            $"The simulated design for {row.ProcedureName} for {row.Patient} is ready to approve.", Case(row.Id),
+            "A design is ready for review."),
+            await InRolesAsync(token, StaffRoles.ClinicalProvider, StaffRoles.Administrator), token);
+    }
+
     public async Task AdminAlertAsync(string kind, string title, string body, CancellationToken token) =>
         await PublishAsync(new Notice(kind, title, body, "/production", body),
             await InRolesAsync(token, StaffRoles.Administrator), token);

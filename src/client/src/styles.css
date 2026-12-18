@@ -1809,3 +1809,132 @@ td {
   right: 1.25rem;
   z-index: 60;
 }
+
+/* Case Kanban */
+.layout-toggle {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin: 0.5rem 0;
+}
+
+.layout-toggle button {
+  background: #fff;
+  border: 1px solid var(--line, #d9ded8);
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 0.3rem 0.8rem;
+}
+
+.layout-toggle button.selected {
+  background: #1f3d33;
+  color: #fff;
+}
+
+.kanban-hint,
+.kanban-message {
+  margin: 0.25rem 0;
+}
+
+.kanban-message:empty {
+  display: none;
+}
+
+.kanban-columns {
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: repeat(7, minmax(190px, 1fr));
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+
+.kanban-column,
+.kanban-footer {
+  background: #f4f6f4;
+  border: 1px solid var(--line, #d9ded8);
+  border-radius: 8px;
+  min-height: 140px;
+  padding: 0.5rem;
+}
+
+.kanban-column.over {
+  background: #e3f0ea;
+  border-color: #2f7d62;
+}
+
+.kanban-column h3,
+.kanban-footer h3 {
+  font-size: 0.9rem;
+  margin: 0 0 0.5rem;
+}
+
+.kanban ul {
+  display: grid;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kanban-footer ul {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.kanban-footer {
+  margin-top: 0.75rem;
+  min-height: 0;
+}
+
+.kanban-card {
+  background: #fff;
+  border: 1px solid var(--line, #d9ded8);
+  border-radius: 6px;
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem;
+}
+
+.kanban-card[draggable='true'] {
+  cursor: grab;
+}
+
+.kanban-card.selected {
+  border-color: #1f6f8b;
+  box-shadow: 0 0 0 2px #cfe6ee;
+}
+
+.kanban-card.alert {
+  border-left: 3px solid #b3261e;
+}
+
+.kanban-card .case-title {
+  text-align: left;
+}
+
+.design-panel {
+  border: 1px dashed var(--line, #b9c2bc);
+  border-radius: 8px;
+  margin: 0.5rem 0;
+  padding: 0.6rem;
+}
+
+.design-preview {
+  align-items: center;
+  background: repeating-linear-gradient(45deg, #eef2ef, #eef2ef 8px, #e6ebe7 8px, #e6ebe7 16px);
+  border-radius: 6px;
+  color: #5d6a63;
+  display: flex;
+  height: 110px;
+  justify-content: center;
+}
+
+.visually-hidden {
+  border: 0;
+  clip: rect(0 0 0 0);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}

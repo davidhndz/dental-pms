@@ -36,6 +36,7 @@ internal static class ProductionEndpoints
         group.MapPost("/requirements", SaveRequirementAsync);
         group.MapPut("/requirements/{id:guid}", SaveRequirementAsync);
         group.MapPost("/requirements/{id:guid}/confirm-input", ConfirmInputAsync);
+        group.MapPost("/requirements/{id:guid}/design", DecideDesignAsync);
         group.MapGet("/jobs", GetJobsAsync);
         group.MapGet("/timeline", ProductionTimeline.GetAsync);
         group.MapGet("/board", ProductionBoard.GetAsync);
@@ -351,6 +352,38 @@ internal static class ProductionEndpoints
         return Results.Ok(requirement);
     }
 
+    /// <summary>A clinician approves the simulated design, or sends it back for changes.</summary>
+    private static async Task<IResult> DecideDesignAsync(Guid id, DesignDecision request, PmsDbContext database,
+        HttpContext context, TimeProvider clock, CancellationToken token)
+    {
+        if (!context.User.IsInRole(StaffRoles.ClinicalProvider) && !context.User.IsInRole(StaffRoles.Administrator))
+            return Results.Forbid();
+
+        var requirement = await database.FabricationRequirements.FindAsync([id], token);
+        if (requirement is null) return Results.NotFound();
+        if (requirement.Version != request.Version) return ApiProblem.Stale(context);
+        if (requirement.Design != DesignStatus.Review)
+            return ProductionJobs.Conflict(context, "There is no design waiting for review.");
+
+        var actor = ApiProblem.ActorId(context);
+        var now = clock.GetUtcNow();
+        if (request.Approve)
+        {
+            requirement.Design = DesignStatus.Approved;
+            requirement.DesignApprovedAt = now;
+            requirement.DesignApprovedById = actor;
+        }
+        else
+        {
+            requirement.Design = DesignStatus.Designing;
+            requirement.DesignStartedAt = now;
+        }
+
+        requirement.MarkChanged(actor, now);
+        await database.SaveChangesAsync(token);
+        return Results.Ok(requirement);
+    }
+
     private static async Task<IResult> ConfirmInputAsync(Guid id, JobActionRequest request, PmsDbContext database,
         HttpContext context, TimeProvider clock, CancellationToken token)
     {
@@ -440,3 +473,5 @@ internal sealed record RequirementRequest(Guid TreatmentItemId, Guid? DeliveryAp
     string? CompatibilityTag, Guid? Version);
 internal sealed record QueueRequest(Guid RequirementId, JobEstimates? Estimates);
 internal sealed record EstimateRequest(Guid Version, JobEstimates? Estimates);
+
+internal sealed record DesignDecision(Guid Version, bool Approve);

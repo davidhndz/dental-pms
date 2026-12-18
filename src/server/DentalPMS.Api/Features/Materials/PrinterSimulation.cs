@@ -29,6 +29,10 @@ internal sealed class PrinterSimulation(PmsDbContext database, TimeProvider cloc
     private static readonly TimeSpan ExpiryWarning = TimeSpan.FromDays(30);
 
     private readonly List<(PrinterEventKind Kind, Guid? JobId, string Message)> _pending = [];
+    private readonly List<Guid> _designs = [];
+
+    /// <summary>Simulated minutes the make-believe design tool needs.</summary>
+    public const double DesignMinutes = 6;
 
     private sealed record Running(PrintJob Job, Printer Printer, decimal ResinMl, string Appliance);
 
@@ -93,6 +97,8 @@ internal sealed class PrinterSimulation(PmsDbContext database, TimeProvider cloc
             if (after >= 1) Complete(item, now);
         }
 
+        if (!control.Paused) await AdvanceDesignsAsync(now, null, token);
+
         // Save first so the printer states below are worked out from the jobs as they now stand.
         var saved = await database.SaveChangesAsync(token);
         await RefreshPrintersAsync(now, token);
@@ -133,10 +139,38 @@ internal sealed class PrinterSimulation(PmsDbContext database, TimeProvider cloc
         }
     }
 
+    /// <summary>The make-believe design tool: designs are "ready" after a few simulated minutes.</summary>
+    private async Task<int> AdvanceDesignsAsync(DateTimeOffset now, bool? force, CancellationToken token)
+    {
+        var due = await database.FabricationRequirements.Where(item => item.Design == DesignStatus.Designing).ToListAsync(token);
+        var count = 0;
+        foreach (var requirement in due)
+        {
+            var minutes = (now - (requirement.DesignStartedAt ?? now)).TotalMinutes * control.Speed;
+            if (force != true && minutes < DesignMinutes) continue;
+            requirement.Design = DesignStatus.Review;
+            requirement.MarkChanged(null, now);
+            _designs.Add(requirement.Id);
+            count++;
+            if (force == true) break;
+        }
+
+        return count;
+    }
+
     /// <summary>Demo controls: make something happen on a printer on demand.</summary>
     public async Task<string?> InjectAsync(string kind, Guid? printerId, CancellationToken token)
     {
         var now = clock.GetUtcNow();
+        if (kind == "design-ready")
+        {
+            var count = await AdvanceDesignsAsync(now, force: true, token);
+            if (count == 0) return "No design is being prepared.";
+            await database.SaveChangesAsync(token);
+            await FlushAsync(token);
+            return null;
+        }
+
         if (kind == "low-resin")
         {
             var printer = printerId is Guid id
@@ -176,6 +210,8 @@ internal sealed class PrinterSimulation(PmsDbContext database, TimeProvider cloc
     /// <summary>Tells staff about what the printers reported, after the changes are safely saved.</summary>
     private async Task FlushAsync(CancellationToken token)
     {
+        foreach (var requirementId in _designs.ToList()) await notifier.DesignReadyAsync(requirementId, token);
+        _designs.Clear();
         var pending = _pending.ToList();
         _pending.Clear();
         foreach (var (kind, jobId, message) in pending)

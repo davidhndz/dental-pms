@@ -39,6 +39,18 @@ public sealed class StaffQualification
     public required string CompatibilityTag { get; init; }
 }
 
+/// <summary>
+/// The make-believe design and plan step for appliances that need one. In the demo a simulated design tool
+/// "creates" the design and a clinician approves it. Nothing is really designed.
+/// </summary>
+public enum DesignStatus
+{
+    None,
+    Designing,
+    Review,
+    Approved
+}
+
 public sealed class FabricationRequirement : VersionedRecord
 {
     public Guid Id { get; init; }
@@ -49,6 +61,10 @@ public sealed class FabricationRequirement : VersionedRecord
     public Guid? InputReadyById { get; set; }
     public Guid? ScanId { get; set; }
     public required string CompatibilityTag { get; init; }
+    public DesignStatus Design { get; set; }
+    public DateTimeOffset? DesignStartedAt { get; set; }
+    public DateTimeOffset? DesignApprovedAt { get; set; }
+    public Guid? DesignApprovedById { get; set; }
 }
 
 public sealed class PrintJob : VersionedRecord

@@ -83,7 +83,9 @@ internal static class ProductionBoard
             var deadline = requirement?.RequiredBy is DateTimeOffset due && (fittingStart is null || due <= fittingStart)
                 ? due : fittingStart;
             var risk = Risk(stage, job, ready, deadline, now);
-            var attention = Attention(stage, job, unload, requirement, occupied, tasks, now) ?? risk;
+            var attention = requirement?.Design == DesignStatus.Review
+                ? "The simulated design is ready. Review and approve it before setup."
+                : Attention(stage, job, unload, requirement, occupied, tasks, now) ?? risk;
             var next = NextAction(job, jobTasks, staff);
             var total = job is null ? 0 : job.SetupMinutes + job.PrintMinutes + job.UnloadMinutes + job.PostProcessMinutes;
 
@@ -94,6 +96,7 @@ internal static class ProductionBoard
                 requirementId = requirement?.Id,
                 requirementVersion = requirement?.Version,
                 inputReady = requirement?.InputReadyAt is not null,
+                design = requirement is null ? "None" : requirement.Design.ToString(),
                 patientId = item.PatientId,
                 patientName = item.PatientName,
                 appliance = item.ProcedureName,

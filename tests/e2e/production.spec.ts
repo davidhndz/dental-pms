@@ -12,6 +12,7 @@ test("admin opens printer setup and schedules the demo print with operator estim
   await expect(page.getByRole("heading", { name: "Printers", exact: true })).toBeVisible();
   await expect(page.locator('input[value="Demo printer 2"]')).toBeVisible();
   await page.getByRole("button", { name: "Board", exact: true }).click();
+  await page.getByRole("button", { name: "List", exact: true }).click();
 
   // Other orders may share the database, so open the one case whose scan is not confirmed yet.
   const demo = page.locator(".case-row").filter({ hasText: "Waiting for the scan to be confirmed" }).first();

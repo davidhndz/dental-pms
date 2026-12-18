@@ -64,6 +64,9 @@ test("order a night guard with a scan and let the system plan printing and the f
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText("Scheduled", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Production" }).click();
+  const scheduledColumn = page.getByRole("region", { name: "Scheduled", exact: true });
+  await expect(scheduledColumn.locator(".kanban-card").filter({ hasText: fullName })).toBeVisible();
+  await page.getByRole("button", { name: "List", exact: true }).click();
   const row = page.locator(".case-row").filter({ hasText: fullName });
   await expect(row).toContainText("Night guard");
   await expect(row.locator(".stage-chip")).toHaveText("Scheduled");

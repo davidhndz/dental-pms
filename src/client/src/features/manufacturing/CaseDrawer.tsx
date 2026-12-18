@@ -1,7 +1,13 @@
 import { Link } from 'react-router';
 import { ApplianceOrderPanel } from '../orders/ApplianceOrderPanel';
 import type { TreatmentItem } from '../treatments/treatment-api';
-import type { BoardCase, JobRow, ProductionSetup, Requirement } from './production-api';
+import {
+  decideDesign,
+  type BoardCase,
+  type JobRow,
+  type ProductionSetup,
+  type Requirement,
+} from './production-api';
 import { RequirementPanel } from './ProductionPage';
 import { inProgress, stageLabel, whenLabel } from './production-labels';
 import type { Submit } from './production-form';
@@ -57,6 +63,7 @@ export function CaseDrawer({
         <span className={`stage-chip stage-${item.stage}`}>{stageLabel[item.stage]}</span>
         {inProgress(item.stage) && <span className="muted"> {item.progress}% done</span>}
       </p>
+      {item.design && item.design !== 'None' && <DesignPanel item={item} run={run} />}
       {item.resinUsedMl ? <p className="muted">Resin used so far: {item.resinUsedMl} mL</p> : null}
       {(item.attention ?? item.risk) && <p className="case-alert">{item.attention ?? item.risk}</p>}
       {item.stage === 'NeedsOrder' && ordering && (
@@ -147,5 +154,47 @@ export function CaseDrawer({
         </details>
       )}
     </aside>
+  );
+}
+
+/** The make-believe design and plan step. Nothing is really designed; the demo says so. */
+function DesignPanel({ item, run }: { item: BoardCase; run: Submit }) {
+  const label =
+    item.design === 'Designing'
+      ? 'The design tool is preparing a design…'
+      : item.design === 'Review'
+        ? 'The design is ready for your review.'
+        : 'Design approved.';
+  return (
+    <section className="design-panel" aria-label="Design and plan">
+      <div className="design-preview" aria-hidden="true">
+        <span>{item.design === 'Designing' ? '…' : 'Design preview'}</span>
+      </div>
+      <p>
+        <strong>{label}</strong> <span className="muted">Simulated design (demo)</span>
+      </p>
+      {item.design === 'Review' && item.requirementId && item.requirementVersion && (
+        <div className="inline-actions">
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() =>
+              run(() => decideDesign(item.requirementId!, item.requirementVersion!, true))
+            }
+          >
+            Approve design
+          </button>
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() =>
+              run(() => decideDesign(item.requirementId!, item.requirementVersion!, false))
+            }
+          >
+            Request changes
+          </button>
+        </div>
+      )}
+    </section>
   );
 }

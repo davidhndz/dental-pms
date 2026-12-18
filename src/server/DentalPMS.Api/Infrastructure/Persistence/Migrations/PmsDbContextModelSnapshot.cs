@@ -667,6 +667,26 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("delivery_appointment_id");
 
+                    b.Property<string>("Design")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("None")
+                        .HasColumnName("design_status");
+
+                    b.Property<DateTimeOffset?>("DesignApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("design_approved_at");
+
+                    b.Property<Guid?>("DesignApprovedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("design_approved_by_id");
+
+                    b.Property<DateTimeOffset?>("DesignStartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("design_started_at");
+
                     b.Property<DateTimeOffset?>("InputReadyAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("input_ready_at");

@@ -62,6 +62,11 @@ internal static class ProductionMapping
             entity.Property(item => item.ScanId).HasColumnName("scan_id");
             entity.HasOne<PatientScan>().WithMany().HasForeignKey(item => item.ScanId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(item => item.CompatibilityTag).HasColumnName("compatibility_tag").HasMaxLength(60);
+            entity.Property(item => item.Design).HasColumnName("design_status").HasConversion<string>().HasMaxLength(16)
+                .HasDefaultValue(DesignStatus.None);
+            entity.Property(item => item.DesignStartedAt).HasColumnName("design_started_at");
+            entity.Property(item => item.DesignApprovedAt).HasColumnName("design_approved_at");
+            entity.Property(item => item.DesignApprovedById).HasColumnName("design_approved_by_id");
             entity.HasOne<TreatmentItem>().WithMany().HasForeignKey(item => item.TreatmentItemId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Appointment>().WithMany().HasForeignKey(item => item.DeliveryAppointmentId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<StaffMember>().WithMany().HasForeignKey(item => item.InputReadyById).OnDelete(DeleteBehavior.Restrict);

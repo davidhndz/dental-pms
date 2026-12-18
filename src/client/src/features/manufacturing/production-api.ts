@@ -222,6 +222,7 @@ const boardCase = z.object({
   requirementId: z.string().nullable(),
   requirementVersion: z.string().nullable(),
   inputReady: z.boolean(),
+  design: z.enum(['None', 'Designing', 'Review', 'Approved']).optional(),
   patientId: z.string(),
   patientName: z.string(),
   appliance: z.string(),
@@ -358,3 +359,6 @@ export const setSimulator = (body: { speed?: number; paused?: boolean }) =>
   writeJson('/demo/simulator', 'PUT', body, simulator);
 export const injectEvent = (kind: string, printerId?: string) =>
   post('/demo/simulator/events', { kind, printerId });
+
+export const decideDesign = (requirementId: string, version: string, approve: boolean) =>
+  productionPost(`requirements/${requirementId}/design`, { version, approve });

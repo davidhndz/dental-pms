@@ -71,7 +71,9 @@ internal sealed class ApplianceOrderConfirmation(
                 RequiredBy = plan.NeededBy,
                 InputReadyAt = now,
                 InputReadyById = actor,
-                ScanId = plan.ScanId
+                ScanId = plan.ScanId,
+                Design = profile.NeedsDesign ? DesignStatus.Designing : DesignStatus.None,
+                DesignStartedAt = profile.NeedsDesign ? now : null
             };
             requirement.Initialize(actor, now);
             var job = new PrintJob

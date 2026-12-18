@@ -244,6 +244,8 @@ internal sealed class ProductionJobs(
                     item.CompatibilityTags.Contains(requirement.CompatibilityTag), token);
                 if (!requirement.InputReadyAt.HasValue || !treatmentValid || !printerValid)
                     return Conflict(context, "Confirm input and check the accepted treatment and printer before starting setup.");
+                if (requirement.Design is DesignStatus.Designing or DesignStatus.Review)
+                    return Conflict(context, "The design is not approved yet. Approve it before starting setup.");
 
                 if (!await CanOperateAsync(tasks, ProductionTaskType.Setup, requirement.CompatibilityTag, actor, token))
                     return Results.Forbid();

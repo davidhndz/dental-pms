@@ -165,6 +165,58 @@ public sealed class PrinterSimulationTests(PmsTestHost host) : IClassFixture<Pms
         Assert.Equal(HttpStatusCode.NotFound, off.StatusCode);
     }
 
+    [Fact]
+    public async Task DesignGate_BlocksSetupUntilAClinicianApprovesTheSimulatedDesign()
+    {
+        var jobId = await OrderAsync(Id(7, 6), Id(10, 14));
+        Guid requirementId;
+        Guid version;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+            var job = await database.PrintJobs.AsNoTracking().SingleAsync(row => row.Id == jobId);
+            requirementId = job.FabricationRequirementId;
+            version = job.Version;
+            Assert.Equal(DesignStatus.Designing, (await database.FabricationRequirements.AsNoTracking()
+                .SingleAsync(row => row.Id == requirementId)).Design);
+        }
+
+        using var admin = await host.SignInAsAsync("admin");
+        using var early = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Post, $"/api/v1/production/jobs/{jobId}/start-setup",
+            new { version, reason = "" });
+        Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+        Assert.Contains("design", await early.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+            var clock = new TestClock();
+            var error = await new PrinterSimulation(database, clock, new SimulatorControl { Enabled = true },
+                new Notifier(database, clock, [], NullLogger<Notifier>.Instance)).InjectAsync("design-ready", null, CancellationToken.None);
+            Assert.Null(error);
+        }
+
+        var board = await admin.GetFromJsonAsync<JsonElement>($"/api/v1/production/board?from={Uri.EscapeDataString(DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"))}&to={Uri.EscapeDataString(DateTimeOffset.UtcNow.AddDays(1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"))}");
+        var card = board.GetProperty("cases").EnumerateArray().First(item => item.GetProperty("requirementId").GetGuid() == requirementId);
+        Assert.Equal("Review", card.GetProperty("design").GetString());
+        var requirementVersion = card.GetProperty("requirementVersion").GetGuid();
+
+        using var desk = await host.SignInAsAsync("frontdesk");
+        using var forbidden = await PmsTestHost.SendVerifiedAsync(desk, HttpMethod.Post,
+            $"/api/v1/production/requirements/{requirementId}/design", new { version = requirementVersion, approve = true });
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        using var provider = await host.SignInAsAsync("provider");
+        var inbox = await provider.GetFromJsonAsync<JsonElement>("/api/v1/notifications");
+        Assert.Contains(inbox.GetProperty("items").EnumerateArray(), item => item.GetProperty("kind").GetString() == "DesignReady");
+        using var approved = await PmsTestHost.SendVerifiedAsync(provider, HttpMethod.Post,
+            $"/api/v1/production/requirements/{requirementId}/design", new { version = requirementVersion, approve = true });
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+        await using var check = host.Services.CreateAsyncScope();
+        Assert.Equal(DesignStatus.Approved, (await check.ServiceProvider.GetRequiredService<PmsDbContext>().FabricationRequirements
+            .AsNoTracking().SingleAsync(row => row.Id == requirementId)).Design);
+    }
+
     private sealed class Capture : INotificationChannel
     {
         public List<Notice> Sent { get; } = [];
@@ -242,8 +294,8 @@ public sealed class PrinterSimulationTests(PmsTestHost host) : IClassFixture<Pms
         await DemoSeed.ApplyAsync(scope.ServiceProvider, PmsTestHost.Password, CancellationToken.None);
     }
 
-    /// <summary>Orders an appliance, then marks its print as running, as staff pressing Start printing would.</summary>
-    private async Task<(Guid Job, Guid Printer, TestClock Clock)> StartPrintingAsync(Guid patient)
+    /// <summary>Orders an appliance and returns its print job.</summary>
+    private async Task<Guid> OrderAsync(Guid patient, Guid catalog)
     {
         await SeedAsync();
         await using (var tidy = host.Services.CreateAsyncScope())
@@ -259,7 +311,7 @@ public sealed class PrinterSimulationTests(PmsTestHost host) : IClassFixture<Pms
         using var desk = await host.SignInAsAsync("frontdesk");
         using var plan = await Post(provider, "/api/v1/treatment-plans", new { patientId = patient, name = "Synthetic appliance plan" });
         var planId = (await plan.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-        using var item = await Post(provider, $"/api/v1/treatment-plans/{planId}/items", new { catalogId = Id(10, 10) });
+        using var item = await Post(provider, $"/api/v1/treatment-plans/{planId}/items", new { catalogId = catalog });
         item.EnsureSuccessStatusCode();
         var itemId = (await item.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         using var csrf = JsonDocument.Parse(await desk.GetStringAsync("/api/v1/auth/csrf"));
@@ -274,8 +326,13 @@ public sealed class PrinterSimulationTests(PmsTestHost host) : IClassFixture<Pms
         using var confirmed = await Post(desk, $"/api/v1/appliance-orders/{orderId}/confirm", new { });
         Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
         var orders = await desk.GetFromJsonAsync<JsonElement>($"/api/v1/patients/{patient}/appliance-orders");
-        var jobId = orders.EnumerateArray().Single().GetProperty("jobId").GetGuid();
+        return orders.EnumerateArray().Single().GetProperty("jobId").GetGuid();
+    }
 
+    /// <summary>Orders an appliance, then marks its print as running, as staff pressing Start printing would.</summary>
+    private async Task<(Guid Job, Guid Printer, TestClock Clock)> StartPrintingAsync(Guid patient)
+    {
+        var jobId = await OrderAsync(patient, Id(10, 10));
         var clock = new TestClock();
         await using var scope = host.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();

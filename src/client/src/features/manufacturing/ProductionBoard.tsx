@@ -5,10 +5,12 @@ import { useSearchParams } from 'react-router';
 import type { StaffSession } from '../auth/staff-session';
 import { reprintJob } from '../orders/order-api';
 import { CaseDrawer } from './CaseDrawer';
+import { CaseKanban } from './CaseKanban';
 import { CaseList, matches, sectionOf, type CaseFilter } from './CaseList';
 import { PrinterCalendar, weekStart, type CalendarView } from './PrinterCalendar';
 import { ScheduleWaiting } from './ScheduleWaiting';
 import {
+  decideDesign,
   loadBoard,
   productionKey,
   productionPost,
@@ -50,6 +52,7 @@ export function ProductionBoard({
     () => params.get('case') ?? undefined,
   );
   const [ordering, setOrdering] = useState(false);
+  const [layout, setLayout] = useState<'board' | 'list'>('board');
 
   const first =
     view === 'week' ? weekStart(day, zone) : DateTime.fromISO(day, { zone }).startOf('day');
@@ -133,6 +136,10 @@ export function ProductionBoard({
           }),
         );
     },
+    approveDesign: (item: BoardCase) => {
+      if (item.requirementId && item.requirementVersion)
+        run(() => decideDesign(item.requirementId!, item.requirementVersion!, true));
+    },
     reprint: (item: BoardCase) => {
       if (item.jobId && item.jobVersion) run(() => reprintJob(item.jobId!, item.jobVersion!));
     },
@@ -167,7 +174,29 @@ export function ProductionBoard({
         selectedId={selectedId}
         select={(id) => select(id)}
       />
-      <CaseList cases={cases.filter((item) => matches(item, filter))} actions={actions} />
+      <div className="layout-toggle" role="group" aria-label="Appliance layout">
+        <button
+          type="button"
+          aria-pressed={layout === 'board'}
+          className={layout === 'board' ? 'selected' : ''}
+          onClick={() => setLayout('board')}
+        >
+          Columns
+        </button>
+        <button
+          type="button"
+          aria-pressed={layout === 'list'}
+          className={layout === 'list' ? 'selected' : ''}
+          onClick={() => setLayout('list')}
+        >
+          List
+        </button>
+      </div>
+      {layout === 'board' ? (
+        <CaseKanban cases={cases.filter((item) => matches(item, filter))} actions={actions} />
+      ) : (
+        <CaseList cases={cases.filter((item) => matches(item, filter))} actions={actions} />
+      )}
       {admin && (
         <details className="panel">
           <summary>Advanced: create a fabrication requirement manually</summary>

@@ -3,6 +3,19 @@ import { ApiError } from '../../lib/http';
 import { applyProposal, generateProposal, productionKey, type BoardCase } from './production-api';
 import { whenLabel } from './production-labels';
 
+/** Plain-language versions of the planner's reasons. Anything unrecognised is shown as written. */
+function reason(text: string) {
+  if (text.startsWith('Confirm approved fabrication input'))
+    return 'The scan has not been confirmed yet.';
+  if (text.startsWith('No continuous printer window'))
+    return 'No compatible printer has an open stretch long enough in the next 7 days.';
+  if (text.startsWith('No qualified setup operator'))
+    return 'No qualified person is free to set up the printer.';
+  if (text.startsWith('No qualified unload operator'))
+    return 'No qualified person is free to unload it in time.';
+  return text;
+}
+
 /** One button that plans every waiting case, shows what it would do in plain words, and applies it on request. */
 export function ScheduleWaiting({ waiting, cases }: { waiting: number; cases: BoardCase[] }) {
   const queryClient = useQueryClient();
@@ -88,7 +101,7 @@ export function ScheduleWaiting({ waiting, cases }: { waiting: number; cases: Bo
                   <li key={item.jobId}>
                     <strong>{name(item.jobId, item.label)}</strong>
                     <br />
-                    {item.reason}
+                    {reason(item.reason)}
                   </li>
                 ))}
               </ul>

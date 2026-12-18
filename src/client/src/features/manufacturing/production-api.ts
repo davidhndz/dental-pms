@@ -221,6 +221,8 @@ const stage = z.enum([
 const boardCase = z.object({
   id: z.string(),
   requirementId: z.string().nullable(),
+  requirementVersion: z.string().nullable(),
+  inputReady: z.boolean(),
   patientId: z.string(),
   patientName: z.string(),
   appliance: z.string(),

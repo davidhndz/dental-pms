@@ -43,4 +43,19 @@ public sealed class ProductionShowcaseTests(PmsTestHost host) : IClassFixture<Pm
         Assert.Contains(board.GetProperty("cases").EnumerateArray(), row => row.GetProperty("risk").ValueKind == JsonValueKind.String);
     }
 
+    [Fact]
+    public async Task ProductionShowcase_RunningPrintsDoNotBlockTheWholeWeekForWaitingCases()
+    {
+        await using (var seed = host.Services.CreateAsyncScope())
+        {
+            await DemoSeed.ApplyAsync(seed.ServiceProvider, PmsTestHost.Password, CancellationToken.None);
+            var database = seed.ServiceProvider.GetRequiredService<PmsDbContext>();
+            await ProductionShowcaseSeed.ApplyAsync(database, DateTimeOffset.UtcNow, CancellationToken.None);
+        }
+
+        using var desk = await host.SignInAsAsync("frontdesk");
+        using var response = await PmsTestHost.SendVerifiedAsync(desk, HttpMethod.Post, "/api/v1/production/recommendations", new { });
+        var proposal = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(proposal.GetProperty("result").GetProperty("plans").GetArrayLength() >= 1);
+    }
 }

@@ -109,6 +109,14 @@ export function ProductionBoard({
           }),
         );
     },
+    confirmScan: (item: BoardCase) => {
+      if (item.requirementId && item.requirementVersion)
+        run(() =>
+          productionPost(`requirements/${item.requirementId}/confirm-input`, {
+            version: item.requirementVersion,
+          }),
+        );
+    },
     reprint: (item: BoardCase) => {
       if (item.jobId && item.jobVersion) run(() => reprintJob(item.jobId!, item.jobVersion!));
     },
@@ -129,7 +137,10 @@ export function ProductionBoard({
           </button>
         ))}
       </div>
-      <ScheduleWaiting waiting={count((item) => item.stage === 'Waiting')} cases={cases} />
+      <ScheduleWaiting
+        waiting={count((item) => item.stage === 'Waiting' && item.inputReady)}
+        cases={cases}
+      />
       <PrinterCalendar
         board={board.data}
         zone={zone}

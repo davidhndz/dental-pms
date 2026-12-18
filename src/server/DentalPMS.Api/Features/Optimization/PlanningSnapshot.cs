@@ -39,11 +39,22 @@ internal sealed class PlanningSnapshot(PmsDbContext database, TimeProvider clock
             .Select(item => new PlanningInterval(item.ResourceId, item.StartAt, item.EndAt)).ToListAsync(token);
         busy.AddRange(await database.ResourceUnavailability.Where(item => item.StartAt < to && item.EndAt > from)
             .Select(item => new PlanningInterval(item.ResourceId, item.StartAt, item.EndAt)).ToListAsync(token));
-        var occupied = await (from job in database.PrintJobs
-                              join printer in database.Printers on job.PrinterId equals printer.Id
-                              where job.ActualSetupAt != null && job.ActualReleaseAt == null
-                              select printer.ResourceId).ToListAsync(token);
-        busy.AddRange(occupied.Distinct().Select(id => new PlanningInterval(id, from, to)));
+        // A printer still holding a part is unavailable until the part is released. A job on its way to a known
+        // release frees the printer then; one with no reliable release (failed, or unload overdue) blocks the horizon.
+        var now = from;
+        var holding = await (from job in database.PrintJobs.AsNoTracking()
+                             join printer in database.Printers on job.PrinterId equals printer.Id
+                             where job.ActualSetupAt != null && job.ActualReleaseAt == null
+                             select new { Job = job, printer.ResourceId }).ToListAsync(token);
+        var holdingIds = holding.Select(item => item.Job.Id).ToList();
+        var unloads = (await database.ProductionTasks.AsNoTracking().Where(task => holdingIds.Contains(task.PrintJobId) &&
+            task.Type == ProductionTaskType.Unload && task.Status != ProductionTaskStatus.Cancelled).ToListAsync(token))
+            .ToLookup(task => task.PrintJobId);
+        foreach (var item in holding)
+        {
+            var release = ProductionTimeline.EstimateRelease(item.Job, unloads[item.Job.Id].SingleOrDefault(), now);
+            busy.Add(new PlanningInterval(item.ResourceId, from, release is DateTimeOffset known && known < to ? known : to));
+        }
 
         var jobs = await (from job in database.PrintJobs.AsNoTracking()
                           join requirement in database.FabricationRequirements on job.FabricationRequirementId equals requirement.Id

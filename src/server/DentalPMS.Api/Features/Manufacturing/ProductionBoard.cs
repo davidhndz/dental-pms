@@ -91,6 +91,8 @@ internal static class ProductionBoard
             {
                 id = item.Id,
                 requirementId = requirement?.Id,
+                requirementVersion = requirement?.Version,
+                inputReady = requirement?.InputReadyAt is not null,
                 patientId = item.PatientId,
                 patientName = item.PatientName,
                 appliance = item.ProcedureName,

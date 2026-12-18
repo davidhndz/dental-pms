@@ -10,6 +10,7 @@ export type CaseActions = {
   select: (id: string) => void;
   advance: (item: BoardCase) => void;
   reprint: (item: BoardCase) => void;
+  confirmScan: (item: BoardCase) => void;
   order: (item: BoardCase) => void;
 };
 
@@ -153,6 +154,15 @@ function CaseRow({ item, actions }: { item: BoardCase; actions: CaseActions }) {
         {item.stage === 'NeedsOrder' && (
           <button className="primary-button" type="button" onClick={() => actions.order(item)}>
             Order appliance
+          </button>
+        )}
+        {item.stage === 'Waiting' && !item.inputReady && (
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() => actions.confirmScan(item)}
+          >
+            Confirm scan received
           </button>
         )}
         {item.stage === 'Failed' && item.jobId && (

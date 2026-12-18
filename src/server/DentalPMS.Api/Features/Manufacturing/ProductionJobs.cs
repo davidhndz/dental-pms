@@ -261,7 +261,7 @@ internal sealed class ProductionJobs(
                 };
                 foreach (var resource in occupiedResources.Order()) await registry.LockAsync(resource, token);
                 if (!await CanStartTouchAsync(tasks, ProductionTaskType.Setup, now, job.SetupMinutes, token))
-                    return Conflict(context, "The setup operator is unavailable.");
+                    return Conflict(context, TouchBlock ?? "The setup operator is unavailable.");
 
                 var setupEnd = now.AddMinutes(job.SetupMinutes);
                 var expectedRelease = ExpectedRelease(job, tasks, setupEnd);
@@ -291,7 +291,7 @@ internal sealed class ProductionJobs(
                 tasks.Any(item => item.Type == ProductionTaskType.Unload && item.Status == ProductionTaskStatus.Planned):
                 if (!await CanOperateAsync(tasks, ProductionTaskType.Unload, job, actor, token)) return Results.Forbid();
                 if (!await CanStartTouchAsync(tasks, ProductionTaskType.Unload, now, job.UnloadMinutes, token))
-                    return Conflict(context, "The unload operator is unavailable. The printer remains occupied.");
+                    return Conflict(context, TouchBlock ?? "The unload operator is unavailable. The printer remains occupied.");
                 StartTask(tasks, ProductionTaskType.Unload, now);
                 break;
             case "release" when occupied && (terminal || job.Status is PrintJobStatus.Printing or PrintJobStatus.AwaitingUnload):
@@ -315,7 +315,7 @@ internal sealed class ProductionJobs(
                 tasks.Any(item => item.Type == ProductionTaskType.PostProcess && item.Status == ProductionTaskStatus.Planned):
                 if (!await CanOperateAsync(tasks, ProductionTaskType.PostProcess, job, actor, token)) return Results.Forbid();
                 if (!await CanStartTouchAsync(tasks, ProductionTaskType.PostProcess, now, job.PostProcessMinutes, token))
-                    return Conflict(context, "The post-processing operator or station is unavailable.");
+                    return Conflict(context, TouchBlock ?? "The post-processing operator or station is unavailable.");
                 StartTask(tasks, ProductionTaskType.PostProcess, now);
                 break;
             case "confirm-ready" when job.Status == PrintJobStatus.PostProcessing &&
@@ -378,14 +378,35 @@ internal sealed class ProductionJobs(
         var to = from.AddMinutes(minutes);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(await database.Practice.Select(item => item.Timezone).SingleAsync(token));
         var hours = await database.ResourceAvailability.Where(item => resources.Contains(item.ResourceId)).ToListAsync(token);
-        return await database.Resources.CountAsync(item => resources.Contains(item.Id) && item.Active, token) == resources.Count &&
-            resources.All(resource => ScheduleTime.Covers(hours.Where(item => item.ResourceId == resource)
-                .Select(item => new WeeklyHours(item.DayOfWeek, item.LocalStart, item.LocalEnd)), from, to, zone)) &&
-            !await database.ResourceUnavailability.AnyAsync(item => resources.Contains(item.ResourceId) &&
-                item.StartAt < to && item.EndAt > from, token) &&
-            !await database.Reservations.AnyAsync(item => resources.Contains(item.ResourceId) && item.ReleasedAt == null &&
-                item.ProductionTaskId != task.Id && item.StartAt < to && item.EndAt > from, token);
+        var names = new Dictionary<Guid, string>();
+        foreach (var row in await database.Staff.Where(item => resources.Contains(item.ResourceId)).Select(item => new { item.ResourceId, item.Name }).ToListAsync(token))
+            names[row.ResourceId] = row.Name;
+        foreach (var row in await database.PostProcessingStations.Where(item => resources.Contains(item.ResourceId)).Select(item => new { item.ResourceId, item.Name }).ToListAsync(token))
+            names[row.ResourceId] = row.Name;
+        string Name(Guid resource) => names.GetValueOrDefault(resource, "A resource");
+
+        TouchBlock = null;
+        foreach (var resource in resources)
+        {
+            if (!await database.Resources.AnyAsync(item => item.Id == resource && item.Active, token))
+                TouchBlock = $"{Name(resource)} is not active.";
+            else if (!ScheduleTime.Covers(hours.Where(item => item.ResourceId == resource)
+                         .Select(item => new WeeklyHours(item.DayOfWeek, item.LocalStart, item.LocalEnd)), from, to, zone))
+                TouchBlock = $"{Name(resource)} is outside working hours right now.";
+            else if (await database.ResourceUnavailability.AnyAsync(item => item.ResourceId == resource && item.StartAt < to && item.EndAt > from, token))
+                TouchBlock = $"{Name(resource)} has time off marked right now.";
+            else if (await database.Reservations.Where(item => item.ResourceId == resource && item.ReleasedAt == null &&
+                         item.ProductionTaskId != task.Id && item.StartAt < to && item.EndAt > from)
+                         .OrderBy(item => item.EndAt).Select(item => (DateTimeOffset?)item.EndAt).FirstOrDefaultAsync(token) is { } busyUntil)
+                TouchBlock = $"{Name(resource)} is booked for something else until {TimeZoneInfo.ConvertTime(busyUntil, zone):h:mm tt}. Move that booking or start after it.";
+            if (TouchBlock is not null) return false;
+        }
+
+        return true;
     }
+
+    /// <summary>Why the last start-of-task check said no, in words for staff.</summary>
+    private string? TouchBlock { get; set; }
 
     private async Task<bool> CanUsePrinterAsync(PrintJob job, DateTimeOffset from, DateTimeOffset to, CancellationToken token)
     {

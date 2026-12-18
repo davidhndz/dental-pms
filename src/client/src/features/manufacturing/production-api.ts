@@ -256,6 +256,7 @@ const boardCase = z.object({
       dueAt: z.string().nullable().optional(),
       canAct: z.boolean().optional(),
       blocked: z.string().nullable().optional(),
+      blockedUntil: z.string().nullable().optional(),
     })
     .nullable(),
   steps: z.array(
@@ -310,8 +311,21 @@ export type BoardCase = z.infer<typeof boardCase>;
 export type Board = z.infer<typeof board>;
 export type CaseStage = z.infer<typeof stage>;
 
-export function loadBoard(from: string, to: string, signal: AbortSignal) {
-  return getJson(`/production/board?${new URLSearchParams({ from, to })}`, board, signal);
+export async function loadBoard(from: string, to: string, signal: AbortSignal) {
+  const result = await getJson(
+    `/production/board?${new URLSearchParams({ from, to })}`,
+    board,
+    signal,
+  );
+  // "Start setup now" is wrong while the operator is busy; the card says why instead.
+  return {
+    ...result,
+    cases: result.cases.map((item) =>
+      item.next?.blocked && item.attention?.includes('Start setup now')
+        ? { ...item, attention: null }
+        : item,
+    ),
+  };
 }
 
 const materials = z.object({

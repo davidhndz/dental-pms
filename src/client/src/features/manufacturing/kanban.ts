@@ -67,7 +67,9 @@ export function moveFor(item: BoardCase): Move | null {
   }
 
   const next = item.next;
-  if (next?.blocked) return { kind: 'wait', reason: next.blocked };
+  if (next?.blocked) {
+    return { kind: 'wait', reason: next.blocked };
+  }
   if (next && next.canAct === false) {
     return {
       kind: 'wait',

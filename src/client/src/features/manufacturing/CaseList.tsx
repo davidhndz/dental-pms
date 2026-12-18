@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { BoardCase } from './production-api';
-import { inProgress, stageLabel, whenLabel } from './production-labels';
+import { clockLabel, inProgress, stageLabel, whenLabel } from './production-labels';
 
 export type CaseActions = {
   zone: string;
@@ -176,7 +176,12 @@ function CaseRow({ item, actions }: { item: BoardCase; actions: CaseActions }) {
             {item.next.label}
           </button>
         )}
-        {item.next?.blocked && <span className="muted">{item.next.blocked}</span>}
+        {item.next?.blocked && (
+          <span className="muted">
+            {item.next.blocked}
+            {item.next.blockedUntil ? ` (until ${clockLabel(item.next.blockedUntil, zone)})` : ''}
+          </span>
+        )}
         {item.next && !item.next.blocked && !mine && item.stage !== 'Ready' && (
           <span className="muted">
             Next: {item.next.label}

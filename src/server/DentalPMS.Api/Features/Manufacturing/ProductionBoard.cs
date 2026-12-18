@@ -89,7 +89,7 @@ internal static class ProductionBoard
             var attention = requirement?.Design == DesignStatus.Review
                 ? "The simulated design is ready. Review and approve it before setup."
                 : Attention(stage, job, unload, requirement, occupied, tasks, now) ?? risk;
-            var next = NextAction(job, jobTasks, staff, me, qualified, requirement, occupied);
+            var next = NextAction(job, jobTasks, staff, me, qualified, requirement, occupied, tasks, now);
             var total = job is null ? 0 : job.SetupMinutes + job.PrintMinutes + job.UnloadMinutes + job.PostProcessMinutes;
 
             labels[item.Id] = $"{item.ProcedureName}, {item.PatientName}";
@@ -255,7 +255,8 @@ internal static class ProductionBoard
             .AddMinutes(job.PrintMinutes);
 
     private static object? NextAction(PrintJob? job, ProductionTask[] tasks, Dictionary<Guid, string> staff, Guid me,
-        HashSet<(ProductionTaskType, string)> qualified, FabricationRequirement? requirement, Dictionary<Guid, PrintJob> occupied)
+        HashSet<(ProductionTaskType, string)> qualified, FabricationRequirement? requirement, Dictionary<Guid, PrintJob> occupied,
+        ILookup<Guid, ProductionTask> allTasks, DateTimeOffset now)
     {
         if (job is null) return null;
         ProductionTask? Of(ProductionTaskType type) => tasks.SingleOrDefault(task => task.Type == type);
@@ -277,6 +278,7 @@ internal static class ProductionBoard
         var tag = requirement?.CompatibilityTag ?? "";
         var canAct = task is not null && task.StaffId == me && qualified.Contains((task.Type, tag));
         string? blocked = null;
+        DateTimeOffset? blockedUntil = null;
         if (action == "start-setup")
         {
             if (requirement?.Design is DesignStatus.Designing or DesignStatus.Review) blocked = "Waiting for the design to be approved.";
@@ -284,10 +286,25 @@ internal static class ProductionBoard
                 blocked = "The printer still holds an earlier print. Clear it first.";
         }
 
+        if (blocked is null && task is not null && action is "start-setup" or "start-post-process")
+        {
+            var minutes = action == "start-setup" ? job.SetupMinutes : job.PostProcessMinutes;
+            var end = now.AddMinutes(minutes);
+            var clash = allTasks.SelectMany(group => group).Where(other => other.Id != task.Id && other.StaffId == task.StaffId &&
+                other.Status is ProductionTaskStatus.Planned or ProductionTaskStatus.InProgress &&
+                other.PlannedStart < end && other.PlannedEnd > now).OrderBy(other => other.PlannedEnd).FirstOrDefault();
+            if (clash is not null)
+            {
+                blocked = $"{staff.GetValueOrDefault(task.StaffId, "The operator")} is booked for another step right now. Start after it ends.";
+                blockedUntil = clash.PlannedEnd;
+            }
+        }
+
         return new
         {
             canAct,
             blocked,
+            blockedUntil,
             action,
             label,
             staffId = task?.StaffId,

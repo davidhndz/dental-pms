@@ -104,7 +104,7 @@ export function ProductionPage({ session }: { session: StaffSession }) {
           )}
         </nav>
       }
-      {admin && <DemoControls />}
+      {admin && tab === 'board' && <DemoControls />}
       {(setup.isPending || jobs.isPending || requirements.isPending) && (
         <p role="status">Loading production…</p>
       )}

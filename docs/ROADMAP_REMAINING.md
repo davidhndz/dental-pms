@@ -14,7 +14,7 @@
 
 ## UI overhaul in progress (branch `sprint/ux-overhaul`)
 
-Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838-caa3-4911-8888-cd4e73009d7d.md` (copied summary below).
+Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838-caa3-4911-8888-cd4e73009d7d.md`.
 
 - [x] Code review fixes (`8e65b75`)
 - [x] Left sidebar, Today, Billing hub, audit log in Settings (`b8d5a56`)
@@ -23,7 +23,7 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 - [ ] Settings fields for type colour and daily goal
 - [ ] Visual tidy-up, browser tests updated for the new nav, full test run, demo check
 
-
+## Phase 2: finishing the core PMS
 
 | Sprint | What it covers | Needs approval |
 | --- | --- | --- |

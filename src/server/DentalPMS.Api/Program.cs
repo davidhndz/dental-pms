@@ -218,6 +218,7 @@ api.MapScheduleBlocks();
 api.MapChartEndpoints();
 api.MapChartFlagEndpoints();
 api.MapVisitNoteEndpoints();
+api.MapPerioEndpoints();
 api.MapTreatmentEndpoints();
 api.MapProcedureCompletion();
 api.MapLedgerEndpoints();

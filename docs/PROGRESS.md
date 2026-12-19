@@ -467,3 +467,9 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 | What is kept | Only the card brand, last four digits, processor reference and outcome. The full number and security code are never stored or logged (a test checks this). |
 | Simulated processor | No card is charged. Every well-formed card is approved, except 4000 0000 0000 0002 (declined) and 4000 0000 0000 9995 (insufficient funds). Card number, expiry and security code are checked first. |
 | Not done | Third-party patient financing is left out: it means a lending partner, so it is on the approval list with a real payment test account. |
+
+## S39 perio charting
+
+- Perio tab on the patient: history of exams with 4 mm+ and 5 mm+ site counts and bleeding percentage; a keyboard-driven chart with six sites per tooth, bleeding, suppuration, recession, mobility and furcation; autosave; finalize.
+- Comparison with the last finalized exam per site and in the summary. Demo: Owen Takahashi and Jordan Ellison have an exam from six months ago.
+- Checks: 165/165 backend tests, 21/21 browser tests on a fresh demo, client typecheck, lint and 35 unit tests.

@@ -189,3 +189,11 @@
 - Confirming an appliance order (and the chairside accept that uses it) no longer rejects the plan just because the global scheduling revision moved. Running printers change print jobs every few seconds, so that check made orders fail again and again on a busy practice. The chosen print slot and fitting time are still re-checked under the scheduling lock, and a real clash still returns STALE_PROPOSAL with nothing saved.
 - Find a time spreads each day's choices at least an hour apart (or the visit length, if longer), so three choices are useful rather than 9:00, 9:15 and 9:30.
 - The "New" badge on the calendar marks a patient's first appointment: no earlier visit that was kept or is still booked.
+
+## S39 perio charting
+
+- A perio exam stores six sites per tooth (distofacial, facial, mesiofacial, then the lingual three) as one JSON document, with bleeding, suppuration, recession, mobility and furcation. A whole-mouth chart is read and saved as one unit, so a single row keeps saves simple and atomic.
+- Anyone with clinical access can enter readings (an assistant often records what the hygienist calls out). Only a provider or hygienist can finalize, and a finalized exam cannot change. A patient has at most one draft, enforced by a unique index.
+- A new exam carries over missing teeth from the last finalized one and compares against it: each site shows the old depth, red when 2 mm or more worse. The summary only shows changes once the new exam covers at least 90% of the sites the last one did, so a half-charted mouth doesn't read as an improvement.
+- Keyboard entry follows the usual probing path (upper facial, upper lingual, lower lingual, lower facial) and skips missing teeth. B and S mark bleeding and suppuration on the site just entered. The chart saves itself shortly after typing stops.
+- Voice perio charting is separate and needs approval.

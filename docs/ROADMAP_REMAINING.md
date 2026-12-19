@@ -24,13 +24,17 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 - [x] Backend: 162/163 on the full run; the replan test fails only under full-suite load and passes alone
 - [x] All 20 browser tests pass on a fresh demo; calendar checked at 1440 and 1024 px
 - [x] Order confirmation no longer fails whenever the demo printers move (see DECISIONS.md)
-- [ ] Next: S39 perio charting
+- [x] UI overhaul done (`1f64529`)
+
+## S39 perio charting (branch `sprint/s39-perio`): done
+
+- Next: S40 pre-filled notes
 
 ## Phase 2: finishing the core PMS
 
 | Sprint | What it covers | Needs approval |
 | --- | --- | --- |
-| **S39 Perio charting** | Gum measurements at six points per tooth, entered mostly by keyboard. Also bleeding, recession, mobility and furcation, compared with the last exam. | Voice perio charting is separate |
+| ~~**S39 Perio charting**~~ (done) | Gum measurements at six points per tooth, entered mostly by keyboard. Also bleeding, recession, mobility and furcation, compared with the last exam. | Voice perio charting is separate |
 | **S40 Pre-filled notes** | Note templates, and a draft note pre-filled from the visit's findings, procedures and materials. | Ambient AI note drafting |
 | **S41 Outside labs, reports, close the day** | Outside-lab cases in the same planner and risk view as in-house printing. Reports where each number opens the list of patients behind it and the action to take. A close-the-day screen that shows only what needs attention. Scan compression on upload. | None |
 

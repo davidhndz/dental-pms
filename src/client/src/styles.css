@@ -4499,3 +4499,177 @@ kbd {
     padding-inline: 0;
   }
 }
+
+/* Perio charting */
+.perio-history td,
+.perio-history th {
+  font-size: 0.85rem;
+}
+.perio-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0.5rem 0 0.75rem;
+}
+.perio-summary dt {
+  font-size: 0.72rem;
+  color: #5d7068;
+}
+.perio-summary dd {
+  margin: 0;
+  font-weight: 650;
+  font-size: 1.05rem;
+}
+.perio-worse {
+  color: #b42318;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.perio-better {
+  color: #1d6b45;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.perio-help {
+  font-size: 0.8rem;
+}
+.perio-help kbd {
+  border: 1px solid #cfdad5;
+  border-radius: 0.25rem;
+  padding: 0 0.25rem;
+  font-size: 0.72rem;
+  background: #fff;
+}
+.perio-grid {
+  overflow-x: auto;
+  border: 1px solid #dfe7e3;
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+  outline: none;
+}
+.perio-grid:focus-visible {
+  box-shadow: 0 0 0 3px rgb(47 122 90 / 30%);
+}
+.perio-arch + .perio-arch {
+  margin-top: 0.75rem;
+  border-top: 2px solid #c9d8cf;
+  padding-top: 0.75rem;
+}
+.perio-row {
+  display: grid;
+  grid-template-columns: 3.5rem repeat(16, minmax(3.6rem, 1fr));
+  gap: 0.15rem;
+  align-items: end;
+}
+.perio-row-label {
+  font-size: 0.7rem;
+  color: #5d7068;
+  align-self: center;
+}
+.perio-tooth {
+  display: grid;
+  gap: 0.1rem;
+}
+.perio-tooth.missing {
+  opacity: 0.45;
+}
+.perio-number {
+  border: 0;
+  background: none;
+  font-size: 0.75rem;
+  font-weight: 650;
+  cursor: pointer;
+  border-radius: 0.25rem;
+  padding: 0.1rem;
+}
+.perio-number.selected {
+  background: #1d5a3f;
+  color: #fff;
+}
+.perio-number sup {
+  font-size: 0.55rem;
+  margin-left: 0.1rem;
+  color: #8a5a00;
+}
+.perio-sites {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+}
+.perio-missing {
+  text-align: center;
+  color: #9aa7a1;
+}
+.perio-site {
+  position: relative;
+  border: 1px solid #e1e8e4;
+  background: #fff;
+  border-radius: 0.2rem;
+  padding: 0.15rem 0;
+  min-height: 1.9rem;
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  cursor: pointer;
+  line-height: 1;
+}
+.perio-site.watch {
+  background: #fff4d6;
+}
+.perio-site.deep {
+  background: #fde0dc;
+  color: #8f1d12;
+  font-weight: 700;
+}
+.perio-site.bleeding::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: #d92d20;
+}
+.perio-site.suppuration::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: #e0a400;
+}
+.perio-site.cursor {
+  outline: 2px solid #1d5a3f;
+  outline-offset: -1px;
+}
+.perio-before {
+  font-size: 0.6rem;
+  color: #7a8b84;
+}
+.perio-before.worse {
+  color: #b42318;
+  font-weight: 700;
+}
+.perio-before.better {
+  color: #1d6b45;
+}
+.perio-tooth-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  background: #f3f8f5;
+  border-radius: 0.5rem;
+  font-size: 0.85rem;
+}
+.perio-notes {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+}

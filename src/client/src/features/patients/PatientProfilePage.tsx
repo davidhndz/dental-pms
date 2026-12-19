@@ -1,3 +1,4 @@
+import { PerioPanel } from '../perio/PerioChart';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
@@ -63,12 +64,20 @@ export function PatientProfilePage({ edit = false }: { edit?: boolean }) {
 }
 
 type PatientTab =
-  'Overview' | 'Medical history' | 'Appointments' | 'Chart' | 'Treatments' | 'Notes' | 'Billing';
+  | 'Overview'
+  | 'Medical history'
+  | 'Appointments'
+  | 'Chart'
+  | 'Perio'
+  | 'Treatments'
+  | 'Notes'
+  | 'Billing';
 const tabSlugs: Record<PatientTab, string> = {
   Overview: 'overview',
   'Medical history': 'history',
   Appointments: 'appointments',
   Chart: 'chart',
+  Perio: 'perio',
   Treatments: 'treatments',
   Notes: 'notes',
   Billing: 'billing',
@@ -190,6 +199,7 @@ function PatientOverview({ patient }: { patient: Patient }) {
             'Medical history',
             'Appointments',
             'Chart',
+            'Perio',
             'Treatments',
             'Notes',
             'Billing',
@@ -198,6 +208,7 @@ function PatientOverview({ patient }: { patient: Patient }) {
           .filter((label) => label !== 'Notes' || clinical)
           .filter((label) => label !== 'Appointments' || canSchedule)
           .filter((label) => !['Chart', 'Treatments'].includes(label) || canSchedule || canChart)
+          .filter((label) => label !== 'Perio' || canChart)
           .filter((label) => label !== 'Billing' || billing)
           .map((label) => (
             <button
@@ -227,6 +238,16 @@ function PatientOverview({ patient }: { patient: Patient }) {
             setSource(finding);
             setTab('Treatments');
           }}
+        />
+      ) : tab === 'Perio' && canChart ? (
+        <PerioPanel
+          patientId={patient.id}
+          active={patient.active}
+          canFinalize={
+            !!session.data?.roles.some(
+              (role) => role === 'ClinicalProvider' || role === 'Hygienist',
+            )
+          }
         />
       ) : tab === 'Treatments' ? (
         <TreatmentPanel

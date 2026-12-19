@@ -50,6 +50,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<LedgerTransaction> LedgerTransactions => Set<LedgerTransaction>();
 
     public DbSet<VisitNote> VisitNotes => Set<VisitNote>();
+    public DbSet<PerioExam> PerioExams => Set<PerioExam>();
     public DbSet<VisitNoteAddendum> VisitNoteAddenda => Set<VisitNoteAddendum>();
 
     public DbSet<Printer> Printers => Set<Printer>();
@@ -120,6 +121,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         builder.MapPatients();
         builder.MapChart();
         builder.MapVisitNotes();
+        builder.MapPerio();
         builder.MapTreatmentPlans();
         builder.MapCompletedProcedures();
         builder.MapLedger();

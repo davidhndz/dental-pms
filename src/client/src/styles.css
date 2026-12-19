@@ -2878,3 +2878,62 @@ td {
   border-radius: 0.45rem;
   background: #fff;
 }
+
+/* Suggested procedures for a flagged condition: one tap picks the usual treatment. */
+.suggestions {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.suggestions legend {
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #c9d8d0;
+  border-radius: 10px;
+  background: #fff;
+  color: #19322e;
+  text-align: left;
+  cursor: pointer;
+}
+
+.suggestion small {
+  flex-basis: 100%;
+}
+
+.suggestion.selected {
+  border-color: #174b41;
+  background: #eef7f3;
+  box-shadow: inset 0 0 0 1px #174b41;
+}
+
+.suggestion:focus-visible {
+  outline: 2px solid #2f9e7e;
+  outline-offset: 2px;
+}
+
+.procedure-code {
+  display: inline-block;
+  margin-right: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 6px;
+  background: #e7efeb;
+  color: #174b41;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.fee-table input {
+  width: 7rem;
+}

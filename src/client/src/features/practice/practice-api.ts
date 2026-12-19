@@ -109,3 +109,38 @@ export function saveDirectoryEntry(directory: Directory, values: object, entry?:
     directoryEntry,
   );
 }
+
+const feeSchedule = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  active: z.boolean(),
+  version: z.uuid(),
+  entries: z.array(z.object({ procedureId: z.uuid(), fee: z.string() })),
+});
+export type FeeSchedule = z.infer<typeof feeSchedule>;
+export const feeSchedulesKey = ['fee-schedules'];
+
+export function loadFeeSchedules(signal: AbortSignal) {
+  return getJson('/fee-schedules', z.array(feeSchedule), signal);
+}
+
+export function saveFeeSchedule(
+  values: { name: string; active: boolean; entries: { procedureId: string; fee: string }[] },
+  schedule?: FeeSchedule,
+) {
+  return writeJson(
+    schedule ? `/fee-schedules/${schedule.id}` : '/fee-schedules',
+    schedule ? 'PUT' : 'POST',
+    { ...values, expectedVersion: schedule?.version },
+    feeSchedule,
+  );
+}
+
+export function assignFeeSchedule(patientId: string, feeScheduleId: string | null) {
+  return writeJson(
+    `/patients/${patientId}/fee-schedule`,
+    'PUT',
+    { feeScheduleId },
+    z.object({ feeScheduleId: z.uuid().nullable() }),
+  );
+}

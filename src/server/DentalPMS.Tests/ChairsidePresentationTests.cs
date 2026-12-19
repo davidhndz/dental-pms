@@ -63,8 +63,9 @@ public sealed class ChairsidePresentationTests(PmsTestHost host) : IClassFixture
     [InlineData("D2740", BenefitCategory.Major)]
     [InlineData("D1110", BenefitCategory.Preventive)]
     [InlineData("D8080", BenefitCategory.NotCovered)]
-    [InlineData("CBRIDGE", BenefitCategory.Major)]
-    [InlineData("RETAIN", BenefitCategory.NotCovered)]
+    [InlineData("D9944", BenefitCategory.Major)]
+    [InlineData("D9941", BenefitCategory.NotCovered)]
+    [InlineData("FIT", BenefitCategory.NotCovered)]
     [InlineData("unknown", BenefitCategory.NotCovered)]
     public void Categories_FollowCdtRangesAndDemoCodes(string code, BenefitCategory expected) =>
         Assert.Equal(expected, BenefitCategories.For(code));
@@ -89,7 +90,7 @@ public sealed class ChairsidePresentationTests(PmsTestHost host) : IClassFixture
     public void Guard_AcceptsCopiedFigures_AndRejectsInventedOnesOrPressure()
     {
         var facts = new WriterFacts("adult", [new WriterItem("item-1", 19, "Decay", ["Occlusal"], null, "Chairside crown",
-            "CBRIDGE", "Major", [new WriterOption("SameDay", "Printed here", true, "today at 2:40 PM", "Fitting today at 3:40 PM",
+            "D2740", "Major", [new WriterOption("SameDay", "Printed here", true, "today at 2:40 PM", "Fitting today at 3:40 PM",
                 "$1,100.00", "$525.00", "$575.00", 50, ["3 payments of $191.66 (last $191.68)"], null)])]);
         PresentationDraft Draft(string text) => new([new DraftItem("item-1", "Tooth 19: a cavity", text, "")], "Summary.", [], "x", null, null);
 

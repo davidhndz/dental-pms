@@ -193,6 +193,8 @@ var api = app.MapGroup("/api/v1").AddEndpointFilter(async (invocation, next) =>
 api.MapStaffAuth();
 api.MapPracticeEndpoints();
 api.MapProcedureCatalog();
+api.MapFeeSchedules();
+api.MapProcedureSuggestions();
 api.MapPatientEndpoints();
 api.MapScheduling();
 api.MapChartEndpoints();

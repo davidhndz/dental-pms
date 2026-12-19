@@ -341,3 +341,14 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 **Verification** 114 backend tests, 31 Vitest cases, lint, format, type check and build passed locally. The chart-treatment and chairside-presentation Chromium scenarios passed against the rebuilt demo. Checked by eye on Owen Takahashi's labelled lower scan: tooth 19 chosen on the chart turned the scan to it, a wear note saved with no click was pinned on top of the tooth and tinted, and a click on tooth 20 on the scan selected it on the chart.
 
 **Known limits** The full Chromium suite was not rerun (only the two scenarios that touch the chart; `completion-ledger.spec.ts` was edited for the tab name but not run). Tooth tints are subtle in the whole-arch view and clear up close. "Show the whole scan" clears the focused pin but does not reset the camera (unchanged from S27). No real scan in the demo has primary teeth, so primary teeth on a scan were checked only by the FDI mapping tests.
+
+## S29 — Procedure codes and fee schedules
+
+**Status** Complete locally on `sprint/s29-cdt-fees`. Adds one migration (`CdtCodesAndFeeSchedules`), which re-codes existing demo procedures to CDT and backfills the new code columns.
+
+| Area | Change |
+| --- | --- |
+| CDT catalog | Every demo procedure has a real CDT code except the appliance delivery visit (`FIT`) and the indirect bonding tray (`IBT`), which have none. The catalog rejects codes that look like CDT but are not (such as `D12`). |
+| Exact codes | Composite and amalgam codes follow the tooth and surface count. The chosen code is stored on each treatment item and completed procedure, shown in the treatment list, and starts the ledger charge description. |
+| Fee schedules | **Settings → Fee schedules** edits named schedules with a fee per procedure (blank keeps the office fee). Front desk and administrators choose a patient's schedule on the patient overview. Proposals, completions, the note form and the chairside presentation all quote the patient's fee. Two showcase patients are on the demo in-network schedule. |
+| Suggestions | Flagging a condition on a tooth note lists the usual procedures with the exact code, the patient's fee and the reason, so proposing treatment is one tap. Decay on the occlusal surface of tooth 19 suggests D2391 first. |

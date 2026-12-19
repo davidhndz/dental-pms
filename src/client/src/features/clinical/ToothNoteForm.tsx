@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { usd } from '../billing/ledger-api';
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../lib/http';
 import { createMarker, type Vector3Tuple } from '../imaging/imaging-api';
@@ -7,9 +8,11 @@ import {
   createPlan,
   invalidateTreatment,
   listPlans,
+  procedureSuggestions,
   proposeItem,
   treatmentCatalog,
   treatmentKeys,
+  catalogKey,
 } from '../treatments/treatment-api';
 import {
   applicableSurfaces,
@@ -47,8 +50,8 @@ export function ToothNoteForm({
 }) {
   const queryClient = useQueryClient();
   const catalog = useQuery({
-    queryKey: ['treatment-catalog'],
-    queryFn: ({ signal }) => treatmentCatalog(signal),
+    queryKey: catalogKey(patientId),
+    queryFn: ({ signal }) => treatmentCatalog(signal, patientId),
     enabled: !finding,
   });
   const [condition, setCondition] = useState<ToothCondition | null>(finding?.condition ?? null);
@@ -68,6 +71,14 @@ export function ToothNoteForm({
     ...(finding?.condition && !flags.includes(finding.condition) ? [finding.condition] : []),
   ];
   const whole = wholeTooth(condition);
+  const chosenSurfaces = whole ? [] : surfaces;
+  const suggestions = useQuery({
+    queryKey: ['procedure-suggestions', patientId, condition, tooth, chosenSurfaces.join(',')],
+    queryFn: ({ signal }) =>
+      procedureSuggestions(patientId, condition ?? '', tooth, chosenSurfaces, signal),
+    enabled: !finding && !!condition,
+    staleTime: 60_000,
+  });
   const chosenProcedure = catalog.data?.find((item) => item.id === procedure);
   const needsSurface = !!chosenProcedure?.requiresSurface && surfaces.length === 0;
   const hasContent = resolved || !!condition || note.trim().length > 0;
@@ -200,18 +211,40 @@ export function ToothNoteForm({
         </fieldset>
       )}
       {!finding && (
-        <label className="field">
-          <span>Propose treatment (optional)</span>
-          <select value={procedure} onChange={(event) => setProcedure(event.target.value)}>
-            <option value="">No treatment yet</option>
-            {catalog.data?.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.code ? `${item.code} ` : ''}
-                {item.name} · ${item.fee}
-              </option>
-            ))}
-          </select>
-        </label>
+        <>
+          {condition && !!suggestions.data?.length && (
+            <fieldset className="choice-group suggestions">
+              <legend>Usual treatment for {conditionLabel[condition].toLowerCase()}</legend>
+              {suggestions.data.map((item) => (
+                <button
+                  type="button"
+                  key={item.catalogId}
+                  className={procedure === item.catalogId ? 'suggestion selected' : 'suggestion'}
+                  aria-pressed={procedure === item.catalogId}
+                  onClick={() => setProcedure(procedure === item.catalogId ? '' : item.catalogId)}
+                >
+                  <span className="procedure-code">{item.code}</span>
+                  <strong>{item.name}</strong>
+                  {item.detail && <span className="muted"> · {item.detail}</span>}
+                  <span> · {usd(item.fee)}</span>
+                  <small className="muted">{item.reason}</small>
+                </button>
+              ))}
+            </fieldset>
+          )}
+          <label className="field">
+            <span>Propose treatment (optional)</span>
+            <select value={procedure} onChange={(event) => setProcedure(event.target.value)}>
+              <option value="">No treatment yet</option>
+              {catalog.data?.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.code ? `${item.code} ` : ''}
+                  {item.name} · {usd(item.fee)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
       )}
       {needsSurface && <p className="error">This treatment needs at least one surface.</p>}
       {!hasContent && <p className="muted">Write a note or flag a condition to save.</p>}

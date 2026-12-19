@@ -12,6 +12,7 @@ public sealed class CompletedProcedure
     public Guid? TreatmentItemId { get; init; }
     public Guid CatalogId { get; init; }
     public required string ProcedureName { get; init; }
+    public string ProcedureCode { get; init; } = "";
     public decimal Fee { get; init; }
     public int? ToothNumber { get; init; }
     public ToothSurface[] Surfaces { get; init; } = [];

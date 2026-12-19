@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { usd } from '../billing/ledger-api';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { applicableSurfaces } from '../clinical/chart-api';
@@ -20,6 +21,7 @@ import {
   type TreatmentDecision,
   type TreatmentItem,
   type TreatmentPlan,
+  catalogKey,
 } from './treatment-api';
 
 export function TreatmentPanel({
@@ -166,8 +168,8 @@ function ProposalForm({
   const [tooth, setTooth] = useState(source ? toothLabel(source.tooth) : '');
   const queryClient = useQueryClient();
   const catalog = useQuery({
-    queryKey: ['treatment-catalog'],
-    queryFn: ({ signal }) => treatmentCatalog(signal),
+    queryKey: catalogKey(patientId),
+    queryFn: ({ signal }) => treatmentCatalog(signal, patientId),
   });
   const selected = catalog.data?.find((item) => item.id === catalogId);
   const mutation = useMutation({
@@ -224,7 +226,8 @@ function ProposalForm({
             <option value="">Select procedure</option>
             {catalog.data?.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.name} · ${item.fee}
+                {item.code} {item.name} · {usd(item.fee)}
+                {item.fee !== item.officeFee ? ' (fee schedule)' : ''}
               </option>
             ))}
           </select>
@@ -314,11 +317,14 @@ function TreatmentRow({
   return (
     <li>
       <div className="section-heading">
-        <strong>{item.procedureName}</strong>
+        <strong>
+          {item.procedureCode && <span className="procedure-code">{item.procedureCode}</span>}
+          {item.procedureName}
+        </strong>
         <span className="status-active">{item.status}</span>
       </div>
       <p className="record-reference">
-        {item.durationMinutes} min{item.quotedFee ? ` · Quoted $${item.quotedFee}` : ''}
+        {item.durationMinutes} min{item.quotedFee ? ` · Quoted ${usd(item.quotedFee)}` : ''}
         {item.toothNumber ? ` · Tooth ${toothLabel(item.toothNumber)}` : ''}
         {item.surfaces.length ? ` · ${item.surfaces.join(', ')}` : ''}
       </p>

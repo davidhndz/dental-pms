@@ -1588,6 +1588,10 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(254)")
                         .HasColumnName("email");
 
+                    b.Property<Guid?>("FeeScheduleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fee_schedule_id");
+
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1660,6 +1664,8 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedById");
+
+                    b.HasIndex("FeeScheduleId");
 
                     b.HasIndex("PatientNumber")
                         .IsUnique()
@@ -2478,6 +2484,12 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("patient_id");
 
+                    b.Property<string>("ProcedureCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("procedure_code");
+
                     b.Property<string>("ProcedureName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -2540,6 +2552,88 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_completed_fee", "fee_snapshot >= 0");
 
                             t.HasCheckConstraint("ck_completed_tooth", "tooth_number BETWEEN 1 AND 32 OR tooth_number BETWEEN 101 AND 120");
+                        });
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Treatments.FeeSchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_id");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("version")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ux_fee_schedule_name");
+
+                    b.HasIndex("UpdatedById");
+
+                    b.ToTable("fee_schedule", (string)null);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Treatments.FeeScheduleEntry", b =>
+                {
+                    b.Property<Guid>("ScheduleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("schedule_id");
+
+                    b.Property<Guid>("ProcedureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("procedure_id");
+
+                    b.Property<decimal>("Fee")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("fee");
+
+                    b.HasKey("ScheduleId", "ProcedureId");
+
+                    b.HasIndex("ProcedureId");
+
+                    b.ToTable("fee_schedule_entry", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_fee_schedule_fee", "fee >= 0");
                         });
                 });
 
@@ -2701,6 +2795,12 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PlanId")
                         .HasColumnType("uuid")
                         .HasColumnName("plan_id");
+
+                    b.Property<string>("ProcedureCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("procedure_code");
 
                     b.Property<string>("ProcedureName")
                         .IsRequired()
@@ -3385,6 +3485,11 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CreatedById")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("DentalPMS.Api.Features.Treatments.FeeSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("FeeScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("DentalPMS.Api.Features.Practice.Provider", "PrimaryProvider")
                         .WithMany()
                         .HasForeignKey("PrimaryProviderId")
@@ -3683,6 +3788,34 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("DentalPMS.Api.Features.Treatments.FeeSchedule", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Treatments.FeeScheduleEntry", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Treatments.ProcedureCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("ProcedureId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalPMS.Api.Features.Treatments.FeeSchedule", null)
+                        .WithMany("Entries")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DentalPMS.Api.Features.Treatments.ProcedureCatalogItem", b =>
                 {
                     b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
@@ -3817,6 +3950,11 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Treatments.FeeSchedule", b =>
+                {
+                    b.Navigation("Entries");
                 });
 #pragma warning restore 612, 618
         }

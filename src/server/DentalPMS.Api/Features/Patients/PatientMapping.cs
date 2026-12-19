@@ -24,6 +24,8 @@ internal static class PatientMapping
             entity.Property(patient => patient.PrimaryProviderId).HasColumnName("primary_provider_id");
             entity.Property(patient => patient.InsuranceCarrier).HasColumnName("insurance_carrier").HasMaxLength(100);
             entity.Property(patient => patient.InsuranceMemberReference).HasColumnName("insurance_member_reference").HasMaxLength(80);
+            entity.Property(patient => patient.FeeScheduleId).HasColumnName("fee_schedule_id");
+            entity.HasOne<Treatments.FeeSchedule>().WithMany().HasForeignKey(patient => patient.FeeScheduleId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(patient => patient.Active).HasColumnName("active");
             entity.HasIndex(patient => patient.PatientNumber).IsUnique().HasDatabaseName("ux_patient_number");
             entity.HasIndex(patient => patient.SearchName);

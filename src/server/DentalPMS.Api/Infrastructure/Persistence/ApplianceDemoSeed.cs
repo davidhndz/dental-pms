@@ -18,14 +18,14 @@ internal static class ApplianceDemoSeed
 
     private static readonly Entry[] Catalog =
     [
-        new(7, "GUARD", "Night guard", 375m, 30, "Splints and guards", "Splint resin", "night-guard-resin", 10, 45, 5, 20, 60, false),
-        new(10, "SPORT", "Sports guard", 200m, 30, "Splints and guards", "Flexible guard resin", "sports-guard-resin", 10, 60, 5, 25, 60, false),
-        new(11, "RETAIN", "Retainer", 300m, 20, "Ortho", "Clear ortho resin", "ortho-retainer-resin", 10, 40, 5, 20, 60, false),
+        new(7, "D9944", "Night guard", 375m, 30, "Splints and guards", "Splint resin", "night-guard-resin", 10, 45, 5, 20, 60, false),
+        new(10, "D9941", "Sports guard", 200m, 30, "Splints and guards", "Flexible guard resin", "sports-guard-resin", 10, 60, 5, 25, 60, false),
+        new(11, "D8680", "Retainer", 300m, 20, "Ortho", "Clear ortho resin", "ortho-retainer-resin", 10, 40, 5, 20, 60, false),
         new(12, "IBT", "Indirect bonding tray", 250m, 20, "Ortho", "Flexible tray resin", "bonding-tray-resin", 10, 50, 5, 20, 60, false),
-        new(13, "MODEL", "Study or ortho model", 60m, 15, "Models", "Model resin", "model-resin", 10, 35, 5, 15, 60, false),
-        new(14, "SGUIDE", "Surgical guide", 450m, 30, "Surgical", "Surgical guide resin", "surgical-guide-resin", 15, 60, 10, 35, 120, true),
-        new(15, "CBRIDGE", "Chairside crown or bridge", 1100m, 40, "Restorative", "Capsule-based restorative", "restorative-capsule", 10, 30, 5, 40, 15, true),
-        new(16, "DENTURE", "Denture or hybrid", 1800m, 40, "Prosthetic", "Denture resin", "denture-resin", 20, 240, 15, 60, 120, true)
+        new(13, "D0470", "Study or ortho model", 60m, 15, "Models", "Model resin", "model-resin", 10, 35, 5, 15, 60, false),
+        new(14, "D6190", "Surgical guide", 450m, 30, "Surgical", "Surgical guide resin", "surgical-guide-resin", 15, 60, 10, 35, 120, true),
+        new(15, "D2740", "Chairside crown or bridge", 1100m, 40, "Restorative", "Capsule-based restorative", "restorative-capsule", 10, 30, 5, 40, 15, true),
+        new(16, "D5110", "Denture or hybrid", 1800m, 40, "Prosthetic", "Denture resin", "denture-resin", 20, 240, 15, 60, 120, true)
     ];
 
     public static async Task ApplyAsync(PmsDbContext database, DateTimeOffset now, CancellationToken token)
@@ -68,6 +68,18 @@ internal static class ApplianceDemoSeed
                 };
                 profile.Initialize(null, now);
                 database.ApplianceProfiles.Add(profile);
+            }
+        }
+
+        // The demo in-network schedule covers the appliances too, at about 80% of the office fee.
+        var ppo = DemoSeed.DemoId(45, 1);
+        if (await database.FeeSchedules.AnyAsync(item => item.Id == ppo, token))
+        {
+            foreach (var entry in Catalog)
+            {
+                var id = DemoSeed.DemoId(10, entry.Index);
+                if (!await database.FeeScheduleEntries.AnyAsync(item => item.ScheduleId == ppo && item.ProcedureId == id, token))
+                    database.FeeScheduleEntries.Add(new FeeScheduleEntry { ScheduleId = ppo, ProcedureId = id, Fee = decimal.Round(entry.Fee * 0.8m, 0) });
             }
         }
 

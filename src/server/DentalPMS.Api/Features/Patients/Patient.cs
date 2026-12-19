@@ -21,6 +21,8 @@ public sealed class Patient : VersionedRecord
     public Provider? PrimaryProvider { get; init; }
     public string? InsuranceCarrier { get; set; }
     public string? InsuranceMemberReference { get; set; }
+    /// <summary>The fee schedule this patient is charged from, or null for the office fees.</summary>
+    public Guid? FeeScheduleId { get; set; }
     public bool Active { get; private set; } = true;
 
     public void Deactivate()

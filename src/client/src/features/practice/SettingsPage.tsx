@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ApplianceSettings } from './ApplianceSettings';
 import { ChartSettings } from './ChartSettings';
 import { DirectorySettings } from './DirectorySettings';
+import { FeeScheduleSettings } from './FeeScheduleSettings';
 import { PracticeSettings } from './PracticeSettings';
 import type { Directory } from './practice-api';
 
@@ -12,12 +13,13 @@ const sections = [
   ['operatories', 'Operatories'],
   ['appointment-types', 'Appointment types'],
   ['procedures', 'Procedures'],
+  ['fees', 'Fee schedules'],
   ['chart', 'Chart'],
   ['appliances', 'Appliances'],
 ] as const;
 
 export function SettingsPage() {
-  const [section, setSection] = useState<'practice' | 'appliances' | 'chart' | Directory>(
+  const [section, setSection] = useState<'practice' | 'appliances' | 'chart' | 'fees' | Directory>(
     'practice',
   );
 
@@ -42,6 +44,8 @@ export function SettingsPage() {
         <ApplianceSettings />
       ) : section === 'chart' ? (
         <ChartSettings />
+      ) : section === 'fees' ? (
+        <FeeScheduleSettings />
       ) : (
         <DirectorySettings key={section} directory={section} />
       )}

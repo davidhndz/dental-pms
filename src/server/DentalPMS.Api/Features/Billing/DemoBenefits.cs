@@ -32,27 +32,14 @@ public enum BenefitCategory
     NotCovered
 }
 
-/// <summary>Benefit category for a procedure code: CDT ranges, plus the demo catalog's short codes.</summary>
+/// <summary>Benefit category for a procedure code by CDT range. In-house codes are not covered.</summary>
 public static partial class BenefitCategories
 {
     private static readonly Dictionary<string, BenefitCategory> Overrides = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["EXAM"] = BenefitCategory.Preventive,
-        ["RECALL"] = BenefitCategory.Preventive,
-        ["CLEAN"] = BenefitCategory.Preventive,
-        ["MODEL"] = BenefitCategory.Preventive,
-        ["FILL"] = BenefitCategory.Basic,
-        ["EXT"] = BenefitCategory.Basic,
-        ["CROWN"] = BenefitCategory.Major,
-        ["CBRIDGE"] = BenefitCategory.Major,
-        ["DENTURE"] = BenefitCategory.Major,
-        ["GUARD"] = BenefitCategory.Major,
-        ["SGUIDE"] = BenefitCategory.Major,
-        ["SPORT"] = BenefitCategory.NotCovered,
-        ["RETAIN"] = BenefitCategory.NotCovered,
-        ["IBT"] = BenefitCategory.NotCovered,
-        ["FIT"] = BenefitCategory.NotCovered,
-        ["REVIEW"] = BenefitCategory.NotCovered
+        // Occlusal guards sit in the D9000 adjunctive range but plans usually cover them as major work.
+        ["D9944"] = BenefitCategory.Major,
+        ["D9945"] = BenefitCategory.Major
     };
 
     public static BenefitCategory For(string code)

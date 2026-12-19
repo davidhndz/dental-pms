@@ -49,7 +49,7 @@ internal sealed class CaseOptionBuilder(
         var built = new List<PresentedItem>();
         foreach (var (item, index) in itemIds.Select(id => items.Single(row => row.Id == id)).Select((item, index) => (item, index)))
         {
-            var code = codes.GetValueOrDefault(item.CatalogId, "");
+            var code = item.ProcedureCode.Length > 0 ? item.ProcedureCode : codes.GetValueOrDefault(item.CatalogId, "");
             var estimate = BenefitEstimator.Estimate(item.QuotedFee, BenefitCategories.For(code), benefits);
             var payments = PaymentPlans.For(estimate.PatientPays);
             var finding = item.FindingId is Guid findingId ? ScanMarkerEndpoints.Latest(findingId, findings) : null;

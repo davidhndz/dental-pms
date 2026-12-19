@@ -210,6 +210,6 @@ internal static class PatientEndpoints
         return new PatientResponse(patient.Id, patient.PatientNumber, patient.FirstName, patient.LastName,
             patient.BirthDate, patient.Phone, patient.Email, patient.ResponsibleParty, patient.PrimaryProviderId,
             patient.PrimaryProvider?.DisplayName, patient.InsuranceCarrier, patient.InsuranceMemberReference,
-            patient.Active, patient.Version);
+            patient.Active, patient.Version, patient.FeeScheduleId);
     }
 }

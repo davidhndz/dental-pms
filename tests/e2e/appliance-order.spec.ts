@@ -33,7 +33,7 @@ test("order a night guard with a scan and let the system plan printing and the f
   await page.getByLabel("Plan name").fill("Synthetic night guard plan");
   await page.getByRole("button", { name: "Save plan" }).click();
   const procedure = page.getByLabel("Procedure", { exact: true });
-  await procedure.selectOption({ label: (await procedure.locator("option").filter({ hasText: /^Night guard/ }).first().textContent()) ?? "" });
+  await procedure.selectOption({ label: (await procedure.locator("option").filter({ hasText: /Night guard/ }).first().textContent()) ?? "" });
   await page.getByRole("button", { name: "Save proposal" }).click();
   await expect(page.getByText("Proposed", { exact: true })).toBeVisible();
 

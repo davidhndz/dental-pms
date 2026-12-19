@@ -91,15 +91,17 @@ internal static class PracticeDemoSeed
 
         (string Code, string Name, decimal Fee, int Minutes, bool Tooth, bool Surface)[] procedures =
         [
-            ("EXAM", "Comprehensive exam", 85m, 30, false, false),
-            ("RECALL", "Periodic exam", 65m, 20, false, false),
-            ("CLEAN", "Adult cleaning", 110m, 45, false, false),
-            ("FILL", "Composite restoration", 250m, 40, true, true),
-            ("CROWN", "Crown", 950m, 70, true, false),
-            ("EXT", "Simple extraction", 220m, 40, true, false),
-            ("GUARD", "Night guard", 375m, 30, false, false),
+            // CDT codes where one exists. The composite is listed once; the system picks D2391 to D2394 (or D2330 to
+            // D2335 on a front tooth) from the surfaces. An appliance delivery visit has no CDT code, so it is in-house.
+            ("D0150", "Comprehensive exam", 85m, 30, false, false),
+            ("D0120", "Periodic exam", 65m, 20, false, false),
+            ("D1110", "Adult cleaning", 110m, 45, false, false),
+            ("D2391", "Composite restoration", 250m, 40, true, true),
+            ("D2750", "Lab crown (porcelain fused to metal)", 950m, 70, true, false),
+            ("D7140", "Simple extraction", 220m, 40, true, false),
+            ("D9944", "Night guard", 375m, 30, false, false),
             ("FIT", "Appliance delivery", 80m, 25, false, false),
-            ("REVIEW", "Post-treatment review", 0m, 15, false, false)
+            ("D0171", "Post-treatment review", 0m, 15, false, false)
         ];
         foreach (var (entry, index) in procedures.Select((entry, index) => (entry, index + 1)))
         {
@@ -116,6 +118,17 @@ internal static class PracticeDemoSeed
             procedure.Initialize(null, now);
             database.Procedures.Add(procedure);
         }
+
+        // A contracted insurer's fees, about 80% of the office fee. Synthetic: no real insurer's fees are used.
+        var schedule = new FeeSchedule { Id = DemoSeed.DemoId(45, 1), Name = "Demo PPO (in-network)" };
+        schedule.Initialize(null, now);
+        schedule.Entries.AddRange(procedures.Select((entry, index) => new FeeScheduleEntry
+        {
+            ScheduleId = schedule.Id,
+            ProcedureId = DemoSeed.DemoId(10, index + 1),
+            Fee = decimal.Round(entry.Fee * 0.8m, 0)
+        }).Where(entry => entry.Fee > 0));
+        database.FeeSchedules.Add(schedule);
     }
 
     private static async Task AddHoursAsync(PmsDbContext database, Provider[] providers, CancellationToken cancellationToken)

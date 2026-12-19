@@ -26,6 +26,7 @@ internal static class CompletedProcedureMapping
             entity.Property(item => item.TreatmentItemId).HasColumnName("treatment_item_id");
             entity.Property(item => item.CatalogId).HasColumnName("catalog_id");
             entity.Property(item => item.ProcedureName).HasColumnName("procedure_name").HasMaxLength(200);
+            entity.Property(item => item.ProcedureCode).HasColumnName("procedure_code").HasMaxLength(20);
             entity.Property(item => item.Fee).HasColumnName("fee_snapshot").HasPrecision(12, 2);
             entity.Property(item => item.ToothNumber).HasColumnName("tooth_number");
             entity.PrimitiveCollection(item => item.Surfaces).HasColumnName("surfaces").ElementType().HasConversion<string>();

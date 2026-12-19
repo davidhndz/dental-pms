@@ -23,6 +23,7 @@ const item = z.object({
   quotedFee: z.string().nullable(),
   appointmentId: z.uuid().nullable(),
   catalogId: z.uuid(),
+  procedureCode: z.string(),
 });
 const plan = z.object({ id: z.uuid(), name: z.string(), items: z.array(item) });
 const catalog = z.object({
@@ -33,6 +34,15 @@ const catalog = z.object({
   durationMinutes: z.number(),
   requiresTooth: z.boolean(),
   requiresSurface: z.boolean(),
+  officeFee: z.string(),
+});
+const suggestion = z.object({
+  catalogId: z.uuid(),
+  code: z.string(),
+  name: z.string(),
+  detail: z.string().nullable(),
+  fee: z.string(),
+  reason: z.string(),
 });
 const worklistItem = z.object({
   id: z.uuid(),
@@ -44,6 +54,8 @@ const worklistItem = z.object({
 const worklist = z.object({ items: z.array(worklistItem), hasMore: z.boolean() });
 
 export type TreatmentItem = z.infer<typeof item>;
+export type CatalogOption = z.infer<typeof catalog>;
+export type ProcedureSuggestion = z.infer<typeof suggestion>;
 export type TreatmentPlan = z.infer<typeof plan>;
 export type TreatmentWorklistItem = z.infer<typeof worklistItem>;
 export type TreatmentDecision = 'accept' | 'decline' | 'cancel';
@@ -57,8 +69,32 @@ export function listPlans(patientId: string, signal: AbortSignal) {
   return getJson(`/patients/${patientId}/treatment-plans`, z.array(plan), signal);
 }
 
-export function treatmentCatalog(signal: AbortSignal) {
-  return getJson('/treatment-catalog', z.array(catalog), signal);
+/** The active catalog. With a patient, each fee is that patient's: their fee schedule's, or the office fee. */
+export function treatmentCatalog(signal: AbortSignal, patientId?: string) {
+  const query = patientId ? `?patientId=${encodeURIComponent(patientId)}` : '';
+  return getJson(`/treatment-catalog${query}`, z.array(catalog), signal);
+}
+
+export const catalogKey = (patientId?: string) => ['treatment-catalog', patientId ?? 'office'];
+
+/** The usual procedures for a flagged condition, with the exact code for this tooth and these surfaces. */
+export function procedureSuggestions(
+  patientId: string,
+  condition: string,
+  tooth: number,
+  surfaces: readonly string[],
+  signal: AbortSignal,
+) {
+  const query = new URLSearchParams({
+    condition,
+    tooth: String(tooth),
+    surfaces: surfaces.join(','),
+  });
+  return getJson(
+    `/patients/${patientId}/procedure-suggestions?${query}`,
+    z.array(suggestion),
+    signal,
+  );
 }
 
 export function createPlan(patientId: string, name: string) {

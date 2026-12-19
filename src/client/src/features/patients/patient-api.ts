@@ -18,6 +18,7 @@ const patientSchema = summary.extend({
   primaryProviderId: z.uuid().nullable(),
   insuranceCarrier: z.string().nullable(),
   insuranceMemberReference: z.string().nullable(),
+  feeScheduleId: z.uuid().nullable().optional(),
   version: z.uuid(),
 });
 

@@ -18,7 +18,7 @@ import {
   type CompletionChoice,
   type CompletionForm,
 } from './completion-api';
-import { invalidateTreatment, treatmentCatalog } from './treatment-api';
+import { invalidateTreatment, treatmentCatalog, catalogKey } from './treatment-api';
 
 export function ProcedureCompletionPanel({ visit }: { visit: Appointment }) {
   const [show, setShow] = useState(false);
@@ -113,8 +113,8 @@ function CompletionFormPanel({
   const choice = choices.find((item) => item.id === itemId);
   const number = mode === 'planned' ? (choice?.toothNumber ?? null) : (parseTooth(tooth) ?? null);
   const catalog = useQuery({
-    queryKey: ['treatment-catalog'],
-    queryFn: ({ signal }) => treatmentCatalog(signal),
+    queryKey: catalogKey(visit.patientId),
+    queryFn: ({ signal }) => treatmentCatalog(signal, visit.patientId),
     enabled: mode === 'unplanned',
   });
   const selected = catalog.data?.find((item) => item.id === catalogId);
@@ -216,7 +216,7 @@ function CompletionFormPanel({
                 <option value="">Select procedure</option>
                 {catalog.data?.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.name} · {usd(item.fee)}
+                    {item.code} {item.name} · {usd(item.fee)}
                   </option>
                 ))}
               </select>

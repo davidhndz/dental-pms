@@ -7,7 +7,7 @@ public sealed record PatientSummary(
 public sealed record PatientResponse(
     Guid Id, string PatientNumber, string FirstName, string LastName, DateOnly BirthDate, string? Phone,
     string? Email, string? ResponsibleParty, Guid? PrimaryProviderId, string? PrimaryProviderName,
-    string? InsuranceCarrier, string? InsuranceMemberReference, bool Active, Guid Version);
+    string? InsuranceCarrier, string? InsuranceMemberReference, bool Active, Guid Version, Guid? FeeScheduleId = null);
 
 public sealed record PatientRequest(
     string FirstName, string LastName, DateOnly BirthDate, string? Phone, string? Email, string? ResponsibleParty,

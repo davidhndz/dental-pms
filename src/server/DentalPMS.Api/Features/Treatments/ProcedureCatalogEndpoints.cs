@@ -39,12 +39,13 @@ internal static class ProcedureCatalogEndpoints
         Guid? id, ProcedureRequest request, HttpContext context,
         PmsDbContext database, TimeProvider clock, CancellationToken cancellationToken)
     {
-        if (!FieldValues.Required(request.Code, 20) || !FieldValues.Required(request.Name, 200) ||
+        if (!FieldValues.Required(request.Code, 20) || !CdtCodes.Valid(request.Code.Trim().ToUpperInvariant()) ||
+            !FieldValues.Required(request.Name, 200) ||
             !decimal.TryParse(request.Fee, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var fee) ||
             fee is < 0 or > 9999999999.99m || decimal.Round(fee, 2) != fee ||
             request.DurationMinutes is < 1 or > 1440 || (request.RequiresSurface && !request.RequiresTooth))
         {
-            return ApiProblem.Invalid(context, "Enter a code, name, valid USD fee and duration. Surface selection requires a tooth.");
+            return ApiProblem.Invalid(context, "Enter a CDT code (D and four digits) or a short in-house code, a name, a valid USD fee and duration. Surface selection requires a tooth.");
         }
 
         var normalizedCode = request.Code.Trim().ToUpperInvariant();
@@ -85,11 +86,11 @@ internal static class ProcedureCatalogEndpoints
     private static ProcedureResponse ToResponse(ProcedureCatalogItem item)
     {
         return new ProcedureResponse(item.Id, item.Code, item.Name, item.Fee.ToString("0.00", CultureInfo.InvariantCulture),
-            item.DurationMinutes, item.RequiresTooth, item.RequiresSurface, item.Active, item.Version);
+            item.DurationMinutes, item.RequiresTooth, item.RequiresSurface, item.Active, item.Version, CdtCodes.IsCdt(item.Code));
     }
 
     private sealed record ProcedureRequest(string Code, string Name, string Fee, int DurationMinutes,
         bool RequiresTooth, bool RequiresSurface, bool Active, Guid? ExpectedVersion);
     private sealed record ProcedureResponse(Guid Id, string Code, string Name, string Fee, int DurationMinutes,
-        bool RequiresTooth, bool RequiresSurface, bool Active, Guid Version);
+        bool RequiresTooth, bool RequiresSurface, bool Active, Guid Version, bool Cdt);
 }

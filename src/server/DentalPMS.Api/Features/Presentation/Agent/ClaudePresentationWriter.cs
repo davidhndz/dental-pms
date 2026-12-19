@@ -189,19 +189,24 @@ internal static class ProcedureFacts
 {
     private static readonly Dictionary<string, string> Facts = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["FILL"] = "A tooth-coloured filling. The decayed part is removed and the space is filled in one visit.",
-        ["CROWN"] = "A crown is a cap that covers the whole tooth to protect it after a large filling or a crack.",
-        ["CBRIDGE"] = "A crown designed on a computer and printed in the office from the scan, usually fitted the same day.",
-        ["GUARD"] = "A night guard is a thin clear tray worn while sleeping to protect teeth from grinding.",
-        ["SPORT"] = "A sports guard is a soft tray that protects teeth during contact sports.",
-        ["RETAIN"] = "A retainer is a clear tray that keeps teeth in place after orthodontic treatment.",
+        ["D2391"] = "A tooth-coloured filling. The decayed part is removed and the space is filled in one visit.",
+        ["D2750"] = "A crown is a cap that covers the whole tooth to protect it after a large filling or a crack.",
+        ["D2740"] = "A crown designed on a computer and printed in the office from the scan, usually fitted the same day.",
+        ["D9944"] = "A night guard is a thin clear tray worn while sleeping to protect teeth from grinding.",
+        ["D9941"] = "A sports guard is a soft tray that protects teeth during contact sports.",
+        ["D8680"] = "A retainer is a clear tray that keeps teeth in place after orthodontic treatment.",
         ["IBT"] = "An indirect bonding tray helps place braces brackets accurately.",
-        ["MODEL"] = "A study model is a printed copy of the teeth used for planning.",
-        ["SGUIDE"] = "A surgical guide is a printed tray that guides implant placement.",
-        ["DENTURE"] = "A denture replaces missing teeth and can be taken out.",
-        ["EXT"] = "An extraction is removing a tooth that cannot be saved.",
+        ["D0470"] = "A study model is a printed copy of the teeth used for planning.",
+        ["D6190"] = "A surgical guide is a printed tray that guides implant placement.",
+        ["D5110"] = "A denture replaces missing teeth and can be taken out.",
+        ["D7140"] = "An extraction is removing a tooth that cannot be saved.",
     };
 
-    public static string For(string code) =>
-        Facts.TryGetValue(code.Trim(), out var fact) ? fact : "No background is on file for this code. Describe it in general terms.";
+    public static string For(string code)
+    {
+        var trimmed = code.Trim();
+        // Every composite code (one to four surfaces, front or back tooth) shares the filling background.
+        if (trimmed.StartsWith("D23", StringComparison.Ordinal)) trimmed = "D2391";
+        return Facts.TryGetValue(trimmed, out var fact) ? fact : "No background is on file for this code. Describe it in general terms.";
+    }
 }

@@ -15,6 +15,7 @@ import {
   usePatientAppointments,
 } from '../scheduling/PatientAppointments';
 import { getScheduleOptions } from '../scheduling/schedule-api';
+import { FeeScheduleField } from './FeeScheduleField';
 import { MedicalHistoryPanel } from './MedicalHistoryPanel';
 import { PatientForm } from './PatientForm';
 import { deactivatePatient, getPatient, loadMedicalHistory, type Patient } from './patient-api';
@@ -266,6 +267,7 @@ function PatientOverview({ patient }: { patient: Patient }) {
               </div>
             ))}
           </dl>
+          <FeeScheduleField patient={patient} editable={billing && patient.active} />
           {patient.active &&
             (confirming ? (
               <div className="sub-form">

@@ -295,7 +295,18 @@ function DirectoryEditor({
           <>
             <div className="field">
               <label htmlFor="directory-code">Code</label>
-              <input id="directory-code" required maxLength={20} {...register('code')} />
+              <input
+                id="directory-code"
+                required
+                maxLength={20}
+                aria-describedby="directory-code-hint"
+                {...register('code')}
+              />
+              <small id="directory-code-hint" className="muted">
+                A CDT code such as D2391, or a short in-house code such as FIT for work with no CDT
+                code. Composite codes follow the surfaces: list D2391 once and the system picks
+                D2391 to D2394, or D2330 to D2335 on a front tooth.
+              </small>
             </div>
             <div className="field">
               <label htmlFor="directory-fee">Fee (USD)</label>

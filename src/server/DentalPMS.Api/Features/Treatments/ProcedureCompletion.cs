@@ -108,7 +108,7 @@ internal sealed class ProcedureCompletion(PmsDbContext database, BookingService 
             }
 
             item.TryTransition(TreatmentStatus.Completed, actor, now);
-            details = new ProcedureDetails(item.CatalogId, item.ProcedureName, item.QuotedFee, item.ToothNumber, item.Surfaces);
+            details = new ProcedureDetails(item.CatalogId, item.ProcedureName, item.ProcedureCode, item.QuotedFee, item.ToothNumber, item.Surfaces);
         }
         else
         {
@@ -122,7 +122,9 @@ internal sealed class ProcedureCompletion(PmsDbContext database, BookingService 
                 return ApiProblem.Invalid(context, "Select an active procedure and supply its required tooth and surfaces.");
             }
 
-            details = new ProcedureDetails(catalog.Id, catalog.Name, catalog.Fee, request.Tooth, request.Surfaces);
+            var fee = await FeeLookup.ForPatientAsync(database, appointment.PatientId, token);
+            details = new ProcedureDetails(catalog.Id, catalog.Name, CdtCodes.Resolve(catalog.Code, request.Tooth, request.Surfaces),
+                fee(catalog), request.Tooth, request.Surfaces);
         }
 
         ToothFinding? finding = null;
@@ -152,6 +154,7 @@ internal sealed class ProcedureCompletion(PmsDbContext database, BookingService 
             TreatmentItemId = request.ItemId,
             CatalogId = details.CatalogId,
             ProcedureName = details.Name,
+            ProcedureCode = details.Code,
             Fee = details.Fee,
             ToothNumber = details.Tooth,
             Surfaces = details.Surfaces,
@@ -193,7 +196,9 @@ internal sealed class ProcedureCompletion(PmsDbContext database, BookingService 
             ProcedureId = procedure.Id,
             Amount = procedure.Fee,
             Type = LedgerKind.ProcedureCharge,
-            Description = procedure.ProcedureName,
+            Description = procedure.ProcedureCode.Length > 0
+                ? $"{procedure.ProcedureCode} {procedure.ProcedureName}"
+                : procedure.ProcedureName,
             TransactionAt = procedure.CompletedAt,
             RecordedAt = procedure.CompletedAt,
             RecordedById = procedure.RecordedById,
@@ -206,12 +211,12 @@ internal sealed class ProcedureCompletion(PmsDbContext database, BookingService 
 
     internal static CompletedProcedureResponse Response(CompletedProcedure item, Guid? chargeId) =>
         new(item.Id, item.ProcedureName, item.ToothNumber, item.Fee.ToString("0.00", CultureInfo.InvariantCulture),
-            item.TreatmentItemId, item.CompletedAt, item.ChartFindingId, chargeId);
+            item.TreatmentItemId, item.CompletedAt, item.ChartFindingId, chargeId, item.ProcedureCode);
 
     internal static IResult Denied(HttpContext context) =>
         ApiProblem.Result(context, 403, "Only the assigned active clinical provider can complete a procedure on this visit.", "ACCESS_DENIED");
 
     private sealed record Submission(Guid RequestId, Guid AppointmentId, Guid? ItemId, Guid? ExpectedVersion,
         Guid? CatalogId, int? Tooth, ToothSurface[] Surfaces, ProcedureChartChange? ChartChange);
-    private sealed record ProcedureDetails(Guid CatalogId, string Name, decimal Fee, int? Tooth, ToothSurface[] Surfaces);
+    private sealed record ProcedureDetails(Guid CatalogId, string Name, string Code, decimal Fee, int? Tooth, ToothSurface[] Surfaces);
 }

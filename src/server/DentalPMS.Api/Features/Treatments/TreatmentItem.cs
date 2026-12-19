@@ -10,6 +10,8 @@ public sealed class TreatmentItem : VersionedRecord
     public TreatmentPlan Plan { get; init; } = null!;
     public Guid CatalogId { get; init; }
     public required string ProcedureName { get; init; }
+    /// <summary>The exact procedure code, chosen for this tooth and these surfaces when the procedure has a family of codes.</summary>
+    public string ProcedureCode { get; init; } = "";
     public int? ToothNumber { get; init; }
     public ToothSurface[] Surfaces { get; init; } = [];
     public Guid? FindingId { get; init; }

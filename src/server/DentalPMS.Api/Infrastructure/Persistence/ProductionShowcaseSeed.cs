@@ -130,6 +130,10 @@ internal static class ProductionShowcaseSeed
         // Real scans are written after the rest, one file at a time, so a large library never sits in memory at once.
         var realScans = new List<(Guid Id, string Name, string Arch, int Pick)>();
         var picks = new Dictionary<string, int>();
+        // A few showcase patients are on the demo in-network fee schedule, so its fees show up in the presentation.
+        var ppo = await database.FeeSchedules.AnyAsync(item => item.Id == DemoSeed.DemoId(45, 1), token)
+            ? DemoSeed.DemoId(45, 1)
+            : (Guid?)null;
 
         for (var index = 0; index < Specs.Length; index++)
         {
@@ -153,7 +157,8 @@ internal static class ProductionShowcaseSeed
                 BirthDate = new DateOnly(1962 + index * 2 % 40, index % 12 + 1, 3 + index % 20),
                 Phone = $"555-020-{1000 + number}",
                 Email = $"showcase{number}@example.test",
-                PrimaryProviderId = provider.Id
+                PrimaryProviderId = provider.Id,
+                FeeScheduleId = number is 2 or 4 ? ppo : null
             };
             patient.Initialize(frontDesk, now.AddDays(-30));
             database.Patients.Add(patient);
@@ -167,6 +172,7 @@ internal static class ProductionShowcaseSeed
                 PlanId = plan.Id,
                 CatalogId = procedure.Id,
                 ProcedureName = procedure.Name,
+                ProcedureCode = procedure.Code,
                 ToothNumber = spec.Tooth,
                 QuotedFee = procedure.Fee,
                 DurationMinutes = procedure.DurationMinutes

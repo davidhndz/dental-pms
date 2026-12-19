@@ -68,7 +68,7 @@ internal static class TreatmentEndpoints
     }
 
     private static async Task<IResult> ListCatalogAsync(
-        HttpContext context, PmsDbContext database, CancellationToken cancellationToken)
+        HttpContext context, PmsDbContext database, CancellationToken cancellationToken, Guid? patientId = null)
     {
         if (await ClinicalAccess.ProviderIdAsync(context, database, cancellationToken) is null)
         {
@@ -77,8 +77,13 @@ internal static class TreatmentEndpoints
 
         var catalog = await database.Procedures.AsNoTracking().Where(item => item.Active)
             .OrderBy(item => item.Name).Take(100).ToListAsync(cancellationToken);
+        // With a patient, each fee is the one that patient is charged: their fee schedule's, or the office fee.
+        Func<ProcedureCatalogItem, decimal> fee = patientId is Guid id
+            ? await FeeLookup.ForPatientAsync(database, id, cancellationToken)
+            : procedure => procedure.Fee;
         return Results.Ok(catalog.Select(item => new TreatmentCatalogOption(item.Id, item.Code, item.Name,
-            item.Fee.ToString("0.00", CultureInfo.InvariantCulture), item.DurationMinutes, item.RequiresTooth, item.RequiresSurface)));
+            fee(item).ToString("0.00", CultureInfo.InvariantCulture), item.DurationMinutes, item.RequiresTooth, item.RequiresSurface,
+            item.Fee.ToString("0.00", CultureInfo.InvariantCulture))));
     }
 
     private static async Task<IResult> CreatePlanAsync(
@@ -161,10 +166,11 @@ internal static class TreatmentEndpoints
             PlanId = plan.Id,
             CatalogId = procedure.Id,
             ProcedureName = procedure.Name,
+            ProcedureCode = CdtCodes.Resolve(procedure.Code, request.ToothNumber, surfaces),
             ToothNumber = request.ToothNumber,
             Surfaces = surfaces,
             FindingId = request.FindingId,
-            QuotedFee = procedure.Fee,
+            QuotedFee = (await FeeLookup.ForPatientAsync(database, plan.PatientId, cancellationToken))(procedure),
             DurationMinutes = procedure.DurationMinutes
         };
         row.Initialize(ApiProblem.ActorId(context), clock.GetUtcNow());
@@ -178,7 +184,8 @@ internal static class TreatmentEndpoints
     {
         return new TreatmentItemResponse(item.Id, item.ProcedureName, item.DurationMinutes, item.Status, item.Version,
             clinical ? item.ToothNumber : null, clinical ? item.Surfaces : [], clinical ? item.FindingId : null,
-            clinical ? item.QuotedFee.ToString("0.00", CultureInfo.InvariantCulture) : null, appointmentId, item.CatalogId);
+            clinical ? item.QuotedFee.ToString("0.00", CultureInfo.InvariantCulture) : null, appointmentId, item.CatalogId,
+            item.ProcedureCode);
     }
 
     private static IResult Denied(HttpContext context)

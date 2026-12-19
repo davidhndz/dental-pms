@@ -31,6 +31,8 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<ResourceAvailability> ResourceAvailability => Set<ResourceAvailability>();
     public DbSet<ResourceUnavailability> ResourceUnavailability => Set<ResourceUnavailability>();
     public DbSet<ProcedureCatalogItem> Procedures => Set<ProcedureCatalogItem>();
+    public DbSet<FeeSchedule> FeeSchedules => Set<FeeSchedule>();
+    public DbSet<FeeScheduleEntry> FeeScheduleEntries => Set<FeeScheduleEntry>();
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<MedicalHistoryEntry> MedicalHistory => Set<MedicalHistoryEntry>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
@@ -98,6 +100,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         builder.MapAvailability();
         builder.MapAppointments();
         builder.MapProcedures();
+        builder.MapFeeSchedules();
         builder.MapPatients();
         builder.MapChart();
         builder.MapVisitNotes();

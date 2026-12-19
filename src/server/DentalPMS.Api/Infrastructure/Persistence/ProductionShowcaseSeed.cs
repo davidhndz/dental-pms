@@ -525,7 +525,9 @@ internal static class ProductionShowcaseSeed
         [
             (10, "Pro 2 class production printer B", production),
             (11, "NanoPrint class chairside printer B", compact),
-            (12, "NanoPrint class chairside printer C", compact)
+            (12, "NanoPrint class chairside printer C", compact),
+            // A second press, so the failed-print example on the first one never blocks a same-day crown in the demo.
+            (13, "Midas class capsule press B", ["restorative-capsule"])
         ];
         foreach (var (index, name, printerTags) in extra)
         {

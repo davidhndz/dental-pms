@@ -9,6 +9,8 @@ export const scanSummary = z.object({
   sizeBytes: z.number(),
   uploadedAt: z.string(),
   arch: z.enum(['upper', 'lower']).nullable().optional(),
+  /** Labelled scans know which tooth each triangle belongs to, so a click can pick the tooth. */
+  hasToothMap: z.boolean().optional(),
 });
 const vector = z.tuple([z.number(), z.number(), z.number()]);
 export const scanMarker = z.object({
@@ -33,6 +35,7 @@ export const imagingKeys = {
   scans: (patientId: string) => ['scans', patientId],
   markers: (scanId: string) => ['scan-markers', scanId],
   bytes: (scanId: string) => ['scan-bytes', scanId],
+  teeth: (scanId: string) => ['scan-teeth', scanId],
 };
 
 export function listScans(patientId: string, signal: AbortSignal) {
@@ -54,6 +57,16 @@ export async function scanBytes(scanId: string, signal: AbortSignal): Promise<Ar
   });
   if (!response.ok) throw new ApiError(response.status, undefined, 'Unable to load the scan.');
   return response.arrayBuffer();
+}
+
+/** One byte per triangle in file order: the Universal tooth number, or 0 for gum. */
+export async function scanToothMap(scanId: string, signal: AbortSignal): Promise<Uint8Array> {
+  const response = await fetch(`/api/v1/scans/${scanId}/teeth`, {
+    credentials: 'same-origin',
+    signal,
+  });
+  if (!response.ok) throw new ApiError(response.status, undefined, 'Unable to load the tooth map.');
+  return new Uint8Array(await response.arrayBuffer());
 }
 
 export function listMarkers(scanId: string, signal: AbortSignal) {

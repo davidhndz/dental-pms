@@ -82,7 +82,8 @@ internal static class ProductionShowcaseSeed
         ("Tessa", "Brandt"), ("Isaac", "Romero")
     ];
 
-    public static async Task ApplyAsync(PmsDbContext database, DateTimeOffset now, CancellationToken token)
+    public static async Task ApplyAsync(PmsDbContext database, DateTimeOffset now, CancellationToken token,
+        ShowcaseScanLibrary? library = null)
     {
         if (await database.TreatmentPlans.AnyAsync(item => item.Id == DemoSeed.DemoId(40, 1), token)) return;
         var profiles = await database.ApplianceProfiles.AsNoTracking().ToDictionaryAsync(item => item.Id, token);
@@ -126,6 +127,9 @@ internal static class ProductionShowcaseSeed
         var created = 0;
         var tasks = new List<ProductionTask>();
         var reservations = new List<ResourceReservation>();
+        // Real scans are written after the rest, one file at a time, so a large library never sits in memory at once.
+        var realScans = new List<(Guid Id, string Name, string Arch, int Pick)>();
+        var picks = new Dictionary<string, int>();
 
         for (var index = 0; index < Specs.Length; index++)
         {
@@ -192,12 +196,22 @@ internal static class ProductionShowcaseSeed
             }
 
             var content = Encoding.ASCII.GetBytes($"solid showcase{number}\nendsolid showcase{number}\n");
+            var arch = ShowcaseScanLibrary.ArchFor(spec.Tooth, number);
+            var scanName = $"{last.ToLowerInvariant()}-{profile.Category.Split(' ')[0].ToLowerInvariant()}";
+            if (library is not null)
+            {
+                var pick = picks.GetValueOrDefault(arch);
+                picks[arch] = pick + 1;
+                realScans.Add((DemoSeed.DemoId(42, number), scanName, arch, pick));
+            }
+
             var scan = new PatientScan
             {
                 Id = DemoSeed.DemoId(42, number),
                 PatientId = patient.Id,
-                FileName = $"{last.ToLowerInvariant()}-{profile.Category.Split(' ')[0].ToLowerInvariant()}-scan.stl",
+                FileName = $"{scanName}-scan.stl",
                 Format = "stl",
+                Arch = arch,
                 SizeBytes = content.Length,
                 Sha256 = Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant(),
                 Content = content,
@@ -438,6 +452,21 @@ internal static class ProductionShowcaseSeed
         database.Reservations.AddRange(reservations);
         await database.SaveChangesAsync(token);
         _ = created;
+
+        foreach (var (id, name, arch, pick) in realScans)
+        {
+            var scan = library!.Pick(arch, pick);
+            if (scan is null) continue;
+            var hash = Convert.ToHexString(SHA256.HashData(scan.Content)).ToLowerInvariant();
+            await database.PatientScans.Where(item => item.Id == id).ExecuteUpdateAsync(setters => setters
+                .SetProperty(item => item.Content, scan.Content)
+                .SetProperty(item => item.Format, scan.Format)
+                .SetProperty(item => item.FileName, $"{name}-{scan.Arch}.{scan.Format}")
+                .SetProperty(item => item.Arch, scan.Arch)
+                .SetProperty(item => item.ToothMap, scan.ToothMap)
+                .SetProperty(item => item.SizeBytes, scan.Content.LongLength)
+                .SetProperty(item => item.Sha256, hash), token);
+        }
     }
 
     private static void Block(Dictionary<Guid, List<(DateTimeOffset Start, DateTimeOffset End)>> busy, Guid resource,

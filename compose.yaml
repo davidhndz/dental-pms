@@ -23,6 +23,10 @@ services:
       Demo__Password: ${PMS_DEMO_PASSWORD:-DentalDemo!2026}
       # Fills Production with about thirty synthetic patients in every stage. Set to false for an empty practice.
       Demo__ProductionShowcase: ${PMS_SHOWCASE:-true}
+      # Real scans for the showcase patients, read once while seeding. See scan-library/README.md.
+      Demo__ScanLibrary: /scan-library
+    volumes:
+      - ${PMS_SCAN_LIBRARY:-./scan-library}:/scan-library:ro
     depends_on:
       database:
         condition: service_healthy

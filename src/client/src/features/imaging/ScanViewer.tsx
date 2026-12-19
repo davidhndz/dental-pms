@@ -1,7 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { RotateCcw, Rotate3d } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { formatBytes, imagingKeys, scanBytes, type Vector3Tuple } from './imaging-api';
+import {
+  formatBytes,
+  imagingKeys,
+  scanBytes,
+  scanToothMap,
+  type Vector3Tuple,
+} from './imaging-api';
 import { conditionColor, type ConditionName } from './scan-math';
 import { createScanScene, type Pick, type ScanScene } from './scan-scene';
 
@@ -19,6 +25,10 @@ export type ScanViewerProps = {
   format: 'stl' | 'ply' | 'obj';
   sizeBytes: number;
   markers: ViewerMarker[];
+  /** The scan is labelled: load its tooth map so a click picks a whole tooth. */
+  hasToothMap?: boolean;
+  /** The Universal tooth to colour, on a labelled scan. */
+  highlightTooth?: number | null;
   marking?: boolean;
   focusId?: string | null;
   autoRotate?: boolean;
@@ -33,6 +43,8 @@ export default function ScanViewer({
   format,
   sizeBytes,
   markers,
+  hasToothMap = false,
+  highlightTooth = null,
   marking = false,
   focusId = null,
   autoRotate = false,
@@ -45,6 +57,7 @@ export default function ScanViewer({
   const labels = useRef(new Map<string, HTMLButtonElement>());
   const [problem, setProblem] = useState<string>();
   const [triangles, setTriangles] = useState<number>();
+  const [mapped, setMapped] = useState(false);
   const [webgl] = useState(hasWebGL);
   const handlers = useRef({ onPick, onMarkerSelect });
   useEffect(() => {
@@ -54,6 +67,14 @@ export default function ScanViewer({
   const bytes = useQuery({
     queryKey: imagingKeys.bytes(scanId),
     queryFn: ({ signal }) => scanBytes(scanId, signal),
+    staleTime: Infinity,
+    gcTime: 5 * 60_000,
+  });
+
+  const teeth = useQuery({
+    queryKey: imagingKeys.teeth(scanId),
+    queryFn: ({ signal }) => scanToothMap(scanId, signal),
+    enabled: hasToothMap,
     staleTime: Infinity,
     gcTime: 5 * 60_000,
   });
@@ -101,6 +122,15 @@ export default function ScanViewer({
     );
   }, [markers, triangles]);
 
+  useEffect(() => {
+    if (triangles === undefined || !scene.current) return;
+    setMapped(scene.current.setToothMap(teeth.data ?? null));
+  }, [teeth.data, triangles]);
+
+  useEffect(() => {
+    if (mapped) scene.current?.highlightTooth(highlightTooth);
+  }, [highlightTooth, mapped]);
+
   useEffect(() => scene.current?.setMarking(marking), [marking]);
   useEffect(() => scene.current?.setAutoRotate(autoRotate), [autoRotate, triangles]);
   useEffect(() => {
@@ -109,7 +139,12 @@ export default function ScanViewer({
 
   return (
     <div className={`scan-viewer ${className ?? ''}`}>
-      <div ref={stage} className="scan-stage" data-marking={marking || undefined}>
+      <div
+        ref={stage}
+        className="scan-stage"
+        data-marking={marking || undefined}
+        data-teeth={mapped || undefined}
+      >
         {markers.map((marker) => (
           <button
             key={marker.id}
@@ -141,7 +176,9 @@ export default function ScanViewer({
           </p>
         )}
         {marking && triangles !== undefined && (
-          <p className="scan-hint">Click the tooth surface to place a finding.</p>
+          <p className="scan-hint">
+            {mapped ? 'Click a tooth to select it.' : 'Click the tooth surface to place a finding.'}
+          </p>
         )}
       </div>
       <div className="scan-toolbar" role="toolbar" aria-label="3D view">

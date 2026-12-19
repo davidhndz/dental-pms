@@ -39,6 +39,12 @@ public sealed class PatientScan
 
     /// <summary>Which jaw the scan shows, when the uploader says: "upper" or "lower". Optional.</summary>
     public string? Arch { get; init; }
+
+    /// <summary>
+    /// Which tooth each triangle belongs to, one byte per triangle in file order: a Universal number from 1 to 32, or
+    /// 0 for gum. Only labelled scans have one, such as the demo's Teeth3DS scans; a plain upload does not.
+    /// </summary>
+    public byte[]? ToothMap { get; init; }
     public Guid UploadedById { get; init; }
     public DateTimeOffset UploadedAt { get; init; }
 }

@@ -9,3 +9,7 @@
 **/playwright-report/
 **/test-results/
 coverage/
+
+# Downloaded scan datasets stay local; only the README is kept.
+scan-library/*
+!scan-library/README.md

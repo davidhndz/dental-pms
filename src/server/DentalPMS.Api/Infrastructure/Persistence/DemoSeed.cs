@@ -61,9 +61,11 @@ public static class DemoSeed
             await WorkflowDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await ProductionDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await ApplianceDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
-            if (services.GetRequiredService<IConfiguration>().GetValue<bool>("Demo:ProductionShowcase"))
+            var configuration = services.GetRequiredService<IConfiguration>();
+            if (configuration.GetValue<bool>("Demo:ProductionShowcase"))
             {
-                await ProductionShowcaseSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
+                var library = ShowcaseScanLibrary.Open(configuration["Demo:ScanLibrary"]);
+                await ProductionShowcaseSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken, library);
             }
 
             await MaterialsDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);

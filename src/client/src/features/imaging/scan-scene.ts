@@ -1,6 +1,7 @@
 import {
   ACESFilmicToneMapping,
   Box3,
+  BufferAttribute,
   BufferGeometry,
   Color,
   DirectionalLight,
@@ -29,12 +30,22 @@ import type { Vector3Tuple } from './imaging-api';
 import { fitDistance, isClick } from './scan-math';
 
 export type SceneMarker = { id: string; point: Vector3Tuple; normal: Vector3Tuple; color: string };
-export type Pick = { point: Vector3Tuple; normal: Vector3Tuple; x: number; y: number };
+/** A click on the scan. `tooth` is the Universal number under it when the scan is labelled, 0 for gum, null otherwise. */
+export type Pick = {
+  point: Vector3Tuple;
+  normal: Vector3Tuple;
+  x: number;
+  y: number;
+  tooth: number | null;
+};
 export type LabelPosition = { id: string; x: number; y: number; visible: boolean };
 
 export type ScanScene = {
   load(buffer: ArrayBuffer, format: 'stl' | 'ply' | 'obj'): { triangles: number };
   setMarkers(markers: SceneMarker[]): void;
+  /** Colours each tooth from a per-triangle map. Returns false when the map does not fit the loaded mesh. */
+  setToothMap(map: Uint8Array | null): boolean;
+  highlightTooth(tooth: number | null): void;
   setMarking(on: boolean): void;
   focus(id: string | null): void;
   resetView(): void;
@@ -47,6 +58,9 @@ export type ScanScene = {
 };
 
 const FOV = 35;
+const TOOTH = new Color('#efe7da');
+const GUM = new Color('#e2aaa4');
+const HIGHLIGHT = new Color('#2f9e7e');
 
 /**
  * A small three.js scene for one intraoral scan: soft studio light, orbit controls, click-to-pin and camera moves to a
@@ -102,6 +116,8 @@ export function createScanScene(container: HTMLElement): ScanScene {
   let radius = 10;
   let markers: SceneMarker[] = [];
   let focused: string | null = null;
+  let toothMap: Uint8Array | null = null;
+  let highlighted: number | null = null;
   let marking = false;
   let pickHandler: ((pick: Pick) => void) | undefined;
   let markerHandler: ((id: string) => void) | undefined;
@@ -152,6 +168,30 @@ export function createScanScene(container: HTMLElement): ScanScene {
       if (child instanceof Mesh) found.push(child.geometry as BufferGeometry);
     });
     return found;
+  }
+
+  /** Paints every triangle as tooth, gum or the highlighted tooth. Only for one non-indexed mesh, as OBJ files load. */
+  function paintTeeth() {
+    const mesh = meshes[0];
+    if (!toothMap || !mesh) return;
+    const geometry = mesh.geometry;
+    const count = geometry.getAttribute('position').count;
+    const colors = new Float32Array(count * 3);
+    for (let triangle = 0; triangle < toothMap.length; triangle++) {
+      const tooth = toothMap[triangle];
+      const color = tooth === 0 ? GUM : tooth === highlighted ? HIGHLIGHT : TOOTH;
+      for (let corner = 0; corner < 3; corner++) {
+        const offset = (triangle * 3 + corner) * 3;
+        colors[offset] = color.r;
+        colors[offset + 1] = color.g;
+        colors[offset + 2] = color.b;
+      }
+    }
+    geometry.setAttribute('color', new BufferAttribute(colors, 3));
+    const surface = mesh.material as MeshStandardMaterial;
+    surface.vertexColors = true;
+    surface.color.set(0xffffff);
+    surface.needsUpdate = true;
   }
 
   function markerSize() {
@@ -261,11 +301,16 @@ export function createScanScene(container: HTMLElement): ScanScene {
     if (!hit?.face) return;
     const local = inner.worldToLocal(hit.point.clone());
     const normal = hit.face.normal.clone().normalize();
+    const tooth =
+      toothMap && hit.object === meshes[0] && hit.faceIndex != null
+        ? (toothMap[hit.faceIndex] ?? null)
+        : null;
     pickHandler?.({
       point: [local.x, local.y, local.z],
       normal: [normal.x, normal.y, normal.z],
       x: event.clientX - bounds.left,
       y: event.clientY - bounds.top,
+      tooth,
     });
   };
   renderer.domElement.addEventListener('pointerdown', onDown);
@@ -289,6 +334,7 @@ export function createScanScene(container: HTMLElement): ScanScene {
   return {
     load(buffer, format) {
       clearMeshes();
+      toothMap = null;
       const loaded = geometries(buffer, format);
       if (loaded.length === 0) throw new Error('The file has no mesh.');
       let triangles = 0;
@@ -318,6 +364,23 @@ export function createScanScene(container: HTMLElement): ScanScene {
       drawPins();
       resetView(false);
       return { triangles: Math.round(triangles) };
+    },
+    setToothMap(map) {
+      const geometry = meshes[0]?.geometry;
+      const fits =
+        !!map &&
+        meshes.length === 1 &&
+        !!geometry &&
+        !geometry.index &&
+        geometry.getAttribute('position').count === map.length * 3;
+      toothMap = fits ? map : null;
+      paintTeeth();
+      return fits;
+    },
+    highlightTooth(tooth) {
+      if (tooth === highlighted) return;
+      highlighted = tooth;
+      paintTeeth();
     },
     setMarkers(next) {
       markers = next;

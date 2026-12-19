@@ -14,6 +14,7 @@ internal static class ApplianceEndpoints
         group.MapGet("/appliances", ListAsync);
         group.MapPost("/patients/{patientId:guid}/scans", UploadScanAsync);
         group.MapGet("/scans/{id:guid}", DownloadScanAsync);
+        group.MapGet("/scans/{id:guid}/teeth", ToothMapAsync);
         group.MapGet("/patients/{patientId:guid}/scans", ListScansAsync);
         group.MapPost("/appliance-orders/plan", PlanAsync);
         group.MapGet("/patients/{patientId:guid}/appliance-orders", OrdersAsync);
@@ -104,7 +105,8 @@ internal static class ApplianceEndpoints
     {
         var scans = await database.PatientScans.AsNoTracking().Where(item => item.PatientId == patientId)
             .OrderByDescending(item => item.UploadedAt)
-            .Select(item => new { item.Id, item.FileName, item.Format, item.SizeBytes, item.UploadedAt, item.Arch }).ToListAsync(token);
+            .Select(item => new { item.Id, item.FileName, item.Format, item.SizeBytes, item.UploadedAt, item.Arch, HasToothMap = item.ToothMap != null })
+            .ToListAsync(token);
         return Results.Ok(scans);
     }
 
@@ -112,6 +114,14 @@ internal static class ApplianceEndpoints
     {
         var scan = await database.PatientScans.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, token);
         return scan is null ? Results.NotFound() : Results.File(scan.Content, "application/octet-stream", scan.FileName);
+    }
+
+    /// <summary>One byte per triangle: the Universal tooth number, or 0 for gum. Not found when the scan has no labels.</summary>
+    private static async Task<IResult> ToothMapAsync(Guid id, PmsDbContext database, CancellationToken token)
+    {
+        var map = await database.PatientScans.AsNoTracking().Where(item => item.Id == id).Select(item => item.ToothMap)
+            .SingleOrDefaultAsync(token);
+        return map is null ? Results.NotFound() : Results.File(map, "application/octet-stream");
     }
 
     private static async Task<IResult> PlanAsync(OrderPlanRequest request, ApplianceOrderPlanner planner, HttpContext context,

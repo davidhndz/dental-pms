@@ -69,16 +69,15 @@ test("chart a finding, propose treatment, then book and release it from the work
   const row = page.getByRole("row").filter({ hasText: fullName });
   await row.getByRole("link", { name: "Schedule treatment" }).click();
   await expect(page.getByLabel(/Composite restoration/)).toBeChecked();
-  const options = await page.request.get("/api/v1/scheduling/options");
-  expect(options.ok()).toBeTruthy();
-  const settings = await options.json();
-  const date = new Date(`${settings.today}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + 15 - date.getUTCDay());
   await page.locator("#schedule-provider").selectOption({ label: "Dr. Morgan Ellis" });
   await page.locator("#schedule-operatory").selectOption({ label: "Operatory 1" });
   await page.locator("#schedule-type").selectOption({ label: "Treatment" });
-  await page.getByLabel("Start time").fill(`${date.toISOString().slice(0, 10)}T14:00`);
   await expect(page.getByLabel("Duration (minutes)")).toHaveValue("40");
+  // Take the first open time rather than a fixed one, so demo bookings and the day of the week never collide.
+  await page.getByRole("button", { name: "Find next available" }).click();
+  const suggestion = page.getByRole("complementary").locator(".record-list button").first();
+  await expect(suggestion).toBeVisible();
+  await suggestion.click();
   await page.getByRole("button", { name: "Confirm appointment" }).click();
   await expect(page.getByText("Appointment booked.")).toBeVisible();
   await expect(page.getByText("Linked treatment: Composite restoration")).toBeVisible();

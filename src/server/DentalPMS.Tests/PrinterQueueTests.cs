@@ -30,8 +30,10 @@ public sealed class PrinterQueueTests(PmsTestHost host) : IClassFixture<PmsTestH
         await using (var seed = host.Services.CreateAsyncScope())
             await DemoSeed.ApplyAsync(seed.ServiceProvider, PmsTestHost.Password, CancellationToken.None);
 
-        using var provider = await host.SignInAsAsync("provider");
-        using var desk = await host.SignInAsAsync("frontdesk");
+        // Orders are placed on a fixed weekday morning, so the plan never depends on what day the tests run.
+        var ordering = new TestClock { Now = WeekdayMorning() };
+        using var provider = await host.SignInAsAsync("provider", ordering);
+        using var desk = await host.SignInAsAsync("frontdesk", ordering);
         // Each case gets its own patients and printer queue, because the cases share one database.
         var offset = autoStart ? 3 : 1;
         var first = await OrderAsync(provider, desk, Id(7, offset));
@@ -128,6 +130,15 @@ public sealed class PrinterQueueTests(PmsTestHost host) : IClassFixture<PmsTestH
         Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
         var orders = await desk.GetFromJsonAsync<JsonElement>($"/api/v1/patients/{patient}/appliance-orders");
         return orders.EnumerateArray().Single().GetProperty("jobId").GetGuid();
+    }
+
+    /// <summary>10:00 in the practice's timezone on the Wednesday at least three days from now.</summary>
+    private static DateTimeOffset WeekdayMorning()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("America/Los_Angeles");
+        var date = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Date.AddDays(3);
+        while (date.DayOfWeek != DayOfWeek.Wednesday) date = date.AddDays(1);
+        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(date.AddHours(10), zone), TimeSpan.Zero);
     }
 
     private static Task<HttpResponseMessage> PostAsync(HttpClient client, string path, object body) =>

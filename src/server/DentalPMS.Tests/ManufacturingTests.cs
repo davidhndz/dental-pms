@@ -41,7 +41,8 @@ public sealed class ManufacturingTests(PmsTestHost host) : IClassFixture<PmsTest
         Assert.Equal(requirementId, requirement.GetProperty("id").GetGuid());
         Assert.NotEqual(JsonValueKind.Null, requirement.GetProperty("deliveryAppointmentId").ValueKind);
 
-        var date = DateTimeOffset.UtcNow.Date.AddDays(2);
+        // A Monday a week out, clear of the demo appointments the seed books on the next working days.
+        var date = DateTimeOffset.UtcNow.Date.AddDays(7);
         while (date.DayOfWeek != DayOfWeek.Monday) date = date.AddDays(1);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(setup.GetProperty("timezone").GetString()!);
         var estimates = new { setup = 10, print = 45, unload = 5, postProcess = 20 };
@@ -69,7 +70,7 @@ public sealed class ManufacturingTests(PmsTestHost host) : IClassFixture<PmsTest
             scheduledStart = At(9, 50),
             durationMinutes = 30
         });
-        Assert.True(clinicalVisit.IsSuccessStatusCode, await clinicalVisit.Content.ReadAsStringAsync());
+        Assert.True(clinicalVisit.IsSuccessStatusCode, $"{clinicalVisit.StatusCode} {At(9, 50)} {await clinicalVisit.Content.ReadAsStringAsync()}");
 
         var deliveryId = requirement.GetProperty("deliveryAppointmentId").GetGuid();
         var deliveryBefore = await desk.GetFromJsonAsync<JsonElement>($"/api/v1/appointments/{deliveryId}");

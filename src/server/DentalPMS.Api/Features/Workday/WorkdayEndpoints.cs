@@ -174,6 +174,15 @@ internal static class WorkdayEndpoints
                 "The print cannot start until a dentist approves it", "/production", 2)));
         }
 
+        var forms = await (from submission in database.IntakeSubmissions.AsNoTracking()
+                           join patient in database.Patients on submission.PatientId equals patient.Id
+                           where submission.Status == "Pending"
+                           orderby submission.SubmittedAt
+                           select new { patient.Id, Name = patient.FirstName + " " + patient.LastName }).Take(10).ToListAsync(token);
+        tasks.AddRange(forms.Select(item => new MyDayTask("intake", $"Review {item.Name}'s intake form",
+            providerId is null ? "Accept their contact details; a dentist accepts health history" : "Accept their health history",
+            $"/patients/{item.Id}", 2)));
+
         var failed = await database.PrintJobs.AsNoTracking()
             .Where(job => job.Status == PrintJobStatus.Failed && !database.PrintJobs.Any(other =>
                 other.FabricationRequirementId == job.FabricationRequirementId && other.AttemptNumber > job.AttemptNumber))

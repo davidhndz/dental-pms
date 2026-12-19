@@ -139,6 +139,14 @@ builder.Services.AddProblemDetails(options =>
 builder.Services.AddSingleton<DentalPMS.Api.Features.Messaging.IPatientMessageSender, DentalPMS.Api.Features.Messaging.SimulatedMessageSender>();
 builder.Services.AddScoped<DentalPMS.Api.Features.Messaging.MessagingService>();
 builder.Services.AddHostedService<DentalPMS.Api.Features.Messaging.ReminderWorker>();
+// The patient's visit page has no sign-in, so slow down anyone trying many links from one address.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("visit-page", context => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+});
 var app = builder.Build();
 if (migrateOnly)
 {
@@ -160,6 +168,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.UseMiddleware<DentalPMS.Api.Features.Audit.AuditMiddleware>();
 
 var api = app.MapGroup("/api/v1").AddEndpointFilter(async (invocation, next) =>
@@ -222,6 +231,7 @@ api.MapCheckoutEndpoints();
 DentalPMS.Api.Features.Audit.AuditEndpoints.MapAuditEndpoints(api);
 DentalPMS.Api.Features.Workday.WorkdayEndpoints.MapWorkdayEndpoints(api);
 DentalPMS.Api.Features.Messaging.MessagingEndpoints.MapMessagingEndpoints(api);
+DentalPMS.Api.Features.Intake.VisitPageEndpoints.MapVisitPageEndpoints(api);
 api.MapPresentationEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();

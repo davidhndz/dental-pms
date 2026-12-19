@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { ApiError } from '../../lib/http';
+import { ApiError, post } from '../../lib/http';
 import { canRecordPayments, loadSession, STAFF_SESSION_KEY } from '../auth/staff-session';
 import { ProcedureCompletionPanel } from '../treatments/ProcedureCompletionPanel';
 import { invalidateTreatment } from '../treatments/treatment-api';
@@ -99,6 +99,9 @@ export function VisitDetails({
       <Link className="text-button" to={`/patients/${item.patientId}`}>
         Open patient profile
       </Link>
+      {['Scheduled', 'CheckedIn'].includes(item.status) && (
+        <VisitLinkButton appointmentId={item.id} />
+      )}
       {['InTreatment', 'Completed', 'CheckedOut'].includes(item.status) && (
         <p>
           <Link className="primary-button" to={`/appointments/${item.id}/checkout`}>
@@ -197,5 +200,43 @@ export function VisitDetails({
         <ProcedureCompletionPanel visit={item} />
       )}
     </section>
+  );
+}
+
+/** Makes the patient's phone page for this visit and texts it to them, within their consent. */
+function VisitLinkButton({ appointmentId }: { appointmentId: string }) {
+  const [result, setResult] = useState<{ url: string; text: string | null } | null>(null);
+  const create = useMutation({
+    mutationFn: async () => {
+      const response = await post(`/appointments/${appointmentId}/visit-link?text=true`, {});
+      if (!response.ok) throw new Error('Unable to make the link.');
+      const body = (await response.json()) as { path: string; text: string | null };
+      return { url: `${window.location.origin}${body.path}`, text: body.text };
+    },
+    onSuccess: setResult,
+  });
+  return (
+    <div className="visit-link">
+      <button
+        className="secondary-button"
+        disabled={create.isPending}
+        onClick={() => create.mutate()}
+      >
+        Text the visit page
+      </button>
+      {result && (
+        <p className="muted">
+          {result.text === 'Sent' ? 'Texted to the patient. ' : `Not texted: ${result.text} `}
+          <a href={result.url} target="_blank" rel="noreferrer">
+            Open the patient's page
+          </a>
+        </p>
+      )}
+      {create.isError && (
+        <p className="error" role="alert">
+          {create.error.message}
+        </p>
+      )}
+    </div>
   );
 }

@@ -427,3 +427,14 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 | Consent | Per patient: agreed to texts, agreed to email, when they opted out and how it was recorded. Nothing is sent without consent, and staff cannot override a STOP. |
 | My day | The front desk sees patients waiting for a reply and visits not yet confirmed. |
 | Simulated sender | Nothing leaves the app. A **Simulate reply** box on each thread plays the patient for the demo. |
+
+## S36 — Intake and the visit phone page
+
+**Status** Complete locally on `sprint/s36-intake`. Adds one migration (`VisitLinksAndIntake`).
+
+| Area | Change |
+| --- | --- |
+| Visit page | **Text the visit page** in a visit's details makes a private link for that visit and texts it, within the patient's consent. On their phone, with no account, the patient sees the visit, can confirm it, fill in intake, and see their treatment plan and balance. |
+| Intake | Contact changes, allergies, medicines and conditions, a note, text consent and a typed signature. Sending again replaces an unreviewed form. |
+| Review | The form appears on the patient's page and in My day. Anyone can accept contact changes; only a dentist or hygienist can accept health history items, which then enter the record under their name. Items already on record are marked and skipped. |
+| Safety | Links store only a hash, expire two days after the visit, can be revoked, and every unknown, expired or revoked link gives the same answer. The page is rate-limited to 60 requests a minute per address and shows the first name only. |

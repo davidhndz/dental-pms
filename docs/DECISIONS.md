@@ -162,3 +162,9 @@
 - Consent is checked on every send, automatic or manual. A STOP reply is honoured on that channel until the patient replies START, and staff cannot switch texting back on for them; the opt-out confirmation itself is the one message sent after a STOP.
 - A C reply confirms the visit the most recent reminder was about, or else the patient's next unconfirmed visit. Confirmation is stored on the appointment and cleared when its time changes, so a moved visit is reminded and confirmed again.
 - Reminders run in the app on a timer (off unless `Messaging:Reminders:Enabled`), and each visit gets at most one, so the pass is safe to run often. Message templates are fixed wording for now.
+
+## S36 intake and visit page
+
+- The visit page uses a link per visit instead of a patient portal account. The token has 192 bits of randomness; only its SHA-256 hash is stored, it expires two days after the visit, and staff can revoke it. Pages are not cached and send no referrer.
+- Intake never writes to the record by itself: it is stored as a submission that staff accept item by item. Health history needs a treating provider because it becomes clinical record; contact details and text consent can be accepted by any staff member, and a STOP is still honoured.
+- Online payment on the visit page comes with S38. Until then the page shows the balance and says to pay at the visit.

@@ -35,6 +35,9 @@ const CheckoutPage = lazy(() =>
 const RecallPage = lazy(() =>
   import('../features/recall/RecallPage').then((module) => ({ default: module.RecallPage })),
 );
+const VisitPage = lazy(() =>
+  import('../features/intake/VisitPage').then((module) => ({ default: module.VisitPage })),
+);
 const MessagesPage = lazy(() =>
   import('../features/messaging/MessagesPage').then((module) => ({ default: module.MessagesPage })),
 );
@@ -63,11 +66,23 @@ const ProductionPage = lazy(() =>
 );
 
 export function App() {
+  // The patient's visit page works without a staff session, so it never waits for one.
+  const publicPage = window.location.pathname.startsWith('/visit/');
   const session = useQuery({
     queryKey: STAFF_SESSION_KEY,
     queryFn: ({ signal }) => loadSession(signal),
     retry: false,
+    enabled: !publicPage,
   });
+
+  if (publicPage)
+    return (
+      <Suspense fallback={<main className="visit-page">Loading…</main>}>
+        <Routes>
+          <Route path="/visit/:token" element={<VisitPage />} />
+        </Routes>
+      </Suspense>
+    );
 
   if (session.isPending)
     return (

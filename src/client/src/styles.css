@@ -3675,3 +3675,101 @@ kbd {
     grid-template-columns: 1fr;
   }
 }
+
+/* Patient visit page (phone) */
+.visit-page {
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 3rem;
+  font-size: 1.05rem;
+}
+
+.visit-practice {
+  margin: 0;
+  color: #5b6573;
+  font-weight: 600;
+}
+
+.visit-card {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #dfe4ea;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.visit-card h2 {
+  margin-top: 0;
+  font-size: 1.1rem;
+}
+
+.visit-when {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.visit-done {
+  color: #1d6f42;
+  font-weight: 600;
+}
+
+.visit-button {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+}
+
+.visit-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.visit-form label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.visit-form input,
+.visit-form textarea {
+  min-height: 44px;
+  font-size: 1rem;
+}
+
+.visit-form .visit-check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.visit-form .visit-check input {
+  min-height: auto;
+}
+
+.visit-treatment {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.visit-treatment li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.visit-treatment small {
+  display: block;
+  color: #5b6573;
+}
+
+.intake-review {
+  margin-bottom: 1rem;
+  border-left: 4px solid #d68910;
+}
+
+.intake-items {
+  display: grid;
+  gap: 0.35rem;
+  padding-left: 1rem;
+}

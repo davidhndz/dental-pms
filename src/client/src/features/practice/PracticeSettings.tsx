@@ -51,16 +51,21 @@ function PracticeEditor({
 }) {
   const queryClient = useQueryClient();
   const [hours, setHours] = useState(practice.hours);
-  const { register, handleSubmit } = useForm<
-    Pick<Practice, 'name' | 'timezone' | 'phone' | 'email'>
-  >({
-    defaultValues: { ...practice, phone: practice.phone ?? '', email: practice.email ?? '' },
+  type Values = Pick<Practice, 'name' | 'timezone' | 'phone' | 'email'> & { goal: string };
+  const { register, handleSubmit } = useForm<Values>({
+    defaultValues: {
+      ...practice,
+      phone: practice.phone ?? '',
+      email: practice.email ?? '',
+      goal: practice.dailyProductionGoal ? String(practice.dailyProductionGoal) : '',
+    },
   });
   const mutation = useMutation({
-    mutationFn: (values: Pick<Practice, 'name' | 'timezone' | 'phone' | 'email'>) =>
+    mutationFn: ({ goal, ...values }: Values) =>
       savePractice(
         {
           ...values,
+          dailyProductionGoal: goal ? Number(goal) : null,
           hours,
         },
         practice.version,
@@ -101,6 +106,17 @@ function PracticeEditor({
           <div className="field">
             <label htmlFor="practice-email">Email</label>
             <input id="practice-email" type="email" maxLength={254} {...register('email')} />
+          </div>
+          <div className="field">
+            <label htmlFor="practice-goal">Daily production goal ($)</label>
+            <input
+              id="practice-goal"
+              type="number"
+              min={0}
+              step={100}
+              placeholder="Leave blank to hide"
+              {...register('goal')}
+            />
           </div>
         </div>
         <WeeklyHoursFields hours={hours} update={setHours} prefix="practice-hours" />

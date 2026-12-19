@@ -25,6 +25,7 @@ const practice = z.object({
   email: z.string().nullable(),
   version: z.uuid(),
   hours: z.array(weeklyHours),
+  dailyProductionGoal: z.number().nullable().optional(),
 });
 
 const availability = z.object({
@@ -44,6 +45,7 @@ const directoryEntry = z.object({
   username: z.string().optional(),
   role: z.string().optional(),
   defaultDurationMinutes: z.number().optional(),
+  color: z.string().nullable().optional(),
   code: z.string().optional(),
   fee: z.string().optional(),
   durationMinutes: z.number().optional(),

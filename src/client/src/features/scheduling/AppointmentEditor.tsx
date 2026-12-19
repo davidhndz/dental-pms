@@ -532,7 +532,13 @@ export function AppointmentEditor({
   );
 }
 
-function PatientPicker({ onPick }: { onPick: (patient: { id: string; name: string }) => void }) {
+export function PatientPicker({
+  onPick,
+  id = 'schedule-patient-search',
+}: {
+  onPick: (patient: { id: string; name: string }) => void;
+  id?: string;
+}) {
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   useEffect(() => {
@@ -547,9 +553,9 @@ function PatientPicker({ onPick }: { onPick: (patient: { id: string; name: strin
 
   return (
     <div className="patient-lookup">
-      <label htmlFor="schedule-patient-search">Find a patient</label>
+      <label htmlFor={id}>Find a patient</label>
       <input
-        id="schedule-patient-search"
+        id={id}
         type="search"
         value={input}
         maxLength={100}

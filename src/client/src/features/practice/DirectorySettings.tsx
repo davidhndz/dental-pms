@@ -92,7 +92,15 @@ export function DirectorySettings({ directory }: { directory: Directory }) {
               {query.data.map((entry) => (
                 <tr key={entry.id}>
                   <td>
-                    <strong>{entry.displayName ?? entry.name}</strong>
+                    <strong>
+                      {entry.color && (
+                        <span
+                          className="legend-swatch inline-swatch"
+                          style={{ background: entry.color }}
+                        />
+                      )}
+                      {entry.displayName ?? entry.name}
+                    </strong>
                     <span className="record-reference">
                       {entry.username && `${entry.username} · ${entry.role ?? ''}`}
                       {entry.code && `${entry.code} · $${entry.fee} · ${entry.durationMinutes} min`}
@@ -146,6 +154,7 @@ type FormValues = {
   staffId: string;
   active: boolean;
   defaultDurationMinutes: number;
+  color: string;
   code: string;
   fee: string;
   durationMinutes: number;
@@ -178,6 +187,7 @@ function DirectoryEditor({
       staffId: entry?.staffId ?? '',
       active: entry?.active ?? true,
       defaultDurationMinutes: entry?.defaultDurationMinutes ?? 30,
+      color: entry?.color ?? '#9cc3e6',
       code: entry?.code ?? '',
       fee: entry?.fee ?? '',
       durationMinutes: entry?.durationMinutes ?? 30,
@@ -298,6 +308,12 @@ function DirectoryEditor({
             />
           </div>
         )}
+        {directory === 'appointment-types' && (
+          <div className="field">
+            <label htmlFor="directory-color">Calendar colour</label>
+            <input id="directory-color" type="color" {...register('color')} />
+          </div>
+        )}
         {directory === 'procedures' && (
           <>
             <div className="field">
@@ -382,7 +398,12 @@ function requestBody(directory: Directory, values: FormValues, entry?: Directory
         active,
       };
     case 'appointment-types':
-      return { name, defaultDurationMinutes: values.defaultDurationMinutes, active };
+      return {
+        name,
+        defaultDurationMinutes: values.defaultDurationMinutes,
+        color: values.color,
+        active,
+      };
     case 'procedures':
       return {
         name,

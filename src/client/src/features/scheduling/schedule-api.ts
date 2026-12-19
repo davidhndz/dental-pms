@@ -45,6 +45,17 @@ export const appointment = z.object({
   actualCheckout: z.string().nullable(),
   cancellationReason: z.string().nullable(),
   version: z.uuid(),
+  flags: z
+    .object({
+      newPatient: z.boolean(),
+      alerts: z.number(),
+      owes: z.boolean(),
+      insuranceProblem: z.boolean(),
+      intakeWaiting: z.boolean(),
+    })
+    .nullable()
+    .optional(),
+  production: z.number().optional(),
 });
 const options = z.object({
   timezone: z.string(),
@@ -53,7 +64,10 @@ const options = z.object({
   practiceHours: z.array(weeklyHours),
   providers: z.array(option.extend({ hours: z.array(weeklyHours) })),
   operatories: z.array(option),
-  appointmentTypes: z.array(option.extend({ defaultDurationMinutes: z.number() })),
+  appointmentTypes: z.array(
+    option.extend({ defaultDurationMinutes: z.number(), color: z.string().nullable().optional() }),
+  ),
+  dailyProductionGoal: z.number().nullable().optional(),
 });
 const appointmentPage = z.object({ items: z.array(appointment), hasMore: z.boolean() });
 
@@ -148,6 +162,61 @@ export type SlotSearch = {
   providerId: string;
   operatoryId: string;
 };
+
+/** Find a time: which days and part of the day to look in, and over how many weeks. */
+export type OpeningSearch = SlotSearch & {
+  weekdays: number[];
+  timeFrom?: string;
+  timeTo?: string;
+  from?: string;
+  weeks: number;
+};
+
+/** Builds the query string for Find a time, so the rules can be tested without a server. */
+export function openingQuery(search: OpeningSearch) {
+  const parameters = new URLSearchParams({
+    patientId: search.patientId,
+    appointmentTypeId: search.appointmentTypeId,
+    durationMinutes: String(search.durationMinutes),
+    days: String(Math.min(60, search.weeks * 7)),
+    limit: '45',
+    perDay: '3',
+  });
+  if (search.providerId) parameters.set('providerId', search.providerId);
+  if (search.operatoryId) parameters.set('operatoryId', search.operatoryId);
+  if (search.weekdays.length && search.weekdays.length < 7)
+    parameters.set('weekdays', [...search.weekdays].sort().join(','));
+  if (search.timeFrom) parameters.set('timeFrom', search.timeFrom);
+  if (search.timeTo) parameters.set('timeTo', search.timeTo);
+  if (search.from) parameters.set('from', search.from);
+  return parameters;
+}
+
+export async function findOpenings(search: OpeningSearch, signal: AbortSignal) {
+  const result = await getJson(
+    `/availability/next?${openingQuery(search)}`,
+    z.object({ slots: z.array(suggestedSlot) }),
+    signal,
+  );
+  return result.slots;
+}
+
+export const scheduleBlock = z.object({
+  id: z.uuid(),
+  providerId: z.uuid().nullable(),
+  operatoryId: z.uuid().nullable(),
+  start: z.string(),
+  end: z.string(),
+  reason: z.string(),
+});
+export type ScheduleBlock = z.infer<typeof scheduleBlock>;
+
+export const getBlocks = (from: string, to: string, signal: AbortSignal) =>
+  getJson(
+    `/schedule/blocks?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    z.array(scheduleBlock),
+    signal,
+  );
 
 export async function getNextAvailable(search: SlotSearch, signal: AbortSignal) {
   const parameters = new URLSearchParams({

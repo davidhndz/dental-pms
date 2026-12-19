@@ -5,7 +5,14 @@ import luxonPlugin from '@fullcalendar/luxon3';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DateTime } from 'luxon';
-import { CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  Ban,
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ApiError } from '../../lib/http';
@@ -17,8 +24,10 @@ import {
   type SlotRequest,
 } from './AppointmentEditor';
 import { VisitDetails } from './VisitDetails';
+import { BlockTime, FindTime, MiniMonth, ToBook, type FindRequest } from './ScheduleSidePanel';
 import {
   getAppointments,
+  getBlocks,
   getScheduleOptions,
   saveAppointment,
   type Appointment,
@@ -117,6 +126,11 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
   const [slotRequest, setSlotRequest] = useState<SlotRequest>();
   const [selectedId, setSelected] = useState<string | null>(() => params.get('visit'));
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [panel, setPanel] = useState<'treatment' | 'recall'>(
+    params.get('panel') === 'recall' ? 'recall' : 'treatment',
+  );
+  const [side, setSide] = useState<'book' | 'find' | 'block'>(params.get('find') ? 'find' : 'book');
+  const [findRequest, setFindRequest] = useState<FindRequest>({});
   const [now, setNow] = useState(() => DateTime.now().setZone(zone));
   useEffect(() => {
     const interval = window.setInterval(() => setNow(DateTime.now().setZone(zone)), 60_000);
@@ -144,12 +158,19 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
     queryFn: ({ signal }) => getAppointments(range, signal),
     refetchInterval: 30_000,
   });
+  const blocks = useQuery({
+    queryKey: ['schedule-blocks', range.from, range.to],
+    queryFn: ({ signal }) => getBlocks(range.from, range.to, signal),
+  });
   const items = appointments.data ?? [];
   const selected = items.find((item) => item.id === selectedId);
   const visible = items.filter((item) => item.status !== 'Cancelled' && item.status !== 'NoShow');
 
   const localDate = (instant: string) => DateTime.fromISO(instant, { zone }).toISODate() ?? '';
   const practiceOpenDays = new Set(options.practiceHours.map((item) => item.dayOfWeek));
+  const practiceOpenDayNumbers = new Set(
+    [...practiceOpenDays].map((name) => (weekdays.indexOf(name) + 1) % 7),
+  );
   const weekDates = Array.from({ length: 7 }, (_, index) => weekStart.plus({ days: index })).filter(
     (item) =>
       practiceOpenDays.size === 0 ||
@@ -266,10 +287,13 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
         },
       ];
     })();
+    const typeColor = (id: string) =>
+      options.appointmentTypes.find((item) => item.id === id)?.color;
     const appointmentEvents = visible.flatMap((item) => {
       const index = columnOf(item);
       if (index < 0) return [];
       const color = providerColor(providerIndex(item.providerId));
+      const fill = typeColor(item.appointmentTypeId);
       return [
         {
           id: item.id,
@@ -277,15 +301,77 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
           start: place(item.scheduledStart, index),
           end: place(item.scheduledEnd, index),
           editable: item.status === 'Scheduled',
-          backgroundColor: color.background,
+          backgroundColor: fill ?? color.background,
           borderColor: color.border,
           textColor: '#1a3d31',
-          classNames: [`visit-${item.status}`],
+          classNames: [`visit-${item.status}`, 'typed-visit'],
         },
       ];
     });
-    return { axis, events: [...shading, ...marker, ...appointmentEvents, ...draftEvents] };
+    // Blocked time (lunch, meetings) for the provider or operatory a column shows.
+    const blockEvents = (blocks.data ?? []).flatMap((block) => {
+      const owner = mode === 'provider' ? block.providerId : block.operatoryId;
+      if (!owner) return [];
+      const index =
+        view === 'week'
+          ? owner === weekResourceId
+            ? columns.findIndex((column) => column.id === localDate(block.start))
+            : -1
+          : columns.findIndex((column) => column.id === owner);
+      if (index < 0) return [];
+      return [
+        {
+          id: `block-${block.id}`,
+          title: block.reason,
+          start: place(block.start, index),
+          end: place(block.end, index),
+          display: 'background' as const,
+          classNames: ['blocked-time'],
+        },
+      ];
+    });
+    return {
+      axis,
+      events: [...shading, ...blockEvents, ...marker, ...appointmentEvents, ...draftEvents],
+    };
   })();
+
+  const production = columns.map((_, index) =>
+    visible
+      .filter((item) => columnOf(item) === index)
+      .reduce((sum, item) => sum + (item.production ?? 0), 0),
+  );
+  const visitCount = columns.map(
+    (_, index) => visible.filter((item) => columnOf(item) === index).length,
+  );
+  const dayProduction =
+    view === 'day'
+      ? production.reduce((sum, value) => sum + value, 0)
+      : (production[columns.findIndex((c) => c.id === currentDate)] ?? 0);
+  const money = (value: number) =>
+    value.toLocaleString(undefined, {
+      style: 'currency',
+      currency: 'USD',
+      maximumFractionDigits: 0,
+    });
+  const columnHeader = (index: number) => {
+    const column = columns[index];
+    if (!column) return '';
+    return (
+      <span className="column-head">
+        <strong>{column.name}</strong>
+        <span>
+          {visitCount[index]} visit{visitCount[index] === 1 ? '' : 's'} ·{' '}
+          {money(production[index] ?? 0)}
+        </span>
+      </span>
+    );
+  };
+
+  function findTime(request: FindRequest) {
+    setFindRequest(request);
+    setSide('find');
+  }
 
   const hiddenDays = [0, 1, 2, 3, 4, 5, 6].filter(
     (dow) => !weekDates.some((item) => item.weekday % 7 === dow),
@@ -417,12 +503,16 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
           initialDate: weekStart.toISODate() ?? currentDate,
           hiddenDays,
           nowIndicator: true,
+          dayHeaderContent: (arg: { date: Date }) => {
+            const iso = DateTime.fromJSDate(arg.date, { zone }).toISODate();
+            return columnHeader(columns.findIndex((column) => column.id === iso));
+          },
         }
       : {
           initialView: 'columns',
           initialDate: '2001-01-01',
           views: { columns: { type: 'timeGrid', duration: { days: columns.length } } },
-          dayHeaderContent: (arg: { dow: number }) => columns[(arg.dow + 6) % 7]?.name ?? '',
+          dayHeaderContent: (arg: { dow: number }) => columnHeader((arg.dow + 6) % 7),
           dayHeaderDidMount: (arg: { dow: number; el: HTMLElement }) => {
             // FullCalendar labels the cell with its virtual weekday; name the column instead.
             const name = columns[(arg.dow + 6) % 7]?.name;
@@ -434,30 +524,10 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
     <main
       className={`workspace-content schedule-workspace${editor || selected ? ' has-drawer' : ''}`}
     >
-      <div className="page-heading">
-        <div>
-          <h1>Schedule</h1>
-          <p className="muted">
-            {heading} · {zone}
-            {view === 'week' && weekResourceName ? ` · ${weekResourceName}` : ''}
-          </p>
-        </div>
-        <button className="primary-button" onClick={() => newAppointment()}>
-          <CalendarPlus size={18} aria-hidden="true" /> Book appointment
-        </button>
-      </div>
-      {notice && (
-        <p
-          className={notice.kind === 'error' ? 'error' : 'settings-feedback'}
-          role={notice.kind === 'error' ? 'alert' : 'status'}
-        >
-          {notice.text}
-        </p>
-      )}
-      <div className="schedule-toolbar surface">
+      <div className="schedule-toolbar">
         <div className="inline-actions">
           <button
-            className="secondary-button"
+            className="secondary-button icon-only"
             aria-label={view === 'week' ? 'Previous week' : 'Previous day'}
             onClick={() => pickDate(day.minus({ days: stepDays }).toISODate() ?? currentDate)}
           >
@@ -467,22 +537,28 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
             Today
           </button>
           <button
-            className="secondary-button"
+            className="secondary-button icon-only"
             aria-label={view === 'week' ? 'Next week' : 'Next day'}
             onClick={() => pickDate(day.plus({ days: stepDays }).toISODate() ?? currentDate)}
           >
             <ChevronRight size={17} aria-hidden="true" />
           </button>
-          <label className="schedule-date">
-            Date
-            <input
-              type="date"
-              value={currentDate}
-              onChange={(event) => {
-                if (event.target.value) pickDate(event.target.value);
-              }}
-            />
-          </label>
+          <h1 className="schedule-title">
+            {heading}
+            {view === 'week' && weekResourceName ? (
+              <span className="muted"> · {weekResourceName}</span>
+            ) : null}
+          </h1>
+        </div>
+        <div className="inline-actions">
+          {options.dailyProductionGoal ? (
+            <span
+              className={`goal-chip${dayProduction >= options.dailyProductionGoal ? ' met' : ''}`}
+              title="Scheduled production for the day against the practice goal"
+            >
+              {money(dayProduction)} / {money(options.dailyProductionGoal)} goal
+            </span>
+          ) : null}
           <div className="segmented" role="group" aria-label="Calendar range">
             {(['day', 'week'] as const).map((value) => (
               <button
@@ -495,8 +571,6 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
               </button>
             ))}
           </div>
-        </div>
-        <div className="inline-actions">
           <div className="segmented" role="group" aria-label="Calendar columns">
             {(['provider', 'operatory'] as const).map((value) => (
               <button
@@ -509,47 +583,83 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
               </button>
             ))}
           </div>
-          <label className="schedule-filter">
-            Provider
-            <select value={providerId} onChange={(event) => setProvider(event.target.value)}>
-              <option value="">{view === 'week' ? 'First provider' : 'All providers'}</option>
-              {options.providers.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="schedule-filter">
-            Operatory
-            <select value={operatoryId} onChange={(event) => setOperatory(event.target.value)}>
-              <option value="">{view === 'week' ? 'First operatory' : 'All operatories'}</option>
-              {options.operatories.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <details className="filter-menu">
+            <summary className="secondary-button">
+              <SlidersHorizontal size={16} aria-hidden="true" /> Filters
+              {(providerId || operatoryId) && (
+                <span className="filter-dot" aria-label="Filters on" />
+              )}
+            </summary>
+            <div className="filter-panel">
+              <label className="schedule-date">
+                Date
+                <input
+                  type="date"
+                  value={currentDate}
+                  onChange={(event) => {
+                    if (event.target.value) pickDate(event.target.value);
+                  }}
+                />
+              </label>
+              <label className="schedule-filter">
+                Provider
+                <select value={providerId} onChange={(event) => setProvider(event.target.value)}>
+                  <option value="">{view === 'week' ? 'First provider' : 'All providers'}</option>
+                  {options.providers.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="schedule-filter">
+                Operatory
+                <select value={operatoryId} onChange={(event) => setOperatory(event.target.value)}>
+                  <option value="">
+                    {view === 'week' ? 'First operatory' : 'All operatories'}
+                  </option>
+                  {options.operatories.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <ul className="schedule-legend" aria-label="Appointment colours">
+                {options.appointmentTypes.map((item) => (
+                  <li key={item.id}>
+                    <span
+                      className="legend-swatch"
+                      style={{ background: item.color ?? '#dfe9e4' }}
+                    />
+                    {item.name}
+                  </li>
+                ))}
+                <li>
+                  <span className="legend-swatch closed-swatch" /> Closed or blocked
+                </li>
+              </ul>
+            </div>
+          </details>
+          <button className="secondary-button" onClick={() => setSide('block')}>
+            <Ban size={16} aria-hidden="true" /> Block time
+          </button>
+          <button className="secondary-button" onClick={() => findTime({})}>
+            <Search size={16} aria-hidden="true" /> Find a time
+          </button>
+          <button className="primary-button" onClick={() => newAppointment()}>
+            <CalendarPlus size={18} aria-hidden="true" /> Book
+          </button>
         </div>
       </div>
-      <ul className="schedule-legend" aria-label="Provider colors">
-        {options.providers.map((item, index) => (
-          <li key={item.id}>
-            <span
-              className="legend-swatch"
-              style={{
-                background: providerColor(index).background,
-                borderColor: providerColor(index).border,
-              }}
-            />
-            {item.name}
-          </li>
-        ))}
-        <li>
-          <span className="legend-swatch closed-swatch" /> Closed or unavailable
-        </li>
-      </ul>
+      {notice && (
+        <p
+          className={notice.kind === 'error' ? 'error' : 'settings-feedback'}
+          role={notice.kind === 'error' ? 'alert' : 'status'}
+        >
+          {notice.text}
+        </p>
+      )}
       {overflow && (
         <p className="muted">Showing the first {MAX_COLUMNS} columns. Use a filter to narrow.</p>
       )}
@@ -562,74 +672,154 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
           </button>
         </p>
       )}
-      <section
-        className="surface schedule-calendar"
-        aria-label={view === 'week' ? 'Weekly calendar' : 'Daily calendar'}
-      >
-        {columns.length === 0 ? (
-          <p className="muted">No active {mode}s to show.</p>
-        ) : (
-          <FullCalendar
-            key={calendarKey}
-            plugins={[timeGridPlugin, interactionPlugin, luxonPlugin]}
-            timeZone={zone}
-            {...viewProps}
-            headerToolbar={false}
-            allDaySlot={false}
-            height="auto"
-            slotMinTime={clock(calendar.axis.start)}
-            slotMaxTime={clock(calendar.axis.end)}
-            slotDuration={clock(SLOT_MINUTES)}
-            slotLabelInterval="01:00:00"
-            editable
-            eventOverlap
-            dateClick={(info) => {
-              const slot = readSlot(info.dateStr);
-              if (slot) newAppointment(slot);
-            }}
-            eventClick={(info) => {
-              if (info.event.id === DRAFT_ID) return;
-              setEditor(null);
-              setSelected(info.event.id);
-            }}
-            eventDrop={(info) => void reschedule(info)}
-            eventResize={(info) => void reschedule(info)}
-            events={calendar.events}
-            eventContent={(event) => {
-              if (event.event.id === DRAFT_ID && draft) {
+      <div className="schedule-body">
+        <aside className="schedule-side" aria-label="Schedule tools">
+          {side === 'find' ? (
+            <FindTime
+              key={JSON.stringify(findRequest)}
+              options={options}
+              initial={findRequest}
+              close={() => setSide('book')}
+              pick={(slot, search) => {
+                setSelected(null);
+                setSlotRequest(undefined);
+                setParams({
+                  date: DateTime.fromISO(slot.start, { zone }).toISODate() ?? currentDate,
+                });
+                setEditor({
+                  patientId: search.patientId,
+                  start: dateTimeInput(slot.start, zone),
+                  slotInstant: slot.start,
+                  providerId: slot.providerId,
+                  operatoryId: slot.operatoryId,
+                  appointmentTypeId: search.typeId,
+                  treatmentId: search.treatmentId,
+                  treatmentMinutes: search.minutes,
+                });
+              }}
+            />
+          ) : side === 'block' ? (
+            <BlockTime
+              options={options}
+              date={currentDate}
+              close={() => setSide('book')}
+              done={(text) => {
+                setNotice({ kind: 'info', text });
+                setSide('book');
+              }}
+            />
+          ) : (
+            <>
+              <MiniMonth
+                key={currentDate.slice(0, 7)}
+                value={currentDate}
+                today={options.today}
+                openDays={practiceOpenDayNumbers}
+                onPick={pickDate}
+              />
+              <ToBook panel={panel} setPanel={setPanel} find={findTime} />
+            </>
+          )}
+        </aside>
+        <section
+          className="surface schedule-calendar"
+          aria-label={view === 'week' ? 'Weekly calendar' : 'Daily calendar'}
+        >
+          {columns.length === 0 ? (
+            <p className="muted">No active {mode}s to show.</p>
+          ) : (
+            <FullCalendar
+              key={calendarKey}
+              plugins={[timeGridPlugin, interactionPlugin, luxonPlugin]}
+              timeZone={zone}
+              {...viewProps}
+              headerToolbar={false}
+              allDaySlot={false}
+              height="auto"
+              slotMinTime={clock(calendar.axis.start)}
+              slotMaxTime={clock(calendar.axis.end)}
+              slotDuration={clock(SLOT_MINUTES)}
+              slotLabelInterval="01:00:00"
+              editable
+              eventOverlap
+              dateClick={(info) => {
+                const slot = readSlot(info.dateStr);
+                if (slot) newAppointment(slot);
+              }}
+              eventClick={(info) => {
+                if (info.event.id === DRAFT_ID) return;
+                setEditor(null);
+                setSelected(info.event.id);
+              }}
+              eventDrop={(info) => void reschedule(info)}
+              eventResize={(info) => void reschedule(info)}
+              events={calendar.events}
+              eventContent={(event) => {
+                if (event.event.id === DRAFT_ID && draft) {
+                  return (
+                    <>
+                      <span className="schedule-event-time">{event.timeText}</span>
+                      <strong>{draft.patientName || 'Choose a patient'}</strong>
+                      <span>{draft.appointmentTypeName || 'Draft, not booked'}</span>
+                    </>
+                  );
+                }
+                const item = items.find((entry) => entry.id === event.event.id);
+                if (!item) return null;
                 return (
                   <>
                     <span className="schedule-event-time">{event.timeText}</span>
-                    <strong>{draft.patientName || 'Choose a patient'}</strong>
-                    <span>{draft.appointmentTypeName || 'Draft, not booked'}</span>
+                    <strong>{item.patientName}</strong>
+                    <span>
+                      {item.appointmentTypeName}
+                      {item.treatments.some((link) => link.active) ? ' · Tx' : ''}
+                    </span>
+                    {item.status !== 'Scheduled' && <span>{statusLabel[item.status]}</span>}
+                    <span className="event-flags">
+                      {item.status === 'Scheduled' && item.confirmedAt && (
+                        <span
+                          className="confirmed-mark"
+                          title={`Confirmed by ${item.confirmedVia ?? 'patient'}`}
+                        >
+                          ✓
+                        </span>
+                      )}
+                      {item.flags?.newPatient && (
+                        <span className="flag flag-new" title="New patient">
+                          New
+                        </span>
+                      )}
+                      {!!item.flags?.alerts && (
+                        <span
+                          className="flag flag-alert"
+                          title={`${item.flags.alerts} medical alert(s)`}
+                        >
+                          ⚕
+                        </span>
+                      )}
+                      {item.flags?.owes && (
+                        <span className="flag flag-owes" title="Balance due">
+                          $
+                        </span>
+                      )}
+                      {item.flags?.insuranceProblem && (
+                        <span className="flag flag-ins" title="Insurance problem">
+                          Ins
+                        </span>
+                      )}
+                      {item.flags?.intakeWaiting && (
+                        <span className="flag flag-intake" title="Intake form waiting for review">
+                          Form
+                        </span>
+                      )}
+                    </span>
                   </>
                 );
-              }
-              const item = items.find((entry) => entry.id === event.event.id);
-              if (!item) return null;
-              return (
-                <>
-                  <span className="schedule-event-time">{event.timeText}</span>
-                  <strong>{item.patientName}</strong>
-                  <span>
-                    {item.appointmentTypeName}
-                    {item.treatments.some((link) => link.active) ? ' · Tx' : ''}
-                  </span>
-                  {item.status !== 'Scheduled' && <span>{statusLabel[item.status]}</span>}
-                  {item.status === 'Scheduled' && item.confirmedAt && (
-                    <span
-                      className="confirmed-mark"
-                      title={`Confirmed by ${item.confirmedVia ?? 'patient'}`}
-                    >
-                      ✓ Confirmed
-                    </span>
-                  )}
-                </>
-              );
-            }}
-          />
-        )}
-      </section>
+              }}
+            />
+          )}
+        </section>
+      </div>
       {(editor || selected) && (
         <aside className="schedule-drawer" aria-label="Appointment panel">
           {editor ? (

@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { DateTime } from 'luxon';
 import { Link, useSearchParams } from 'react-router';
+import { AccountSummary } from '../billing/AccountPanel';
+import { accountKeys, loadAging } from '../billing/account-api';
 import { usd } from '../billing/ledger-api';
 import { displayTime, statusLabel } from '../scheduling/schedule-time';
 import { treatmentBookingLink } from '../treatments/treatment-api';
@@ -251,7 +253,56 @@ function FinancialReport({ financial }: { financial: DashboardFinance }) {
           </table>
         </div>
       </div>
+      <AgingReport />
     </section>
+  );
+}
+
+function AgingReport() {
+  const aging = useQuery({
+    queryKey: accountKeys.aging,
+    queryFn: ({ signal }) => loadAging(signal),
+  });
+  if (!aging.data) return null;
+  const { totals, accounts } = aging.data;
+  return (
+    <div className="surface form-surface">
+      <h3>Accounts receivable by age</h3>
+      <AccountSummary account={totals} />
+      {accounts.length > 0 && (
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Account</th>
+                <th scope="col">Patient owes</th>
+                <th scope="col">Over 60 days</th>
+                <th scope="col">Insurance expected</th>
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.slice(0, 8).map((item) => (
+                <tr key={item.guarantorId}>
+                  <th scope="row">
+                    <Link to={`/patients/${item.guarantorId}?tab=billing`}>
+                      {item.guarantorName}
+                    </Link>
+                    {item.members > 1 && <span className="muted"> · family of {item.members}</span>}
+                  </th>
+                  <td>{usd(item.account.patientPortion)}</td>
+                  <td>
+                    {usd(
+                      (Number(item.account.days61To90) + Number(item.account.over90)).toFixed(2),
+                    )}
+                  </td>
+                  <td>{usd(item.account.insurancePending)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }
 

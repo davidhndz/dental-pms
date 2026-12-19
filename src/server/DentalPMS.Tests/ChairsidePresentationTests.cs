@@ -204,6 +204,10 @@ public sealed class ChairsidePresentationTests(PmsTestHost host) : IClassFixture
         Assert.Equal("Scheduled", (await database.TreatmentItems.SingleAsync(row => row.Id == crown)).Status.ToString());
         Assert.Equal("Proposed", (await database.TreatmentItems.SingleAsync(row => row.Id == filling)).Status.ToString());
         Assert.True(await database.Appointments.AnyAsync(row => row.Id == requirement.DeliveryAppointmentId));
+        // The monthly plan the patient chose is now a payment plan on their account; the deferred item made none.
+        var paymentPlan = await database.PaymentPlans.SingleAsync(row => row.PresentationId == result.GetProperty("id").GetGuid());
+        Assert.Equal(6, paymentPlan.Months);
+        Assert.True(paymentPlan.Total > 0);
 
         using var again = await AcceptAsync(desk, result, crown, filling);
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);

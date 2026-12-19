@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { getJson, writeJson } from '../../lib/http';
 
-export const paymentMethod = z.enum(['Cash', 'Card', 'Check', 'Other']);
+export const paymentMethod = z.enum(['Cash', 'Card', 'Check', 'Insurance', 'Other']);
 export const ledgerType = z.enum([
   'ProcedureCharge',
   'Payment',
@@ -22,7 +22,22 @@ const entry = z.object({
   referenceTransactionId: z.uuid().nullable(),
   canReverse: z.boolean(),
 });
-const ledger = z.object({ balance: z.string(), entries: z.array(entry), hasMore: z.boolean() });
+export const account = z.object({
+  balance: z.string(),
+  insurancePending: z.string(),
+  patientPortion: z.string(),
+  current: z.string(),
+  days31To60: z.string(),
+  days61To90: z.string(),
+  over90: z.string(),
+});
+export type Account = z.infer<typeof account>;
+const ledger = z.object({
+  balance: z.string(),
+  account,
+  entries: z.array(entry),
+  hasMore: z.boolean(),
+});
 
 export type LedgerEntry = z.infer<typeof entry>;
 export type PaymentMethod = z.infer<typeof paymentMethod>;

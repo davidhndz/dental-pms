@@ -364,3 +364,16 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 | Estimates | The treatment plan shows insurance and patient estimates per item and in total, including secondary payments and frequency-limit exclusions. The chairside presentation uses the same estimates. |
 | Fees | A primary plan's contracted fee schedule sets the patient's fees unless the patient has their own schedule. |
 | Demo data | Three made-up carriers and plans. Most patients have primary coverage, some also have a spouse's plan as secondary, and a few have none. |
+
+## S31 — Families and a complete ledger
+
+**Status** Complete locally on `sprint/s31-family-ledger`. Adds one migration (`FamiliesAndPaymentPlans`).
+
+| Area | Change |
+| --- | --- |
+| Families | A patient can name a guarantor, another patient who pays for them. The Billing tab shows the family account: members, what each owes, and a link to each member. One level only: a guarantor pays for themselves. |
+| Balance split | Each procedure charge records what insurance was expected to pay when it was completed. The balance splits into insurance expected and patient owes; an insurance payment (new payment method) lowers what insurance still owes. |
+| Aging | The patient's share is aged 0–30, 31–60, 61–90 and over 90 days, oldest charges paid first. The admin dashboard shows receivables by age and the accounts most overdue. |
+| Payment plans | A monthly plan chosen in the chairside presentation becomes a payment plan with installments. Front desk can also start or cancel one. Payments made after a plan starts are applied to its installments in order, and late ones show as overdue. |
+| Statements | **Print statement** opens a family statement (amount due, 90 days of activity, installments due, aging, each member's share), printed or saved as PDF with the browser. |
+| Demo data | Owen Takahashi's family (two dependants) with older balances and a plan with an overdue installment, and a child on Jordan Ellison's account. |

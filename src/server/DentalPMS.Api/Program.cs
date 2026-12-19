@@ -214,6 +214,7 @@ api.MapNotificationEndpoints();
 api.MapScheduleFlowEndpoints();
 api.MapScanMarkerEndpoints();
 api.MapInsuranceEndpoints();
+api.MapAccountEndpoints();
 api.MapPresentationEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();

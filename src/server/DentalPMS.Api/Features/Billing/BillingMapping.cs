@@ -25,6 +25,7 @@ internal static class BillingMapping
             entity.Property(item => item.PatientId).HasColumnName("patient_id");
             entity.Property(item => item.Type).HasColumnName("type").HasConversion<string>().HasMaxLength(24);
             entity.Property(item => item.Amount).HasColumnName("amount").HasPrecision(12, 2);
+            entity.Property(item => item.InsuranceEstimate).HasColumnName("insurance_estimate").HasPrecision(12, 2);
             entity.Property(item => item.ProcedureId).HasColumnName("procedure_id");
             entity.Property(item => item.ReferenceTransactionId).HasColumnName("reference_transaction_id");
             entity.Property(item => item.Description).HasColumnName("description").HasMaxLength(240);

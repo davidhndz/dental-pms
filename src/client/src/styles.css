@@ -3025,3 +3025,185 @@ td {
 .limit-row input[type='number'] {
   width: 4.5rem;
 }
+
+/* Family account */
+.account-panel h3 {
+  margin: 1.25rem 0 0.5rem;
+}
+
+.aging-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+}
+
+.aging-row div {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d6e2dc;
+  border-radius: 10px;
+}
+
+.aging-row dt {
+  color: #52645e;
+  font-size: 0.8rem;
+}
+
+.aging-row dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.aging-row .late {
+  border-color: #e3b66b;
+  background: #fff7e8;
+}
+
+.family-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.family-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid #edf2ef;
+}
+
+.family-list .coverage-rank {
+  margin-left: 0.5rem;
+}
+
+.plan-card {
+  margin-bottom: 0.75rem;
+}
+
+.installments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.installment {
+  display: grid;
+  min-width: 6.5rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #d6e2dc;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.installment.paid {
+  background: #eef7f3;
+  color: #52645e;
+}
+
+.installment.overdue {
+  border-color: #e3b66b;
+  background: #fff7e8;
+}
+
+/* Printable statement */
+.statement {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 3rem;
+  background: #fff;
+  color: #19322e;
+}
+
+.statement-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.statement-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #174b41;
+}
+
+.statement-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.statement-meta {
+  text-align: right;
+}
+
+.statement-meta h2 {
+  margin: 0;
+}
+
+.statement-to {
+  margin: 1rem 0;
+}
+
+.statement-to p {
+  margin: 0.1rem 0;
+}
+
+.statement-due {
+  display: flex;
+  gap: 2rem;
+  padding: 1rem;
+  border-radius: 10px;
+  background: #eef7f3;
+}
+
+.statement-due div {
+  display: grid;
+}
+
+.statement-due strong {
+  font-size: 1.25rem;
+}
+
+.statement h3 {
+  margin: 1.5rem 0 0.5rem;
+}
+
+.statement-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.statement-table th,
+.statement-table td {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid #e1e9e5;
+  text-align: left;
+}
+
+.statement-table .amount {
+  text-align: right;
+}
+
+.statement-note {
+  margin-top: 2rem;
+  color: #52645e;
+  font-size: 0.85rem;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  .statement {
+    padding: 0;
+  }
+}

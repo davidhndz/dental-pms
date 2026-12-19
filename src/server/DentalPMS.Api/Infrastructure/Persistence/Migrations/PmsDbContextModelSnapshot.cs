@@ -345,6 +345,11 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(240)")
                         .HasColumnName("description");
 
+                    b.Property<decimal>("InsuranceEstimate")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("insurance_estimate");
+
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uuid")
                         .HasColumnName("patient_id");
@@ -416,6 +421,64 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_ledger_source", "(procedure_id IS NOT NULL) = (type = 'ProcedureCharge') AND (reference_transaction_id IS NOT NULL) = (type = 'PaymentReversal') AND (payment_method IS NOT NULL) = (type = 'Payment')");
 
                             t.HasCheckConstraint("ck_ledger_type", "type IN ('ProcedureCharge','Payment','DebitAdjustment','CreditAdjustment','PaymentReversal')");
+                        });
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Billing.PaymentPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)")
+                        .HasColumnName("description");
+
+                    b.Property<DateOnly>("FirstDue")
+                        .HasColumnType("date")
+                        .HasColumnName("first_due");
+
+                    b.Property<int>("Months")
+                        .HasColumnType("integer")
+                        .HasColumnName("months");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("patient_id");
+
+                    b.Property<Guid?>("PresentationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("presentation_id");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("total");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PatientId");
+
+                    b.ToTable("payment_plan", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_payment_plan_months", "months BETWEEN 1 AND 60");
+
+                            t.HasCheckConstraint("ck_payment_plan_total", "total > 0");
                         });
                 });
 
@@ -1786,6 +1849,10 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("first_name");
 
+                    b.Property<Guid?>("GuarantorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("guarantor_id");
+
                     b.Property<string>("InsuranceCarrier")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
@@ -1855,6 +1922,8 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("FeeScheduleId");
 
+                    b.HasIndex("GuarantorId");
+
                     b.HasIndex("PatientNumber")
                         .IsUnique()
                         .HasDatabaseName("ux_patient_number");
@@ -1870,7 +1939,10 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("LastName", "FirstName", "Id");
 
-                    b.ToTable("patient", (string)null);
+                    b.ToTable("patient", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_patient_guarantor_not_self", "guarantor_id IS NULL OR guarantor_id <> id");
+                        });
                 });
 
             modelBuilder.Entity("DentalPMS.Api.Features.Practice.AppointmentType", b =>
@@ -3365,6 +3437,15 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.Navigation("RecordedBy");
                 });
 
+            modelBuilder.Entity("DentalPMS.Api.Features.Billing.PaymentPlan", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Patients.Patient", null)
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DentalPMS.Api.Features.Clinical.ToothExamination", b =>
                 {
                     b.HasOne("DentalPMS.Api.Features.Patients.Patient", null)
@@ -3758,6 +3839,11 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("DentalPMS.Api.Features.Treatments.FeeSchedule", null)
                         .WithMany()
                         .HasForeignKey("FeeScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Patients.Patient", null)
+                        .WithMany()
+                        .HasForeignKey("GuarantorId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("DentalPMS.Api.Features.Practice.Provider", "PrimaryProvider")

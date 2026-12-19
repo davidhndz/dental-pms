@@ -127,3 +127,11 @@
 - Estimates are plain code. A secondary plan pays what it would have paid alone, up to what the primary left (standard coordination of benefits). A plan's items are estimated in order, so earlier items use up the deductible and annual maximum for later ones. Frequency limits count completed procedures in the window plus earlier items in the same estimate.
 - A patient's own fee schedule wins; otherwise their primary plan's contracted fees apply; otherwise office fees. The fee is fixed when treatment is proposed, so ending insurance later changes who pays, not the fee.
 - Front desk and administrators change insurance; everyone who sees the patient can read it. The demo carriers and employers are made up.
+
+## S31 families and a complete ledger
+
+- A family is a guarantor and the patients who name them (`patient.guarantor_id`). There is no separate household record: one level only, so the guarantor never has a guarantor and a dependant is never a guarantor. Each patient keeps their own ledger; the family account and statement add them up.
+- What insurance is expected to pay is fixed on each procedure charge when the procedure is completed (`insurance_estimate`), from the same estimator as the treatment plan. Insurance payments are ordinary payments with the method Insurance. Insurance pending is the expected total less insurance paid; the rest of the balance is the patient's. Real claims and remittances (S37) will replace the estimate with the carrier's answer.
+- Aging applies only to the patient's share. Credits pay the oldest charges first, and the age is counted from the charge date in the practice's timezone. Nothing is stored: balances, aging and installment status are worked out from the ledger each time, so they can never drift from it.
+- A payment plan records only when the patient will pay; the charges are already on the ledger, so a plan never adds to the balance. Payments recorded after a plan starts go to its installments in order, so staff never pick an installment. No interest, no lender, no automatic charging.
+- Statements are a print-friendly page. "Save as PDF" is the browser's print dialog, so there is no PDF library to maintain.

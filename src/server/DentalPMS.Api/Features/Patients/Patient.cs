@@ -23,6 +23,8 @@ public sealed class Patient : VersionedRecord
     public string? InsuranceMemberReference { get; set; }
     /// <summary>The fee schedule this patient is charged from, or null for the office fees.</summary>
     public Guid? FeeScheduleId { get; set; }
+    /// <summary>The family member who receives the statement and pays, or null when the patient is their own guarantor.</summary>
+    public Guid? GuarantorId { get; set; }
     public bool Active { get; private set; } = true;
 
     public void Deactivate()

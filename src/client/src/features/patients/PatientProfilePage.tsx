@@ -6,6 +6,7 @@ import { ApiError } from '../../lib/http';
 import { canRecordPayments, loadSession, STAFF_SESSION_KEY } from '../auth/staff-session';
 import { VisitNotesPanel } from '../notes/VisitNotesPanel';
 import { getLedger, usd } from '../billing/ledger-api';
+import { AccountPanel } from '../billing/AccountPanel';
 import { LedgerPanel } from '../billing/LedgerPanel';
 import { ChartWorkspace, type ChartTreatment } from '../clinical/ChartWorkspace';
 import { TreatmentPanel } from '../treatments/TreatmentPanel';
@@ -211,7 +212,10 @@ function PatientOverview({ patient }: { patient: Patient }) {
           timezone={schedule.data?.timezone ?? 'UTC'}
         />
       ) : tab === 'Billing' && billing ? (
-        <LedgerPanel patientId={patient.id} timezone={schedule.data?.timezone} />
+        <>
+          <AccountPanel patientId={patient.id} active={patient.active} />
+          <LedgerPanel patientId={patient.id} timezone={schedule.data?.timezone} />
+        </>
       ) : (
         <section className="surface form-surface">
           <div className="section-heading">

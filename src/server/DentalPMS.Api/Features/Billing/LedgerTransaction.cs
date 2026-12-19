@@ -8,6 +8,8 @@ public sealed class LedgerTransaction
     public Guid PatientId { get; init; }
     public LedgerKind Type { get; init; }
     public decimal Amount { get; init; }
+    /// <summary>On a procedure charge, what insurance was expected to pay when the procedure was completed.</summary>
+    public decimal InsuranceEstimate { get; init; }
     public Guid? ProcedureId { get; init; }
     public Guid? ReferenceTransactionId { get; init; }
     public required string Description { get; init; }
@@ -34,5 +36,6 @@ public enum PaymentMethod
     Cash,
     Card,
     Check,
+    Insurance,
     Other
 }

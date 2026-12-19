@@ -135,6 +135,18 @@ internal sealed class PresentationAcceptance(
                 option.ReadyAt, null, null, null, Payment(option, choice.Months)));
         }
 
+        // A monthly plan the patient chose becomes a payment plan on their account, starting today.
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+        foreach (var choice in choices.Where(choice => choice.Months > 0 && choice.Kind != OptionKinds.Defer))
+        {
+            var presented = content.Items.Single(row => row.TreatmentItemId == choice.TreatmentItemId);
+            var option = presented.Options.Single(row => row.Kind == choice.Kind);
+            if (option.Estimate is not { PatientPays: > 0 } estimate) continue;
+            database.PaymentPlans.Add(AccountEndpoints.Create(presentation.PatientId,
+                $"{presented.Procedure}: {Payment(option, choice.Months)}", estimate.PatientPays, choice.Months, today,
+                presentation.Id, actor, now));
+        }
+
         presentation.Choices = JsonSerializer.Serialize(
             content.Items.Select(item => outcomes.Single(outcome => outcome.TreatmentItemId == item.TreatmentItemId)).ToList(),
             PresentationEndpoints.Json);

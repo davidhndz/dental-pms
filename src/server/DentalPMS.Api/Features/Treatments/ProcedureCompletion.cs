@@ -164,7 +164,11 @@ internal sealed class ProcedureCompletion(PmsDbContext database, BookingService 
             RequestFingerprint = fingerprint
         };
         database.CompletedProcedures.Add(completed);
-        var charge = StageCharge(completed);
+        // What insurance is expected to pay is fixed on the charge now, so the balance splits into insurance and patient.
+        var insurance = completed.Fee == 0 ? 0 :
+            (await Insurance.BenefitLedger.ForPatientAsync(database, completed.PatientId, now, token)).Next(completed.Fee, completed.ProcedureCode)
+            .InsurancePays;
+        var charge = StageCharge(completed, insurance);
         try
         {
             await database.SaveChangesAsync(token);
@@ -182,7 +186,7 @@ internal sealed class ProcedureCompletion(PmsDbContext database, BookingService 
         return Results.Ok(Response(completed, charge));
     }
 
-    private Guid? StageCharge(CompletedProcedure procedure)
+    private Guid? StageCharge(CompletedProcedure procedure, decimal insurance)
     {
         if (procedure.Fee == 0)
         {
@@ -195,6 +199,7 @@ internal sealed class ProcedureCompletion(PmsDbContext database, BookingService 
             PatientId = procedure.PatientId,
             ProcedureId = procedure.Id,
             Amount = procedure.Fee,
+            InsuranceEstimate = Math.Min(insurance, procedure.Fee),
             Type = LedgerKind.ProcedureCharge,
             Description = procedure.ProcedureCode.Length > 0
                 ? $"{procedure.ProcedureCode} {procedure.ProcedureName}"

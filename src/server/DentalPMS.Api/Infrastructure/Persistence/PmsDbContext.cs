@@ -68,6 +68,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<ProductionTask> ProductionTasks => Set<ProductionTask>();
     public DbSet<ScanMarker> ScanMarkers => Set<ScanMarker>();
     public DbSet<InsuranceCarrier> InsuranceCarriers => Set<InsuranceCarrier>();
+    public DbSet<PaymentPlan> PaymentPlans => Set<PaymentPlan>();
     public DbSet<InsurancePlan> InsurancePlans => Set<InsurancePlan>();
     public DbSet<PatientCoverage> PatientCoverages => Set<PatientCoverage>();
     public DbSet<CasePresentation> CasePresentations => Set<CasePresentation>();
@@ -118,6 +119,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         builder.MapScheduleChanges();
         builder.MapImaging();
         builder.MapInsurance();
+        builder.MapPaymentPlans();
         builder.MapPresentations();
     }
 }

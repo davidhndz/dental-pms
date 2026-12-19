@@ -80,6 +80,8 @@ export function LedgerPanel({ patientId, timezone }: { patientId: string; timezo
             await Promise.all([
               queryClient.invalidateQueries({ queryKey: ['ledger', patientId] }),
               queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+              queryClient.invalidateQueries({ queryKey: ['family'] }),
+              queryClient.invalidateQueries({ queryKey: ['billing-aging'] }),
             ]);
             setPage(1);
             setEditor(null);

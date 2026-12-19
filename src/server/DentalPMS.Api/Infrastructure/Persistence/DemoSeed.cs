@@ -70,6 +70,7 @@ public static class DemoSeed
 
             await MaterialsDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await InsuranceDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
+            await AccountDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);

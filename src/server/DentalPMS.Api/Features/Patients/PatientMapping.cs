@@ -10,7 +10,8 @@ internal static class PatientMapping
     {
         builder.Entity<Patient>(entity =>
         {
-            entity.ToTable("patient");
+            entity.ToTable("patient", table => table.HasCheckConstraint("ck_patient_guarantor_not_self",
+                "guarantor_id IS NULL OR guarantor_id <> id"));
             entity.Property(patient => patient.Id).HasColumnName("id");
             entity.Property(patient => patient.ResourceId).HasColumnName("resource_id");
             entity.Property(patient => patient.PatientNumber).HasColumnName("patient_number").HasMaxLength(24);
@@ -25,6 +26,8 @@ internal static class PatientMapping
             entity.Property(patient => patient.InsuranceCarrier).HasColumnName("insurance_carrier").HasMaxLength(100);
             entity.Property(patient => patient.InsuranceMemberReference).HasColumnName("insurance_member_reference").HasMaxLength(80);
             entity.Property(patient => patient.FeeScheduleId).HasColumnName("fee_schedule_id");
+            entity.Property(patient => patient.GuarantorId).HasColumnName("guarantor_id");
+            entity.HasOne<Patient>().WithMany().HasForeignKey(patient => patient.GuarantorId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Treatments.FeeSchedule>().WithMany().HasForeignKey(patient => patient.FeeScheduleId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(patient => patient.Active).HasColumnName("active");
             entity.HasIndex(patient => patient.PatientNumber).IsUnique().HasDatabaseName("ux_patient_number");

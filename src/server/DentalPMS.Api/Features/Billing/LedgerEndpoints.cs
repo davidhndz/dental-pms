@@ -22,7 +22,8 @@ internal static class LedgerEndpoints
                 service.ReverseAsync(id, request, context, token));
     }
 
-    private static async Task<IResult> ReadAsync(Guid id, PmsDbContext database, CancellationToken token, int page = 1)
+    private static async Task<IResult> ReadAsync(Guid id, PmsDbContext database, TimeProvider clock, CancellationToken token,
+        int page = 1)
     {
         if (page is < 1 or > 10000)
         {
@@ -37,8 +38,10 @@ internal static class LedgerEndpoints
 
         const int pageSize = 25;
         var transactions = database.LedgerTransactions.AsNoTracking().Where(item => item.PatientId == id);
-        var balance = await transactions.SumAsync(item =>
-            item.Type == LedgerKind.Payment || item.Type == LedgerKind.CreditAdjustment ? -item.Amount : item.Amount, token);
+        var all = await transactions.Select(item => new AccountEntry(item.Id, item.Type, item.Amount, item.InsuranceEstimate,
+            item.PaymentMethod, item.ReferenceTransactionId, item.TransactionAt)).ToListAsync(token);
+        var (today, zone) = await AccountEndpoints.TodayAsync(database, clock, token);
+        var account = AccountMath.Summarize(all, today, zone);
         var rows = await transactions.OrderByDescending(item => item.TransactionAt).ThenByDescending(item => item.RecordedAt)
             .ThenBy(item => item.Id).Skip((page - 1) * pageSize).Take(pageSize + 1)
             .Select(item => new
@@ -52,7 +55,8 @@ internal static class LedgerEndpoints
 
         return Results.Ok(new
         {
-            balance = Money(balance),
+            balance = Money(account.Balance),
+            account = AccountEndpoints.Aging(account),
             entries = rows.Take(pageSize).Select(item => Response(item.Entry, item.Name, item.CanReverse)),
             hasMore = rows.Count > pageSize
         });

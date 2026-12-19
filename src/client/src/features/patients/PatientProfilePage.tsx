@@ -142,20 +142,22 @@ function PatientOverview({ patient }: { patient: Patient }) {
       <Link to="/patients" className="back-link">
         ← Patients
       </Link>
-      <div className="page-heading">
-        <div>
-          <h1>
-            {patient.firstName} {patient.lastName}
-          </h1>
-          <p className="muted">
-            {patient.patientNumber} · {patient.active ? 'Active' : 'Inactive'}
-          </p>
+      <div className="patient-sticky">
+        <div className="page-heading">
+          <div>
+            <h1>
+              {patient.firstName} {patient.lastName}
+            </h1>
+            <p className="muted">
+              {patient.patientNumber} · {patient.active ? 'Active' : 'Inactive'}
+            </p>
+          </div>
+          <Link className="secondary-button" to={`/patients/${patient.id}/edit`}>
+            Edit patient
+          </Link>
         </div>
-        <Link className="secondary-button" to={`/patients/${patient.id}/edit`}>
-          Edit patient
-        </Link>
+        <PatientSummaryBar patientId={patient.id} />
       </div>
-      <PatientSummaryBar patientId={patient.id} />
       <IntakeReviewPanel patientId={patient.id} treating={clinical} />
       {history.data && history.data.activeAlertCount > 0 && (
         <aside className="alert-banner" aria-label="Clinical alerts">

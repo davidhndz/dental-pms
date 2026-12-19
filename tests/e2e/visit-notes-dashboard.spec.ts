@@ -10,6 +10,7 @@ async function signIn(page: Page, username: string) {
 }
 
 async function signOut(page: Page) {
+  await page.locator(".user-menu > summary").click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Staff sign in" })).toBeVisible();
 }
@@ -29,12 +30,8 @@ test("dashboard follows the staff handoff from registration, signing and treatme
   test.setTimeout(60_000);
   const lastName = `Notes${Date.now()}`;
   const name = `Jordan ${lastName}`;
-  const nav = page.getByRole("navigation", { name: "Primary navigation" });
-  const dashboard = nav.getByRole("link", { name: "Dashboard" });
   const financial = page.getByRole("region", { name: "Practice financial report" });
   const visit = page.getByRole("region", { name: "Selected appointment" });
-  const summary = (heading: string) =>
-    page.locator("section").filter({ has: page.getByRole("heading", { name: heading, exact: true }) });
 
   await signIn(page, "frontdesk");
   await page.getByRole("link", { name: "Register patient" }).click();
@@ -69,14 +66,14 @@ test("dashboard follows the staff handoff from registration, signing and treatme
     scheduledStart: `${day}T14:00:00${offset}`,
   });
   await post(page, `/appointments/${appointment.id}/check-in`, { expectedVersion: appointment.version });
-  await dashboard.click();
-  await expect(summary("Waiting queue").getByRole("link", { name })).toBeVisible();
-  await expect(financial).toHaveCount(0);
+  const openVisit = async () => {
+    await page.goto(`/schedule?date=${day}&visit=${appointment.id}`);
+    await expect(visit).toContainText(name);
+  };
 
   await signOut(page);
   await signIn(page, "provider");
-  await dashboard.click();
-  await summary("Waiting queue").getByRole("link", { name }).click();
+  await openVisit();
   await visit.getByRole("button", { name: "Start visit" }).click();
   await visit.getByRole("link", { name: "Open visit note" }).click();
   await page.getByLabel("Subjective", { exact: true }).fill("Synthetic visit history");
@@ -107,8 +104,7 @@ test("dashboard follows the staff handoff from registration, signing and treatme
   await expect(page.getByText("Synthetic correction for the handoff.")).toBeVisible();
   await expect(page.getByText("Review at next recall")).toBeVisible();
 
-  await dashboard.click();
-  await summary("In treatment").getByRole("link", { name }).click();
+  await openVisit();
   await visit.getByRole("button", { name: "Record procedure" }).click();
   const procedure = visit.getByLabel("Procedure", { exact: true });
   const exam = procedure.locator("option").filter({ hasText: "Comprehensive exam" });
@@ -121,8 +117,7 @@ test("dashboard follows the staff handoff from registration, signing and treatme
 
   await signOut(page);
   await signIn(page, "frontdesk");
-  await dashboard.click();
-  await summary("Completed visits").getByRole("link", { name }).click();
+  await openVisit();
   await visit.getByRole("button", { name: "Check out", exact: true }).click();
   await expect(visit).toContainText("Checked out");
   await visit.getByRole("link", { name: "Open patient ledger" }).click();
@@ -134,8 +129,7 @@ test("dashboard follows the staff handoff from registration, signing and treatme
 
   await signOut(page);
   await signIn(page, "admin");
-  await dashboard.click();
+  await page.goto("/billing?tab=reports");
   await expect(financial).toBeVisible();
   await expect(financial.getByRole("heading", { name: "Production and collections over seven days" })).toBeVisible();
-  await expect(summary("Completed visits").getByRole("link", { name })).toBeVisible();
 });

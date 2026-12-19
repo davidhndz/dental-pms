@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 import { z } from 'zod';
 import { writeJson } from '../../lib/http';
 import { loadRecallList, recallKeys } from '../recall/recall-api';
-import { listUnscheduled, treatmentBookingLink } from '../treatments/treatment-api';
+import { listUnscheduled } from '../treatments/treatment-api';
 import { PatientPicker } from './AppointmentEditor';
 import {
   findOpenings,
@@ -84,10 +84,12 @@ export function ToBook({
   panel,
   setPanel,
   find,
+  book,
 }: {
   panel: 'treatment' | 'recall';
   setPanel: (panel: 'treatment' | 'recall') => void;
   find: (request: FindRequest) => void;
+  book: (request: { patientId: string; minutes: number; treatmentId: string }) => void;
 }) {
   const treatment = useQuery({
     queryKey: ['treatment-worklist', 1],
@@ -137,9 +139,18 @@ export function ToBook({
                 >
                   Find a time
                 </button>
-                <Link className="text-button" to={treatmentBookingLink(item.patientId, item)}>
+                <button
+                  className="text-button"
+                  onClick={() =>
+                    book({
+                      patientId: item.patientId,
+                      minutes: item.durationMinutes,
+                      treatmentId: item.id,
+                    })
+                  }
+                >
                   Book
-                </Link>
+                </button>
               </div>
             </li>
           ))}

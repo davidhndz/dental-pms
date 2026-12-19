@@ -10,6 +10,7 @@ async function signIn(page: Page, username: string) {
 }
 
 async function signOut(page: Page) {
+  await page.locator(".user-menu > summary").click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Staff sign in" })).toBeVisible();
 }
@@ -66,9 +67,9 @@ test("chart a finding, propose treatment, then book and release it from the work
   await page.getByRole("button", { name: "Record acceptance" }).click();
   await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
   await expect(page.getByText(/Quoted/)).toHaveCount(0);
-  await page.getByRole("link", { name: "Treatments", exact: true }).click();
-  const row = page.getByRole("row").filter({ hasText: fullName });
-  await row.getByRole("link", { name: "Schedule treatment" }).click();
+  await page.goto("/schedule?panel=treatment");
+  const row = page.getByRole("region", { name: "To book" }).getByRole("listitem").filter({ hasText: fullName });
+  await row.getByRole("button", { name: "Book", exact: true }).click();
   await expect(page.getByLabel(/Composite restoration/)).toBeChecked();
   await page.locator("#schedule-provider").selectOption({ label: "Dr. Morgan Ellis" });
   await page.locator("#schedule-operatory").selectOption({ label: "Operatory 1" });
@@ -86,6 +87,6 @@ test("chart a finding, propose treatment, then book and release it from the work
   await page.getByRole("button", { name: "Cancel appointment", exact: true }).click();
   await page.getByRole("button", { name: "Confirm cancellation" }).click();
   await expect(page.getByText("Linked treatment: Composite restoration (released)")).toBeVisible();
-  await page.getByRole("link", { name: "Treatments", exact: true }).click();
-  await expect(row.getByRole("link", { name: "Schedule treatment" })).toBeVisible();
+  await page.goto("/schedule?panel=treatment");
+  await expect(row.getByRole("button", { name: "Book", exact: true })).toBeVisible();
 });

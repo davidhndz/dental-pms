@@ -19,9 +19,16 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 - [x] Code review fixes (`8e65b75`)
 - [x] Left sidebar, Today, Billing hub, audit log in Settings (`b8d5a56`)
 - [x] Calendar server: appointment-type colours, daily production goal, card flags and production, blocked time (`/schedule/blocks`), Find a time weekday/time/per-day filters, migration `AppointmentTypeColorAndGoal`
-- [ ] Calendar client: one-row toolbar, side panel with mini month, To book (accepted treatment, recall) and Find a time, colours and flags on cards, production per column and vs goal, block time
-- [ ] Settings fields for type colour and daily goal
-- [ ] Visual tidy-up, browser tests updated for the new nav, full test run, demo check
+- [x] Calendar client (`ccc0d05`), Settings colour and goal fields, To book Book button opens the form in place
+- [x] Visual tidy-up started: denser headings and padding, sticky patient header (not yet checked in the browser)
+- [x] Backend: 162/163 on the full run; the replan test fails only under full-suite load and passes alone
+- [ ] **Next: fix the browser tests (10 of 20 fail on the demo):**
+  - scheduling.spec (2) and calendar-week.spec (2): the "Book appointment" button is now "Book" in the new toolbar
+  - staff-session.spec (3): the role text now sits in the closed user menu; open the menu first
+  - patient-workspace.spec: the allergy text now shows twice (summary bar and alert banner); scope the locator
+  - completion-ledger.spec: fixed booking time clashes with demo data (409); pick an open time
+  - appliance-order.spec: "Availability changed while you were reviewing" from the live printer planner (seen before)
+- [ ] Then: browser check of the calendar at 1440 and 1024 px, then S39
 
 ## Phase 2: finishing the core PMS
 

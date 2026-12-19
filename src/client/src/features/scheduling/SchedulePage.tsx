@@ -131,6 +131,18 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
   );
   const [side, setSide] = useState<'book' | 'find' | 'block'>(params.get('find') ? 'find' : 'book');
   const [findRequest, setFindRequest] = useState<FindRequest>({});
+  // The command bar can open Find a time or a To book list while the schedule is already open.
+  const sideParam = `${params.get('find') ?? ''}|${params.get('panel') ?? ''}`;
+  const [seenSideParam, setSeenSideParam] = useState(sideParam);
+  if (sideParam !== seenSideParam) {
+    setSeenSideParam(sideParam);
+    const next = params.get('panel');
+    if (params.get('find')) setSide('find');
+    else if (next === 'treatment' || next === 'recall') {
+      setPanel(next);
+      setSide('book');
+    }
+  }
   const [now, setNow] = useState(() => DateTime.now().setZone(zone));
   useEffect(() => {
     const interval = window.setInterval(() => setNow(DateTime.now().setZone(zone)), 60_000);
@@ -717,7 +729,21 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
                 openDays={practiceOpenDayNumbers}
                 onPick={pickDate}
               />
-              <ToBook panel={panel} setPanel={setPanel} find={findTime} />
+              <ToBook
+                panel={panel}
+                setPanel={setPanel}
+                find={findTime}
+                book={(request) => {
+                  setSelected(null);
+                  setSlotRequest(undefined);
+                  setEditor({
+                    patientId: request.patientId,
+                    start: `${currentDate}T09:00`,
+                    treatmentId: request.treatmentId,
+                    treatmentMinutes: request.minutes,
+                  });
+                }}
+              />
             </>
           )}
         </aside>

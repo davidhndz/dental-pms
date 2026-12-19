@@ -14,6 +14,7 @@ for (const [username, role] of [
     await expect(page.getByText(role, { exact: true }).last()).toBeVisible();
 
     await page.reload();
+    await page.locator('.user-menu > summary').click();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page.getByRole('heading', { name: 'Staff sign in' })).toBeVisible();

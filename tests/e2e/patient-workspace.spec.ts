@@ -39,6 +39,7 @@ test("front desk registers and finds a patient while clinical alert details stay
   await expect(page.getByText("1 active clinical alert", { exact: true })).toBeVisible();
   await expect(page.getByText("Synthetic allergy alert.", { exact: false })).toHaveCount(0);
 
+  await page.locator(".user-menu > summary").click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Staff sign in" })).toBeVisible();
   await signIn(page, "provider");

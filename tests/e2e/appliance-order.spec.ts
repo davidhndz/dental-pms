@@ -10,6 +10,7 @@ async function signIn(page: Page, username: string) {
 }
 
 async function signOut(page: Page) {
+  await page.locator(".user-menu > summary").click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Staff sign in" })).toBeVisible();
 }

@@ -217,6 +217,7 @@ api.MapAccountEndpoints();
 DentalPMS.Api.Features.Recall.RecallEndpoints.MapRecallEndpoints(api);
 api.MapCheckoutEndpoints();
 DentalPMS.Api.Features.Audit.AuditEndpoints.MapAuditEndpoints(api);
+DentalPMS.Api.Features.Workday.WorkdayEndpoints.MapWorkdayEndpoints(api);
 api.MapPresentationEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();

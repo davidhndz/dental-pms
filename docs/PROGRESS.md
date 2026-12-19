@@ -402,3 +402,14 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 | Clinical access | Hygienists count as treating providers like dentists. Assistants can read the chart and notes but not write them. Writing still needs a provider designation. |
 | Audit log | Every change, and every time a patient's record is opened, is recorded with who, when, what and the result. A new **Audit log** page (administrators and office managers) filters by patient, action and day. Entries cannot be edited or deleted. |
 | Authenticator sign-in | **Your account** (click your name) turns on an authenticator app with a setup key or link. Signing in then needs the six-digit code, or one of eight one-time recovery codes. |
+
+## S34 — My day, patient summary and the command bar
+
+**Status** Complete locally on `sprint/s34-my-day`. No migration.
+
+| Area | Change |
+| --- | --- |
+| My day | Signing in now lands on **My day**: a greeting, today's visits (a dentist or hygienist sees only their own, including exams in a hygiene visit) and a **Needs you** list. Tasks come from the data: patients waiting in the chair, unsigned notes, designs to approve, failed prints, visits ready to check out and overdue recalls. It refreshes every minute. |
+| Patient summary | One line under every patient's name: age, alerts (text only for clinical staff), next visit, recall status, insurance, what they owe (only for staff who take payments) and open treatment with cases in production. |
+| Command bar | ⌘K or Ctrl+K anywhere opens a search for patients by name or number and for pages, filtered by the person's permissions. Arrow keys and Enter to go. |
+| Tablet | Under 1,100 px wide the navigation scrolls, My day stacks into one column and touch targets are at least 44 px tall. |

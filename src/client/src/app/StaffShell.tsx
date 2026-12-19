@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HeartPulse, LogOut } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 import { NotificationBell } from './NotificationBell';
+import { CommandBar } from '../features/workday/CommandBar';
 import {
   can,
   roleLabels,
@@ -33,6 +34,7 @@ export function StaffShell({ session }: { session: StaffSession }) {
         <nav className="primary-nav" aria-label="Primary navigation">
           <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/patients">Patients</NavLink>
+          <NavLink to="/my-day">My day</NavLink>
           {can(session, 'ManageAppointments') && <NavLink to="/schedule">Schedule</NavLink>}
           {can(session, 'ManageAppointments') && <NavLink to="/treatments">Treatments</NavLink>}
           {can(session, 'ManageAppointments') && <NavLink to="/recall">Recall</NavLink>}
@@ -65,6 +67,7 @@ export function StaffShell({ session }: { session: StaffSession }) {
           Unable to sign out. Please try again.
         </p>
       )}
+      <CommandBar session={session} />
       <Outlet />
     </>
   );

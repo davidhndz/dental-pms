@@ -3326,3 +3326,217 @@ td {
   color: inherit;
   text-decoration: none;
 }
+
+/* Patient summary bar */
+.summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--line, #d9dee5);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.summary-bar div {
+  min-width: 0;
+}
+
+.summary-bar dt {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #5b6573;
+}
+
+.summary-bar dd {
+  margin: 0;
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary-bar .summary-alert dd {
+  color: #a1281c;
+  font-weight: 600;
+}
+
+/* My day */
+.my-day-grid {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(20rem, 2fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.task-list,
+.day-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task a {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0.75rem;
+  border-left: 4px solid #8aa2c0;
+  border-radius: 6px;
+  background: #f5f7fa;
+  color: inherit;
+  text-decoration: none;
+}
+
+.task-print a,
+.task-waiting a {
+  border-left-color: #c0392b;
+}
+
+.task-note a,
+.task-design a {
+  border-left-color: #d68910;
+}
+
+.task a span {
+  font-size: 0.88rem;
+  color: #5b6573;
+}
+
+.day-visit {
+  display: grid;
+  grid-template-columns: 5rem 1fr auto auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 0.25rem;
+  border-bottom: 1px solid #e7ebf0;
+}
+
+.day-patient {
+  display: grid;
+  color: inherit;
+  text-decoration: none;
+}
+
+.day-patient span,
+.day-time {
+  font-size: 0.88rem;
+  color: #5b6573;
+}
+
+.day-flag {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #fdecea;
+  color: #a1281c;
+  font-size: 0.8rem;
+}
+
+.day-status {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.status-CheckedOut,
+.status-NoShow {
+  opacity: 0.55;
+}
+
+.status-CheckedIn .day-status,
+.status-Completed .day-status {
+  color: #1d6f42;
+}
+
+kbd {
+  padding: 0 0.35rem;
+  border: 1px solid #c8ced6;
+  border-radius: 4px;
+  background: #fff;
+  font-size: 0.8rem;
+}
+
+/* Command bar */
+.command-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: start center;
+  padding-top: 12vh;
+  background: rgb(15 23 42 / 35%);
+}
+
+.command-bar {
+  width: min(36rem, 92vw);
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 20px 50px rgb(15 23 42 / 30%);
+}
+
+.command-bar input {
+  width: 100%;
+  padding: 1rem 1.1rem;
+  border: 0;
+  border-bottom: 1px solid #e7ebf0;
+  font-size: 1.05rem;
+  outline: none;
+}
+
+.command-bar ul {
+  max-height: 22rem;
+  margin: 0;
+  padding: 0.35rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.command-bar li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.command-bar li.active {
+  background: #eaf1fb;
+}
+
+.command-bar small {
+  color: #5b6573;
+}
+
+/* Tablet: chairside and front-desk tablets, 768–1100 px wide */
+@media (max-width: 1100px) {
+  .workspace-header nav {
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .my-day-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .command-hint {
+    display: none;
+  }
+
+  button,
+  .primary-button,
+  .secondary-button,
+  .day-visit,
+  .task a,
+  .command-bar li {
+    min-height: 44px;
+  }
+
+  .summary-bar dd {
+    max-width: 14rem;
+  }
+}

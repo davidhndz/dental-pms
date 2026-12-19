@@ -149,3 +149,9 @@
 - Hygienists are treating providers: they can be scheduled, start and complete visits, and chart when they have a provider designation. Assistants read clinical records only.
 - The audit log records after each request: every change (any non-GET API call) and every read of a patient's record (a GET whose route or query names the patient). It stores the route template rather than the URL, so no free text or query values are kept, and there is no endpoint to edit or delete entries. Lists that name no patient are not logged, to keep the log about record access.
 - Authenticator sign-in uses the standard TOTP support in ASP.NET Identity (30-second, six-digit codes). The password and code are checked in one sign-in request; there is no half-signed-in session. Eight recovery codes are shown once when it is turned on. Turning it on or off renews the person's own sign-in and signs out their other sessions. An administrator reset for a lost phone is not built yet.
+
+## S34 my day and summary
+
+- My day is built from existing records on each request, not a separate task table, so a task disappears the moment its cause is fixed (the note is signed, the print is replaced). Treating staff see their own column; everyone else sees the whole practice.
+- The patient summary follows the same permissions as the screens it summarises: balances only for payment roles, alert text only for clinical roles (others see the count).
+- The command bar searches through the existing patient search, so it adds no new data access.

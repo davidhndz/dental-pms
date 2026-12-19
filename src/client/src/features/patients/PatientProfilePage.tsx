@@ -8,6 +8,7 @@ import { VisitNotesPanel } from '../notes/VisitNotesPanel';
 import { getLedger, usd } from '../billing/ledger-api';
 import { AccountPanel } from '../billing/AccountPanel';
 import { LedgerPanel } from '../billing/LedgerPanel';
+import { PatientSummaryBar } from '../workday/PatientSummaryBar';
 import { ChartWorkspace, type ChartTreatment } from '../clinical/ChartWorkspace';
 import { TreatmentPanel } from '../treatments/TreatmentPanel';
 import {
@@ -135,6 +136,7 @@ function PatientOverview({ patient }: { patient: Patient }) {
           Edit patient
         </Link>
       </div>
+      <PatientSummaryBar patientId={patient.id} />
       {history.data && history.data.activeAlertCount > 0 && (
         <aside className="alert-banner" aria-label="Clinical alerts">
           <ShieldAlert aria-hidden="true" size={22} />

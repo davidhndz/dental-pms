@@ -35,6 +35,9 @@ const CheckoutPage = lazy(() =>
 const RecallPage = lazy(() =>
   import('../features/recall/RecallPage').then((module) => ({ default: module.RecallPage })),
 );
+const MyDayPage = lazy(() =>
+  import('../features/workday/MyDayPage').then((module) => ({ default: module.MyDayPage })),
+);
 const AuditPage = lazy(() =>
   import('../features/audit/AuditPage').then((module) => ({ default: module.AuditPage })),
 );
@@ -92,14 +95,15 @@ export function App() {
       <Routes>
         <Route
           path="/login"
-          element={session.data ? <Navigate to="/patients" replace /> : <LoginPage />}
+          element={session.data ? <Navigate to="/my-day" replace /> : <LoginPage />}
         />
         <Route
           element={
             session.data ? <StaffShell session={session.data} /> : <Navigate to="/login" replace />
           }
         >
-          <Route index element={<Navigate to="/patients" replace />} />
+          <Route index element={<Navigate to="/my-day" replace />} />
+          <Route path="my-day" element={<MyDayPage />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="patients" element={<PatientListPage />} />
           <Route path="patients/new" element={<PatientForm />} />

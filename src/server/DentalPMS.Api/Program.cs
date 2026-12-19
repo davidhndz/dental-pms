@@ -147,6 +147,9 @@ builder.Services.AddRateLimiter(options =>
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
 });
+builder.Services.AddSingleton<DentalPMS.Api.Features.Claims.IClearinghouse, DentalPMS.Api.Features.Claims.SimulatedClearinghouse>();
+builder.Services.AddScoped<DentalPMS.Api.Features.Claims.ClaimService>();
+builder.Services.AddHostedService<DentalPMS.Api.Features.Claims.ClaimsWorker>();
 var app = builder.Build();
 if (migrateOnly)
 {
@@ -232,6 +235,7 @@ DentalPMS.Api.Features.Audit.AuditEndpoints.MapAuditEndpoints(api);
 DentalPMS.Api.Features.Workday.WorkdayEndpoints.MapWorkdayEndpoints(api);
 DentalPMS.Api.Features.Messaging.MessagingEndpoints.MapMessagingEndpoints(api);
 DentalPMS.Api.Features.Intake.VisitPageEndpoints.MapVisitPageEndpoints(api);
+DentalPMS.Api.Features.Claims.ClaimEndpoints.MapClaimEndpoints(api);
 api.MapPresentationEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();

@@ -438,3 +438,19 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 | Intake | Contact changes, allergies, medicines and conditions, a note, text consent and a typed signature. Sending again replaces an unreviewed form. |
 | Review | The form appears on the patient's page and in My day. Anyone can accept contact changes; only a dentist or hygienist can accept health history items, which then enter the record under their name. Items already on record are marked and skipped. |
 | Safety | Links store only a hash, expire two days after the visit, can be revoked, and every unknown, expired or revoked link gives the same answer. The page is rate-limited to 60 requests a minute per address and shows the first name only. |
+
+## S37 — Claims and eligibility
+
+**Status** Complete locally on `sprint/s37-claims`. Adds one migration (`InsuranceClaims`).
+
+| Area | Change |
+| --- | --- |
+| Claims queue themselves | Completing an insured procedure creates a draft claim to the patient's primary plan, one per patient per day of service. A nightly pass and the Claims page pick up anything missed. |
+| Scrub check | Before sending: blocking problems (coverage ended, missing member ID, tooth number or surfaces, no CDT code) and warnings (a crown with no X-ray attached, no payment expected). Claims with blocking problems cannot be sent. |
+| Sending | **Send ready** sends every clean draft as one batch; each claim can also be sent on its own, voided, or given an attachment note. |
+| Payments | **Check for payments** reads remittances. A claim paid exactly as estimated is posted and closed automatically. Anything else goes to **To review** with the payer's note per line; accepting it posts the payment. |
+| Shortfalls | When insurance pays less, the difference moves to the patient's balance, or to a secondary claim queued automatically when the patient has a second plan. The posted charge never changes; the settled amount is stored beside it. |
+| Predeterminations | `POST /patients/{id}/predeterminations` sends planned treatment for approval (API only for now). |
+| Eligibility | Every coverage of every patient with a visit in the next two days is checked every few hours and on demand. Only problems are shown, on the Claims page and in My day. |
+| Roles | Claims are for administrators, office managers, front desk and billing. Billing's My day shows claims to send and payments to review. |
+| Simulated clearinghouse | Nothing is sent. Fixed rules show every path: a member ID ending in 0 is not found; a crown with no X-ray is denied; lines of $1,000 or more are paid at 90%. |

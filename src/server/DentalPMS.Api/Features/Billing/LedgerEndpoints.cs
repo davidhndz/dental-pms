@@ -38,7 +38,7 @@ internal static class LedgerEndpoints
 
         const int pageSize = 25;
         var transactions = database.LedgerTransactions.AsNoTracking().Where(item => item.PatientId == id);
-        var all = await transactions.Select(item => new AccountEntry(item.Id, item.Type, item.Amount, item.InsuranceEstimate,
+        var all = await transactions.Select(item => new AccountEntry(item.Id, item.Type, item.Amount, database.ChargeSettlements.Where(settled => settled.ChargeId == item.Id).Select(settled => (decimal?)settled.Amount).FirstOrDefault() ?? item.InsuranceEstimate,
             item.PaymentMethod, item.ReferenceTransactionId, item.TransactionAt)).ToListAsync(token);
         var (today, zone) = await AccountEndpoints.TodayAsync(database, clock, token);
         var account = AccountMath.Summarize(all, today, zone);

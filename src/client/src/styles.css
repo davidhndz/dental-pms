@@ -3773,3 +3773,77 @@ kbd {
   gap: 0.35rem;
   padding-left: 1rem;
 }
+
+/* Claims */
+.claim-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin: 0 0 1rem;
+}
+
+.claim-summary dt {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #5b6573;
+}
+
+.claim-summary dd {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.claim-cards {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.claim-card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.claim-status {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: #eef1f4;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.claim-needs-review .claim-status {
+  background: #fff2d6;
+  color: #8a5a00;
+}
+
+.claim-paid .claim-status {
+  background: #e3f4ea;
+  color: #1d6f42;
+}
+
+.claim-short {
+  color: #a1281c;
+  font-weight: 600;
+}
+
+.claim-issues {
+  margin: 0.5rem 0;
+  padding-left: 1.1rem;
+  color: #7a5a00;
+}
+
+.claim-issues .blocking {
+  color: #a1281c;
+  font-weight: 600;
+}
+
+.eligibility-exceptions {
+  margin-bottom: 1rem;
+  border-left: 4px solid #c0392b;
+}

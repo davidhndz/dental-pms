@@ -57,6 +57,8 @@ services:
       # Patient texts and emails go through a simulated sender: nothing leaves the app. Reminders go out two days ahead.
       Messaging__Reminders__Enabled: ${PMS_REMINDERS:-true}
       Messaging__Reminders__IntervalMinutes: ${PMS_REMINDER_MINUTES:-10}
+      # Claims and eligibility go through a simulated clearinghouse. The pass queues claims and checks upcoming visits.
+      Claims__Worker__Enabled: ${PMS_CLAIMS_WORKER:-true}
       Demo__PrinterSimulator: ${PMS_SIMULATOR:-true}
       Demo__SimulatorSpeed: ${PMS_SIM_SPEED:-10}
     volumes:

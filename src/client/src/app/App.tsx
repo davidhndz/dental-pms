@@ -38,6 +38,9 @@ const RecallPage = lazy(() =>
 const VisitPage = lazy(() =>
   import('../features/intake/VisitPage').then((module) => ({ default: module.VisitPage })),
 );
+const ClaimsPage = lazy(() =>
+  import('../features/claims/ClaimsPage').then((module) => ({ default: module.ClaimsPage })),
+);
 const MessagesPage = lazy(() =>
   import('../features/messaging/MessagesPage').then((module) => ({ default: module.MessagesPage })),
 );
@@ -123,6 +126,7 @@ export function App() {
           <Route index element={<Navigate to="/my-day" replace />} />
           <Route path="my-day" element={<MyDayPage />} />
           <Route path="messages" element={<MessagesPage />} />
+          <Route path="claims" element={<ClaimsPage />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="patients" element={<PatientListPage />} />
           <Route path="patients/new" element={<PatientForm />} />

@@ -249,7 +249,7 @@ internal static class AccountEndpoints
         var entries = await database.LedgerTransactions.AsNoTracking().Select(item => new
         {
             item.PatientId,
-            Entry = new AccountEntry(item.Id, item.Type, item.Amount, item.InsuranceEstimate, item.PaymentMethod,
+            Entry = new AccountEntry(item.Id, item.Type, item.Amount, database.ChargeSettlements.Where(settled => settled.ChargeId == item.Id).Select(settled => (decimal?)settled.Amount).FirstOrDefault() ?? item.InsuranceEstimate, item.PaymentMethod,
                 item.ReferenceTransactionId, item.TransactionAt)
         }).ToListAsync(token);
         var patients = await database.Patients.AsNoTracking()
@@ -293,7 +293,7 @@ internal static class AccountEndpoints
             .Select(item => new
             {
                 item.PatientId,
-                Entry = new AccountEntry(item.Id, item.Type, item.Amount, item.InsuranceEstimate, item.PaymentMethod,
+                Entry = new AccountEntry(item.Id, item.Type, item.Amount, database.ChargeSettlements.Where(settled => settled.ChargeId == item.Id).Select(settled => (decimal?)settled.Amount).FirstOrDefault() ?? item.InsuranceEstimate, item.PaymentMethod,
                     item.ReferenceTransactionId, item.TransactionAt)
             }).ToListAsync(token)).ToLookup(item => item.PatientId, item => item.Entry);
         var total = AccountSummary.Empty;

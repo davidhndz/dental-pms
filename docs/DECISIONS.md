@@ -168,3 +168,11 @@
 - The visit page uses a link per visit instead of a patient portal account. The token has 192 bits of randomness; only its SHA-256 hash is stored, it expires two days after the visit, and staff can revoke it. Pages are not cached and send no referrer.
 - Intake never writes to the record by itself: it is stored as a submission that staff accept item by item. Health history needs a treating provider because it becomes clinical record; contact details and text consent can be accepted by any staff member, and a STOP is still honoured.
 - Online payment on the visit page comes with S38. Until then the page shows the balance and says to pay at the visit.
+
+## S37 claims
+
+- Claims and eligibility go through one clearinghouse interface. Only a simulated one exists, with fixed rules written in code and docs; connecting a real clearinghouse sandbox needs your approval.
+- A claim is built from posted procedure charges and the completed procedures behind them, so tooth, surfaces and codes come from the clinical record, not retyped. Each charge is on at most one open claim per plan; voiding a draft releases its charges.
+- Posted ledger rows are immutable (a database trigger enforces it), so when a claim closes the actual insurance share of each charge is written to a separate `charge_settlement` row: paid amounts of closed claims plus estimates of claims still open. Balances use it in place of the charge's estimate, which moves any shortfall to the patient without editing history.
+- Exact payments post with no one touching them; any difference waits for a person, following the rule that the system proposes and a person approves.
+- Eligibility answers are stored, so the exceptions list shows what the payer said and when.

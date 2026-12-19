@@ -186,6 +186,17 @@ internal sealed class ProcedureCompletion(PmsDbContext database, BookingService 
             return ApiProblem.Result(context, 409, "The selected treatment already has a completed procedure.", "PROCEDURE_ALREADY_COMPLETED");
         }
 
+        // Paperwork as a side effect: an insured procedure queues its claim straight away. A failure here never
+        // undoes the completed work; the claims page and the nightly pass build anything missed.
+        try
+        {
+            await context.RequestServices.GetRequiredService<Claims.ClaimService>().BuildAsync(completed.PatientId, token);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            context.RequestServices.GetRequiredService<ILogger<ProcedureCompletion>>().LogWarning(error, "Unable to queue the claim.");
+        }
+
         return Results.Ok(Response(completed, charge));
     }
 

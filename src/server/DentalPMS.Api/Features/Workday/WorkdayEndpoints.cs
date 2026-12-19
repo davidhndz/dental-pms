@@ -67,7 +67,7 @@ internal static class WorkdayEndpoints
         if (Permissions.Matrix.Single(item => item.Name == Permissions.RecordPayments).Roles.Any(context.User.IsInRole))
         {
             var entries = await database.LedgerTransactions.AsNoTracking().Where(item => item.PatientId == id)
-                .Select(item => new AccountEntry(item.Id, item.Type, item.Amount, item.InsuranceEstimate, item.PaymentMethod,
+                .Select(item => new AccountEntry(item.Id, item.Type, item.Amount, database.ChargeSettlements.Where(settled => settled.ChargeId == item.Id).Select(settled => (decimal?)settled.Amount).FirstOrDefault() ?? item.InsuranceEstimate, item.PaymentMethod,
                     item.ReferenceTransactionId, item.TransactionAt)).ToListAsync(token);
             var account = AccountMath.Summarize(entries, today, zone);
             balance = new SummaryBalance(Money(account.PatientPortion), Money(account.InsurancePending),
@@ -182,6 +182,27 @@ internal static class WorkdayEndpoints
         tasks.AddRange(forms.Select(item => new MyDayTask("intake", $"Review {item.Name}'s intake form",
             providerId is null ? "Accept their contact details; a dentist accepts health history" : "Accept their health history",
             $"/patients/{item.Id}", 2)));
+
+        if (Permissions.Matrix.Single(item => item.Name == Permissions.RecordPayments).Roles.Any(context.User.IsInRole))
+        {
+            var claimCounts = await database.InsuranceClaims.AsNoTracking()
+                .Where(item => item.Status == Claims.ClaimStatus.Draft || item.Status == Claims.ClaimStatus.NeedsReview)
+                .GroupBy(item => item.Status).Select(group => new { group.Key, Count = group.Count() }).ToListAsync(token);
+            var review = claimCounts.FirstOrDefault(item => item.Key == Claims.ClaimStatus.NeedsReview)?.Count ?? 0;
+            var drafts = claimCounts.FirstOrDefault(item => item.Key == Claims.ClaimStatus.Draft)?.Count ?? 0;
+            if (review > 0)
+                tasks.Add(new("claims", $"{review} insurance payment{(review == 1 ? "" : "s")} to review",
+                    "The payer paid differently from the estimate", "/claims", 1));
+            if (drafts > 0)
+                tasks.Add(new("claims", $"{drafts} claim{(drafts == 1 ? "" : "s")} waiting to send", "Check and send the batch", "/claims", 2));
+            var since = clock.GetUtcNow().AddDays(-3);
+            var inactive = await database.EligibilityChecks.AsNoTracking().Where(item => item.CheckedAt >= since)
+                .GroupBy(item => item.CoverageId).Select(group => group.OrderByDescending(item => item.CheckedAt).First())
+                .CountAsync(item => !item.Active, token);
+            if (inactive > 0)
+                tasks.Add(new("eligibility", $"{inactive} upcoming patient{(inactive == 1 ? "" : "s")} with an insurance problem",
+                    "Eligibility check failed before the visit", "/claims", 1));
+        }
 
         var failed = await database.PrintJobs.AsNoTracking()
             .Where(job => job.Status == PrintJobStatus.Failed && !database.PrintJobs.Any(other =>

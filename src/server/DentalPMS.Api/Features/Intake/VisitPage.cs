@@ -197,7 +197,7 @@ internal static class VisitPageEndpoints
             .SingleAsync(cancellationToken);
         var (today, zone) = await AccountEndpoints.TodayAsync(database, clock, cancellationToken);
         var entries = await database.LedgerTransactions.AsNoTracking().Where(item => item.PatientId == patient.Id)
-            .Select(item => new AccountEntry(item.Id, item.Type, item.Amount, item.InsuranceEstimate, item.PaymentMethod,
+            .Select(item => new AccountEntry(item.Id, item.Type, item.Amount, database.ChargeSettlements.Where(settled => settled.ChargeId == item.Id).Select(settled => (decimal?)settled.Amount).FirstOrDefault() ?? item.InsuranceEstimate, item.PaymentMethod,
                 item.ReferenceTransactionId, item.TransactionAt)).ToListAsync(cancellationToken);
         var owes = AccountMath.Summarize(entries, today, zone).PatientPortion;
         var treatment = await database.TreatmentItems.AsNoTracking()

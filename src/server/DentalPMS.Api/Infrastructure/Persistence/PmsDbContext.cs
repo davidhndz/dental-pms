@@ -74,6 +74,10 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<Features.Messaging.ContactPreference> ContactPreferences => Set<Features.Messaging.ContactPreference>();
     public DbSet<Features.Intake.VisitLink> VisitLinks => Set<Features.Intake.VisitLink>();
     public DbSet<Features.Intake.IntakeSubmission> IntakeSubmissions => Set<Features.Intake.IntakeSubmission>();
+    public DbSet<Features.Claims.InsuranceClaim> InsuranceClaims => Set<Features.Claims.InsuranceClaim>();
+    public DbSet<Features.Claims.ClaimLine> ClaimLines => Set<Features.Claims.ClaimLine>();
+    public DbSet<Features.Claims.EligibilityCheck> EligibilityChecks => Set<Features.Claims.EligibilityCheck>();
+    public DbSet<Features.Claims.ChargeSettlement> ChargeSettlements => Set<Features.Claims.ChargeSettlement>();
     public DbSet<Features.Recall.RecallType> RecallTypes => Set<Features.Recall.RecallType>();
     public DbSet<Features.Recall.PatientRecall> PatientRecalls => Set<Features.Recall.PatientRecall>();
     public DbSet<InsurancePlan> InsurancePlans => Set<InsurancePlan>();
@@ -130,6 +134,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         Features.Audit.AuditMapping.MapAudit(builder);
         Features.Messaging.MessagingMapping.MapMessaging(builder);
         Features.Intake.IntakeMapping.MapIntake(builder);
+        Features.Claims.ClaimMapping.MapClaims(builder);
         Features.Recall.RecallMapping.MapRecall(builder);
         builder.MapPresentations();
     }

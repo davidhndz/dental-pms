@@ -377,3 +377,16 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 | Payment plans | A monthly plan chosen in the chairside presentation becomes a payment plan with installments. Front desk can also start or cancel one. Payments made after a plan starts are applied to its installments in order, and late ones show as overdue. |
 | Statements | **Print statement** opens a family statement (amount due, 90 days of activity, installments due, aging, each member's share), printed or saved as PDF with the browser. |
 | Demo data | Owen Takahashi's family (two dependants) with older balances and a plan with an overdue installment, and a child on Jordan Ellison's account. |
+
+## S32 — Recall and checkout
+
+**Status** Complete locally on `sprint/s32-recall-checkout`. Adds one migration (`RecallAndExamBlocks`).
+
+| Area | Change |
+| --- | --- |
+| Recall types | Cleaning and exam (6 months), periodontal maintenance (3), bitewings (12) and full-mouth X-rays (60), each with the procedure codes that count and the visit type to book. Administrators can add and edit them through the API. |
+| Due dates | Completing any of a recall's codes sets the patient's next due date one interval later. Staff can change a due date, add a note or pause a recall on the patient overview. |
+| Recall list | A new **Recall** page lists who is overdue or due within 14 to 90 days, with phone, last visit and a **Book visit** link that opens the schedule with the patient and visit type ready. Patients with a visit booked drop off unless "Show booked" is on. |
+| Doctor exam block | A visit can hold a second provider for an exam a set number of minutes in. The doctor is reserved only for those minutes, so they can see other patients during the rest of the hygiene visit. |
+| One-screen checkout | From a visit, **Checkout** shows today's procedures with fees, insurance estimates and the patient share; collects a payment; offers open times for the next cleaning around its due date to book in one click; lists treatment still to do; prints a visit summary; and finishes checkout. |
+| Demo data | Recall due dates spread from two months overdue to five months out, and bitewings for every third patient. |

@@ -57,8 +57,21 @@ internal sealed class BookingService(
             return ApiProblem.Invalid(context, "Select an existing patient, provider, and operatory.");
         }
 
+        Guid? examResource = null;
+        if (request.ExamProviderId is Guid examProvider)
+        {
+            examResource = await database.Providers.Where(item => item.Id == examProvider && item.Active && item.Staff.Active)
+                .Select(item => (Guid?)item.Staff.ResourceId).SingleOrDefaultAsync(cancellationToken);
+            if (examResource is null || examProvider == request.ProviderId)
+            {
+                return ApiProblem.Invalid(context, "Choose another active provider for the exam.");
+            }
+        }
+
         // Reschedules serialize on both the old and new resources before releasing either slot.
-        foreach (var resourceId in bookingResources.All.Concat(previousReservations.Select(item => item.ResourceId)).Distinct().Order())
+        var toLock = bookingResources.All.Concat(previousReservations.Select(item => item.ResourceId));
+        if (examResource is Guid examLock) toLock = toLock.Append(examLock);
+        foreach (var resourceId in toLock.Distinct().Order())
         {
             await resources.LockAsync(resourceId, cancellationToken);
         }
@@ -75,6 +88,25 @@ internal sealed class BookingService(
         if (conflict is not null)
         {
             return Conflict(context, conflict);
+        }
+
+        DateTimeOffset? examStart = null, examEnd = null;
+        if (examResource is Guid examId)
+        {
+            var minutes = request.ExamMinutes ?? 10;
+            if (request.ExamOffsetMinutes is not int offset || offset < 0 || minutes is < 5 or > 60 ||
+                start.AddMinutes(offset + minutes) > end)
+            {
+                return ApiProblem.Invalid(context, "The exam must fit inside the visit.");
+            }
+
+            examStart = start.AddMinutes(offset);
+            examEnd = examStart.Value.AddMinutes(minutes);
+            var examConflict = await CheckExamAsync(examId, examStart.Value, examEnd.Value, id, cancellationToken);
+            if (examConflict is not null)
+            {
+                return Conflict(context, examConflict);
+            }
         }
 
         var actor = ApiProblem.ActorId(context);
@@ -105,6 +137,9 @@ internal sealed class BookingService(
         appointment.AppointmentTypeId = request.AppointmentTypeId;
         appointment.ScheduledStart = start;
         appointment.ScheduledEnd = end;
+        appointment.ExamProviderId = examResource is null ? null : request.ExamProviderId;
+        appointment.ExamStart = examStart;
+        appointment.ExamEnd = examEnd;
         var treatmentConflict = await treatment.AssignAsync(
             appointment.Id, request.PatientId, request.TreatmentItemIds, actor, now, cancellationToken);
         if (treatmentConflict is not null)
@@ -121,6 +156,18 @@ internal sealed class BookingService(
                 ResourceId = resourceId,
                 StartAt = start,
                 EndAt = end
+            });
+        }
+
+        if (examResource is Guid examReservation)
+        {
+            database.Reservations.Add(new ResourceReservation
+            {
+                Id = Guid.NewGuid(),
+                AppointmentId = appointment.Id,
+                ResourceId = examReservation,
+                StartAt = examStart!.Value,
+                EndAt = examEnd!.Value
             });
         }
 
@@ -255,6 +302,25 @@ internal sealed class BookingService(
         if (conflicts.Contains(booking.Provider)) return "This provider already has an appointment during that time.";
         if (conflicts.Contains(booking.Operatory)) return "This operatory is already booked during that time.";
         return null;
+    }
+
+    /// <summary>The examining doctor must be working and free for the exam minutes only, not the whole visit.</summary>
+    private async Task<string?> CheckExamAsync(Guid resource, DateTimeOffset start, DateTimeOffset end, Guid? excluding,
+        CancellationToken cancellationToken)
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(await database.Practice.Select(item => item.Timezone).SingleAsync(cancellationToken));
+        var hours = await database.ResourceAvailability.Where(item => item.ResourceId == resource)
+            .Select(item => new WeeklyHours(item.DayOfWeek, item.LocalStart, item.LocalEnd)).ToListAsync(cancellationToken);
+        if (!ScheduleTime.Covers(hours, start, end, zone) || await database.ResourceUnavailability.AnyAsync(item =>
+                item.ResourceId == resource && item.StartAt < end && item.EndAt > start, cancellationToken))
+        {
+            return "The examining doctor is not working at that time.";
+        }
+
+        return await database.Reservations.AnyAsync(item => item.ResourceId == resource && item.ReleasedAt == null &&
+                (excluding == null || item.AppointmentId != excluding) && item.StartAt < end && item.EndAt > start, cancellationToken)
+            ? "The examining doctor is busy at that time."
+            : null;
     }
 
     private static IResult Conflict(HttpContext context, string reason)

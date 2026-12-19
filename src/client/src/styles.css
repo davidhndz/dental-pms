@@ -3207,3 +3207,91 @@ td {
     padding: 0;
   }
 }
+
+/* Recall and checkout */
+.recall-status {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: #edf2ef;
+  color: #3c524b;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.recall-status.overdue {
+  background: #fff1e0;
+  color: #8a4b00;
+}
+
+.recall-status.due-soon {
+  background: #fff9db;
+  color: #6b5600;
+}
+
+.recall-status.booked {
+  background: #e4f3ec;
+  color: #1d5e46;
+}
+
+.inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.exam-fields {
+  margin-top: 0.75rem;
+}
+
+.checkout-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin: 0.5rem 0 1rem;
+}
+
+.checkout-header h1 {
+  margin: 0;
+}
+
+.checkout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.checkout-grid > section:first-child {
+  grid-row: span 2;
+}
+
+.total-row th,
+.total-row td {
+  font-weight: 700;
+}
+
+.slot-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 900px) {
+  .checkout-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .checkout-grid > section:first-child {
+    grid-row: auto;
+  }
+}
+
+@media print {
+  .workspace-tabs,
+  .staff-header,
+  header nav {
+    display: none !important;
+  }
+}

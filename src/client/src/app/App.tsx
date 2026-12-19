@@ -29,6 +29,12 @@ const PatientProfilePage = lazy(() =>
   })),
 );
 
+const CheckoutPage = lazy(() =>
+  import('../features/billing/CheckoutPage').then((module) => ({ default: module.CheckoutPage })),
+);
+const RecallPage = lazy(() =>
+  import('../features/recall/RecallPage').then((module) => ({ default: module.RecallPage })),
+);
 const StatementPage = lazy(() =>
   import('../features/billing/StatementPage').then((module) => ({ default: module.StatementPage })),
 );
@@ -95,6 +101,8 @@ export function App() {
           <Route path="patients/:id/edit" element={<PatientProfilePage edit />} />
           <Route path="schedule" element={<SchedulePage />} />
           <Route path="treatments" element={<TreatmentWorklistPage />} />
+          <Route path="recall" element={<RecallPage />} />
+          <Route path="appointments/:id/checkout" element={<CheckoutPage />} />
           {session.data && (
             <Route path="production" element={<ProductionPage session={session.data} />} />
           )}

@@ -169,6 +169,9 @@ internal sealed class ProcedureCompletion(PmsDbContext database, BookingService 
             (await Insurance.BenefitLedger.ForPatientAsync(database, completed.PatientId, now, token)).Next(completed.Fee, completed.ProcedureCode)
             .InsurancePays;
         var charge = StageCharge(completed, insurance);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(await database.Practice.Select(item => item.Timezone).SingleAsync(token));
+        await Recall.RecallUpdates.ApplyAsync(database, completed.PatientId, completed.ProcedureCode,
+            DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime), actor, now, token);
         try
         {
             await database.SaveChangesAsync(token);

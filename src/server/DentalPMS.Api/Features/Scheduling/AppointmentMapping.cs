@@ -32,6 +32,9 @@ internal static class AppointmentMapping
             entity.Property(item => item.ActualEnd).HasColumnName("actual_end");
             entity.Property(item => item.ActualCheckout).HasColumnName("actual_checkout");
             entity.Property(item => item.CancellationReason).HasColumnName("cancellation_reason").HasMaxLength(200);
+            entity.Property(item => item.ExamProviderId).HasColumnName("exam_provider_id");
+            entity.Property(item => item.ExamStart).HasColumnName("exam_start");
+            entity.Property(item => item.ExamEnd).HasColumnName("exam_end");
             entity.HasOne<Patient>().WithMany().HasForeignKey(item => item.PatientId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Provider>().WithMany().HasForeignKey(item => item.ProviderId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Operatory>().WithMany().HasForeignKey(item => item.OperatoryId).OnDelete(DeleteBehavior.Restrict);

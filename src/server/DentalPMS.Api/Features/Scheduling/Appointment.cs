@@ -17,6 +17,10 @@ public sealed class Appointment : VersionedRecord
     public DateTimeOffset? ActualEnd { get; private set; }
     public DateTimeOffset? ActualCheckout { get; private set; }
     public string? CancellationReason { get; private set; }
+    /// <summary>A doctor who drops into this visit (usually a hygiene visit) for an exam, and when.</summary>
+    public Guid? ExamProviderId { get; set; }
+    public DateTimeOffset? ExamStart { get; set; }
+    public DateTimeOffset? ExamEnd { get; set; }
 
     public bool TryTransition(AppointmentStatus next, Guid actorId, DateTimeOffset now, string? reason)
     {

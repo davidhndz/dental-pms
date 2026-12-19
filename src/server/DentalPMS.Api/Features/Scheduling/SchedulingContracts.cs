@@ -4,7 +4,8 @@ namespace DentalPMS.Api.Features.Scheduling;
 
 public sealed record AppointmentRequest(
     Guid PatientId, Guid ProviderId, Guid OperatoryId, Guid AppointmentTypeId, string ScheduledStart,
-    int? DurationMinutes, Guid? ExpectedVersion, Guid[]? TreatmentItemIds);
+    int? DurationMinutes, Guid? ExpectedVersion, Guid[]? TreatmentItemIds, Guid? ExamProviderId = null,
+    int? ExamOffsetMinutes = null, int? ExamMinutes = null);
 
 public sealed record VisitActionRequest(Guid ExpectedVersion, string? Reason);
 
@@ -13,7 +14,9 @@ public sealed record AppointmentResponse(
     string OperatoryName, Guid AppointmentTypeId, string AppointmentTypeName, DateTimeOffset ScheduledStart,
     DateTimeOffset ScheduledEnd, AppointmentStatus Status, DateTimeOffset? ActualArrival, DateTimeOffset? ActualStart,
     DateTimeOffset? ActualEnd, DateTimeOffset? ActualCheckout, string? CancellationReason, Guid Version,
-    IReadOnlyList<AppointmentTreatmentResponse> Treatments);
+    IReadOnlyList<AppointmentTreatmentResponse> Treatments, ExamBlock? Exam = null);
+
+public sealed record ExamBlock(Guid ProviderId, string ProviderName, DateTimeOffset Start, DateTimeOffset End);
 
 public sealed record AppointmentTreatmentResponse(Guid Id, string ProcedureName, int DurationMinutes, bool Active);
 

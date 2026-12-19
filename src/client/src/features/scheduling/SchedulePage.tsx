@@ -96,7 +96,8 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
   const rangeEnd = rangeStart.plus({ days: view === 'week' ? 7 : 1 });
   const incomingPatient = params.get('patient') || undefined;
   const treatmentId = params.get('treatment') || undefined;
-  const duration = Number(params.get('minutes'));
+  const incomingType = options.appointmentTypes.find((item) => item.id === params.get('type'));
+  const duration = Number(params.get('minutes')) || incomingType?.defaultDurationMinutes || 0;
   const [mode, setMode] = useState<ColumnMode>('provider');
   const [providerId, setProvider] = useState('');
   const [operatoryId, setOperatory] = useState('');
@@ -106,6 +107,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
           patientId: incomingPatient,
           start: `${currentDate}T09:00`,
           treatmentId,
+          appointmentTypeId: incomingType?.id,
           treatmentMinutes:
             Number.isInteger(duration) && duration >= 1 && duration <= 1440 ? duration : undefined,
         }

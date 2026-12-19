@@ -17,6 +17,7 @@ import {
 } from '../scheduling/PatientAppointments';
 import { getScheduleOptions } from '../scheduling/schedule-api';
 import { InsurancePanel } from '../insurance/InsurancePanel';
+import { RecallPanel } from '../recall/RecallPanel';
 import { FeeScheduleField } from './FeeScheduleField';
 import { MedicalHistoryPanel } from './MedicalHistoryPanel';
 import { PatientForm } from './PatientForm';
@@ -272,6 +273,7 @@ function PatientOverview({ patient }: { patient: Patient }) {
           </dl>
           <hr className="profile-divider" />
           <InsurancePanel patientId={patient.id} editable={billing && patient.active} />
+          <RecallPanel patientId={patient.id} />
           <FeeScheduleField patient={patient} editable={billing && patient.active} />
           {patient.active &&
             (confirming ? (

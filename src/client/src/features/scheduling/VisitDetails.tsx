@@ -86,9 +86,22 @@ export function VisitDetails({
         {displayTime(item.scheduledEnd, options.timezone)} · {item.providerName} ·{' '}
         {item.operatoryName}
       </p>
+      {item.exam && (
+        <p className="muted">
+          Exam: {item.exam.providerName} at {displayTime(item.exam.start, options.timezone)}–
+          {displayTime(item.exam.end, options.timezone)}
+        </p>
+      )}
       <Link className="text-button" to={`/patients/${item.patientId}`}>
         Open patient profile
       </Link>
+      {['InTreatment', 'Completed', 'CheckedOut'].includes(item.status) && (
+        <p>
+          <Link className="primary-button" to={`/appointments/${item.id}/checkout`}>
+            {item.status === 'CheckedOut' ? 'Visit summary' : 'Checkout'}
+          </Link>
+        </p>
+      )}
       {!!options.clinicalProviderId &&
         ['InTreatment', 'Completed', 'CheckedOut'].includes(item.status) && (
           <p>

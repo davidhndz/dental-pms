@@ -135,3 +135,10 @@
 - Aging applies only to the patient's share. Credits pay the oldest charges first, and the age is counted from the charge date in the practice's timezone. Nothing is stored: balances, aging and installment status are worked out from the ledger each time, so they can never drift from it.
 - A payment plan records only when the patient will pay; the charges are already on the ledger, so a plan never adds to the balance. Payments recorded after a plan starts go to its installments in order, so staff never pick an installment. No interest, no lender, no automatic charging.
 - Statements are a print-friendly page. "Save as PDF" is the browser's print dialog, so there is no PDF library to maintain.
+
+## S32 recall and checkout
+
+- A recall type is a name, an interval in months, the procedure codes that count as doing it, and the visit type to book. A patient has at most one due date per recall type. Completing any listed code sets that date one interval after the completion day; an older completion entered late never moves a later date back. Due dates can also be set by hand, and paused.
+- The recall list is worked out on request: overdue and due-soon recalls for active patients, without paused ones, and patients with any future scheduled visit drop off by default. There is no separate "contacted" status yet; messaging (S35) will add reminders and replies.
+- A doctor's exam inside a hygiene visit is an extra reservation on the appointment for the examining doctor's resource, covering only the exam minutes. The same overlap rules apply, so the doctor cannot be double-booked during the exam but stays free for the rest of the visit. Rescheduling or cancelling the visit releases it with the others.
+- Checkout is one read endpoint that gathers what the desk needs; payment, booking and checking out still go through their own endpoints, so their rules and permissions are unchanged. The next-cleaning suggestions start two weeks before the due date (never earlier than tomorrow) and use the normal slot finder.

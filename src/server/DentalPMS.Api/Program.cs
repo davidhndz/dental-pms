@@ -215,6 +215,8 @@ api.MapScheduleFlowEndpoints();
 api.MapScanMarkerEndpoints();
 api.MapInsuranceEndpoints();
 api.MapAccountEndpoints();
+DentalPMS.Api.Features.Recall.RecallEndpoints.MapRecallEndpoints(api);
+api.MapCheckoutEndpoints();
 api.MapPresentationEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();

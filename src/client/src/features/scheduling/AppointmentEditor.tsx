@@ -20,6 +20,9 @@ type FormValues = {
   appointmentTypeId: string;
   localStart: string;
   durationMinutes: number;
+  examProviderId: string;
+  examOffsetMinutes: number;
+  examMinutes: number;
 };
 /** What the calendar draws for an appointment that is not booked yet. */
 export type DraftAppointment = {
@@ -49,6 +52,7 @@ export type AppointmentEditorInput = {
   operatoryId?: string;
   treatmentId?: string;
   treatmentMinutes?: number;
+  appointmentTypeId?: string;
 };
 
 export function AppointmentEditor({
@@ -106,13 +110,21 @@ export function AppointmentEditor({
     defaultValues: {
       providerId: previous?.providerId ?? input.providerId ?? '',
       operatoryId: previous?.operatoryId ?? input.operatoryId ?? '',
-      appointmentTypeId: previous?.appointmentTypeId ?? '',
+      appointmentTypeId: previous?.appointmentTypeId ?? input.appointmentTypeId ?? '',
       localStart: previous ? dateTimeInput(previous.scheduledStart, options.timezone) : input.start,
       durationMinutes: previous
         ? (Date.parse(previous.scheduledEnd) - Date.parse(previous.scheduledStart)) / 60_000
         : (input.treatmentMinutes ?? 30),
+      examProviderId: previous?.exam?.providerId ?? '',
+      examOffsetMinutes: previous?.exam
+        ? (Date.parse(previous.exam.start) - Date.parse(previous.scheduledStart)) / 60_000
+        : 30,
+      examMinutes: previous?.exam
+        ? (Date.parse(previous.exam.end) - Date.parse(previous.exam.start)) / 60_000
+        : 10,
     },
   });
+  const watchedExam = useWatch({ control, name: 'examProviderId' });
   const [pickedInstant, setPickedInstant] = useState<string>();
   const [search, setSearch] = useState<SlotSearch | null>(null);
   const [watchedProvider, watchedOperatory, watchedType, watchedDuration, watchedStart] = useWatch({
@@ -233,6 +245,13 @@ export function AppointmentEditor({
 
     setValidation('');
     const { providerId, operatoryId, appointmentTypeId, durationMinutes } = values;
+    const exam = values.examProviderId
+      ? {
+          examProviderId: values.examProviderId,
+          examOffsetMinutes: Number(values.examOffsetMinutes),
+          examMinutes: Number(values.examMinutes),
+        }
+      : {};
     mutation.mutate({
       patientId,
       providerId,
@@ -241,6 +260,7 @@ export function AppointmentEditor({
       durationMinutes,
       treatmentItemIds: treatmentIds,
       scheduledStart,
+      ...exam,
     });
   }
 
@@ -357,6 +377,52 @@ export function AppointmentEditor({
             />
           </div>
         </div>
+        <fieldset className="schedule-fields exam-fields">
+          <legend>Doctor exam (optional)</legend>
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="schedule-exam-provider">Examining doctor</label>
+              <select id="schedule-exam-provider" {...register('examProviderId')}>
+                <option value="">No exam</option>
+                {options.providers
+                  .filter((item) => item.id !== watchedProvider)
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            {watchedExam && (
+              <>
+                <div className="field">
+                  <label htmlFor="schedule-exam-offset">Minutes into the visit</label>
+                  <input
+                    id="schedule-exam-offset"
+                    type="number"
+                    min={0}
+                    max={1440}
+                    {...register('examOffsetMinutes', { valueAsNumber: true })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="schedule-exam-minutes">Exam length (minutes)</label>
+                  <input
+                    id="schedule-exam-minutes"
+                    type="number"
+                    min={5}
+                    max={60}
+                    {...register('examMinutes', { valueAsNumber: true })}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+          <p className="muted">
+            The doctor is held only for the exam minutes, so they stay free for the rest of the
+            visit.
+          </p>
+        </fieldset>
         {!previous && selection && (
           <fieldset className="schedule-fields">
             <legend>Next available</legend>

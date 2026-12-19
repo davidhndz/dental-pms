@@ -55,6 +55,7 @@ public static class DemoSeed
         }
 
         await PracticeDemoSeed.ApplyAsync(database, clock, cancellationToken);
+        await RecallDemoSeed.ApplyTypesAsync(database, clock.GetUtcNow(), cancellationToken);
         if (seedSchedule)
         {
             await SchedulingDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
@@ -71,6 +72,7 @@ public static class DemoSeed
             await MaterialsDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await InsuranceDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await AccountDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
+            await RecallDemoSeed.ApplyPatientsAsync(database, clock.GetUtcNow(), cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);

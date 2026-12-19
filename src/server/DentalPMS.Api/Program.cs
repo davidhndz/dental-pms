@@ -214,6 +214,7 @@ api.MapFeeSchedules();
 api.MapProcedureSuggestions();
 api.MapPatientEndpoints();
 api.MapScheduling();
+api.MapScheduleBlocks();
 api.MapChartEndpoints();
 api.MapChartFlagEndpoints();
 api.MapVisitNoteEndpoints();

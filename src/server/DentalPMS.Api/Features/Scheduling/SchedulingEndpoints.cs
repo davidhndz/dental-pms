@@ -55,13 +55,14 @@ internal static class SchedulingEndpoints
         var operatories = await database.Operatories.AsNoTracking().Where(item => item.Active).OrderBy(item => item.Name)
             .Select(item => new ScheduleOption(item.Id, item.Name)).ToListAsync(cancellationToken);
         var types = await database.AppointmentTypes.AsNoTracking().Where(item => item.Active).OrderBy(item => item.Name)
-            .Select(item => new AppointmentTypeOption(item.Id, item.Name, item.DefaultDurationMinutes)).ToListAsync(cancellationToken);
+            .Select(item => new AppointmentTypeOption(item.Id, item.Name, item.DefaultDurationMinutes, item.Color)).ToListAsync(cancellationToken);
         var actor = ApiProblem.ActorId(context);
         Guid? clinicalProviderId = StaffRoles.IsTreating(context.User)
             ? await database.Providers.Where(item => item.StaffId == actor && item.Active && item.Staff.Active)
                 .Select(item => (Guid?)item.Id).SingleOrDefaultAsync(cancellationToken)
             : null;
-        return Results.Ok(new ScheduleOptions(timezone, today, practiceHours, providers, operatories, types, clinicalProviderId));
+        var goal = await database.Practice.Select(item => item.DailyProductionGoal).SingleAsync(cancellationToken);
+        return Results.Ok(new ScheduleOptions(timezone, today, practiceHours, providers, operatories, types, clinicalProviderId, goal));
     }
 
     private static async Task<IResult> ListAsync(
@@ -133,8 +134,38 @@ internal static class SchedulingEndpoints
     private static async Task<IResult> NextAvailableAsync(
         Guid patientId, Guid appointmentTypeId, HttpContext context, SlotFinder finder, CancellationToken cancellationToken,
         int? durationMinutes = null, Guid? providerId = null, Guid? operatoryId = null, string? from = null,
-        int days = 28, int limit = 5)
+        int days = 28, int limit = 5, string? weekdays = null, string? timeFrom = null, string? timeTo = null, int? perDay = null)
     {
+        // weekdays is a comma list of day numbers, 0 = Sunday; timeFrom/timeTo are practice-local HH:mm.
+        HashSet<DayOfWeek>? wanted = null;
+        if (!string.IsNullOrWhiteSpace(weekdays))
+        {
+            wanted = [];
+            foreach (var part in weekdays.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!int.TryParse(part, out var number) || number is < 0 or > 6)
+                    return ApiProblem.Invalid(context, "Choose days of the week as numbers from 0 (Sunday) to 6.");
+                wanted.Add((DayOfWeek)number);
+            }
+        }
+
+        TimeOnly? windowFrom = null, windowTo = null;
+        if (timeFrom is not null)
+        {
+            if (!TimeOnly.TryParse(timeFrom, System.Globalization.CultureInfo.InvariantCulture, out var parsedFrom))
+                return ApiProblem.Invalid(context, "Enter the earliest time as HH:mm.");
+            windowFrom = parsedFrom;
+        }
+
+        if (timeTo is not null)
+        {
+            if (!TimeOnly.TryParse(timeTo, System.Globalization.CultureInfo.InvariantCulture, out var parsedTo))
+                return ApiProblem.Invalid(context, "Enter the latest time as HH:mm.");
+            windowTo = parsedTo;
+        }
+
+        if (windowFrom >= windowTo) return ApiProblem.Invalid(context, "The earliest time must be before the latest time.");
+        if (perDay is < 1 or > 10) return ApiProblem.Invalid(context, "Show between 1 and 10 times per day.");
         DateTimeOffset? start = null;
         if (from is not null)
         {
@@ -146,13 +177,14 @@ internal static class SchedulingEndpoints
             start = parsed;
         }
 
-        if (durationMinutes is < 1 or > 1440 || days is < 1 or > 60 || limit is < 1 or > 10)
+        if (durationMinutes is < 1 or > 1440 || days is < 1 or > 60 || limit is < 1 or > 60)
         {
-            return ApiProblem.Invalid(context, "Enter a duration up to 1440 minutes, up to 60 days, and up to 10 results.");
+            return ApiProblem.Invalid(context, "Enter a duration up to 1440 minutes, up to 60 days, and up to 60 results.");
         }
 
         var result = await finder.FindAsync(new SlotSearch(
-            patientId, appointmentTypeId, durationMinutes, providerId, operatoryId, start, days, limit), cancellationToken);
+            patientId, appointmentTypeId, durationMinutes, providerId, operatoryId, start, days, limit, wanted, windowFrom,
+            windowTo, perDay), cancellationToken);
         return result is null
             ? ApiProblem.Invalid(context, "Select an active patient and appointment type.")
             : Results.Ok(result);

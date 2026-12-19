@@ -16,6 +16,7 @@ internal static class PracticeMapping
             entity.Property(practice => practice.Timezone).HasColumnName("timezone").HasMaxLength(100);
             entity.Property(practice => practice.Phone).HasColumnName("phone").HasMaxLength(40);
             entity.Property(practice => practice.Email).HasColumnName("email").HasMaxLength(254);
+            entity.Property(practice => practice.DailyProductionGoal).HasColumnName("daily_production_goal").HasPrecision(12, 2);
             entity.PrimitiveCollection(practice => practice.ChartFlags).HasColumnName("chart_flags")
                 .ElementType().HasConversion<string>();
             entity.MapVersion();
@@ -62,6 +63,7 @@ internal static class PracticeMapping
             entity.Property(type => type.Name).HasColumnName("name").HasMaxLength(200);
             entity.Property(type => type.DefaultDurationMinutes).HasColumnName("default_duration_minutes");
             entity.Property(type => type.Active).HasColumnName("active");
+            entity.Property(type => type.Color).HasColumnName("color").HasMaxLength(7);
             entity.MapVersion();
         });
     }

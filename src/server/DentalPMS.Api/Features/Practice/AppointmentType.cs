@@ -8,4 +8,6 @@ public sealed class AppointmentType : VersionedRecord
     public required string Name { get; set; }
     public int DefaultDurationMinutes { get; set; }
     public bool Active { get; set; } = true;
+    /// <summary>Calendar colour as #rrggbb; null uses the default.</summary>
+    public string? Color { get; set; }
 }

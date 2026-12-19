@@ -15,7 +15,10 @@ public sealed record AppointmentResponse(
     DateTimeOffset ScheduledEnd, AppointmentStatus Status, DateTimeOffset? ActualArrival, DateTimeOffset? ActualStart,
     DateTimeOffset? ActualEnd, DateTimeOffset? ActualCheckout, string? CancellationReason, Guid Version,
     IReadOnlyList<AppointmentTreatmentResponse> Treatments, ExamBlock? Exam = null, DateTimeOffset? ConfirmedAt = null,
-    string? ConfirmedVia = null);
+    string? ConfirmedVia = null, AppointmentFlags? Flags = null, decimal Production = 0);
+
+/// <summary>What the front desk should notice on the calendar card. Alerts count medical alerts and allergies.</summary>
+public sealed record AppointmentFlags(bool NewPatient, int Alerts, bool Owes, bool InsuranceProblem, bool IntakeWaiting);
 
 public sealed record ExamBlock(Guid ProviderId, string ProviderName, DateTimeOffset Start, DateTimeOffset End);
 
@@ -23,8 +26,8 @@ public sealed record AppointmentTreatmentResponse(Guid Id, string ProcedureName,
 
 public sealed record ScheduleOption(Guid Id, string Name);
 public sealed record ProviderOption(Guid Id, string Name, IReadOnlyList<WeeklyHours> Hours);
-public sealed record AppointmentTypeOption(Guid Id, string Name, int DefaultDurationMinutes);
+public sealed record AppointmentTypeOption(Guid Id, string Name, int DefaultDurationMinutes, string? Color = null);
 public sealed record ScheduleOptions(
     string Timezone, DateOnly Today, IReadOnlyList<WeeklyHours> PracticeHours, IReadOnlyList<ProviderOption> Providers,
     IReadOnlyList<ScheduleOption> Operatories, IReadOnlyList<AppointmentTypeOption> AppointmentTypes,
-    Guid? ClinicalProviderId);
+    Guid? ClinicalProviderId, decimal? DailyProductionGoal = null);

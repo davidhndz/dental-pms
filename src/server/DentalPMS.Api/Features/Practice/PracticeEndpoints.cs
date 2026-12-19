@@ -51,7 +51,7 @@ public static class PracticeEndpoints
         if (!FieldValues.Required(request.Name, 200) || !FieldValues.Required(request.Timezone, 100) ||
             !TimeZoneInfo.TryConvertIanaIdToWindowsId(request.Timezone.Trim(), out _) ||
             !TimeZoneInfo.TryFindSystemTimeZoneById(request.Timezone.Trim(), out _) ||
-            !FieldValues.Optional(request.Phone, 40) || !FieldValues.Email(request.Email) ||
+            !FieldValues.Optional(request.Phone, 40) || request.DailyProductionGoal is < 0 or > 10_000_000 || !FieldValues.Email(request.Email) ||
             !HoursValidation.ValidWeeklyHours(request.Hours))
         {
             return ApiProblem.Invalid(context, "Enter a valid practice name, IANA timezone, contact details and non-overlapping hours.");
@@ -98,6 +98,7 @@ public static class PracticeEndpoints
         practice.Name = request.Name.Trim();
         practice.Timezone = request.Timezone.Trim();
         practice.Phone = FieldValues.TrimmedOrNull(request.Phone);
+        practice.DailyProductionGoal = request.DailyProductionGoal is > 0 ? decimal.Round(request.DailyProductionGoal.Value, 2) : null;
         practice.Email = FieldValues.TrimmedOrNull(request.Email);
         practice.MarkChanged(ApiProblem.ActorId(context), now);
         database.PracticeHours.RemoveRange(await database.PracticeHours.ToListAsync(cancellationToken));
@@ -116,6 +117,7 @@ public static class PracticeEndpoints
 
     private static PracticeResponse ToResponse(PracticeProfile practice, IReadOnlyList<WeeklyHours> hours)
     {
-        return new PracticeResponse(practice.Name, practice.Timezone, practice.Phone, practice.Email, practice.Version, hours);
+        return new PracticeResponse(practice.Name, practice.Timezone, practice.Phone, practice.Email, practice.Version, hours,
+            practice.DailyProductionGoal);
     }
 }

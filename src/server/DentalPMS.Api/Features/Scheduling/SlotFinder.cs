@@ -60,11 +60,16 @@ internal sealed class SlotFinder(PmsDbContext database, TimeProvider clock)
         for (var offset = 0; offset <= search.Days && slots.Count < search.Limit; offset++)
         {
             var date = firstDay.AddDays(offset);
+            if (search.DaysOfWeek is { Count: > 0 } wanted && !wanted.Contains(date.DayOfWeek)) continue;
+            var today = 0;
             foreach (var interval in practiceHours.Where(item => item.DayOfWeek == date.DayOfWeek).OrderBy(item => item.LocalStart))
             {
+                var opening = interval.LocalStart.Hour * 60 + interval.LocalStart.Minute;
                 var closing = interval.LocalEnd.Hour * 60 + interval.LocalEnd.Minute;
-                for (var minute = interval.LocalStart.Hour * 60 + interval.LocalStart.Minute;
-                    minute + duration.TotalMinutes <= closing && slots.Count < search.Limit;
+                if (search.LocalFrom is { } from) opening = Math.Max(opening, from.Hour * 60 + from.Minute);
+                if (search.LocalTo is { } to) closing = Math.Min(closing, to.Hour * 60 + to.Minute);
+                for (var minute = opening;
+                    minute + duration.TotalMinutes <= closing && slots.Count < search.Limit && today < (search.PerDay ?? int.MaxValue);
                     minute += StepMinutes)
                 {
                     var time = TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(minute));
@@ -72,6 +77,7 @@ internal sealed class SlotFinder(PmsDbContext database, TimeProvider clock)
                     if (slot is not null)
                     {
                         slots.Add(slot);
+                        today++;
                     }
                 }
             }
@@ -131,9 +137,14 @@ internal sealed class SlotFinder(PmsDbContext database, TimeProvider clock)
     private sealed record Interval(Guid ResourceId, DateTimeOffset Start, DateTimeOffset End);
 }
 
+/// <summary>
+/// What to look for. DaysOfWeek (empty = any day), LocalFrom/LocalTo (practice-local time window the visit must fit in)
+/// and PerDay (most results per date, so one open afternoon doesn't fill the list) narrow the search.
+/// </summary>
 internal sealed record SlotSearch(
     Guid PatientId, Guid AppointmentTypeId, int? DurationMinutes, Guid? ProviderId, Guid? OperatoryId,
-    DateTimeOffset? From, int Days, int Limit);
+    DateTimeOffset? From, int Days, int Limit, IReadOnlySet<DayOfWeek>? DaysOfWeek = null, TimeOnly? LocalFrom = null,
+    TimeOnly? LocalTo = null, int? PerDay = null);
 
 public sealed record SuggestedSlot(
     DateTimeOffset Start, DateTimeOffset End, Guid ProviderId, string ProviderName, Guid OperatoryId, string OperatoryName);

@@ -187,7 +187,7 @@ internal static class PracticeDirectory
     public static async Task<IResult> ListAppointmentTypesAsync(PmsDbContext database, CancellationToken cancellationToken)
     {
         return Results.Ok(await database.AppointmentTypes.AsNoTracking().OrderBy(type => type.Name).Take(100)
-            .Select(type => new AppointmentTypeResponse(type.Id, type.Name, type.DefaultDurationMinutes, type.Active, type.Version))
+            .Select(type => new AppointmentTypeResponse(type.Id, type.Name, type.DefaultDurationMinutes, type.Active, type.Version, type.Color))
             .ToListAsync(cancellationToken));
     }
 
@@ -212,6 +212,11 @@ internal static class PracticeDirectory
         if (!FieldValues.Required(request.Name, 200) || request.DefaultDurationMinutes is < 1 or > 1440)
         {
             return ApiProblem.Invalid(context, "Enter an appointment type name and a duration between 1 and 1,440 minutes.");
+        }
+
+        if (request.Color is { Length: > 0 } color && !System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9a-fA-F]{6}$"))
+        {
+            return ApiProblem.Invalid(context, "Choose a colour as #rrggbb.");
         }
 
         var actorId = ApiProblem.ActorId(context);
@@ -241,8 +246,9 @@ internal static class PracticeDirectory
         type.Name = request.Name.Trim();
         type.DefaultDurationMinutes = request.DefaultDurationMinutes;
         type.Active = request.Active;
+        type.Color = string.IsNullOrEmpty(request.Color) ? null : request.Color.ToLowerInvariant();
         await database.SaveChangesAsync(cancellationToken);
-        var response = new AppointmentTypeResponse(type.Id, type.Name, type.DefaultDurationMinutes, type.Active, type.Version);
+        var response = new AppointmentTypeResponse(type.Id, type.Name, type.DefaultDurationMinutes, type.Active, type.Version, type.Color);
         return id is null ? Results.Created($"/api/v1/appointment-types/{type.Id}", response) : Results.Ok(response);
     }
 

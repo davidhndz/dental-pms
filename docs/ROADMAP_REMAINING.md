@@ -12,7 +12,18 @@
 - **Paused here** for a code review and UI overhaul (navigation, page consolidation, calendar) before carrying on with S39.
 - Nothing is pushed.
 
-## Phase 2: finishing the core PMS
+## UI overhaul in progress (branch `sprint/ux-overhaul`)
+
+Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838-caa3-4911-8888-cd4e73009d7d.md` (copied summary below).
+
+- [x] Code review fixes (`8e65b75`)
+- [x] Left sidebar, Today, Billing hub, audit log in Settings (`b8d5a56`)
+- [x] Calendar server: appointment-type colours, daily production goal, card flags and production, blocked time (`/schedule/blocks`), Find a time weekday/time/per-day filters, migration `AppointmentTypeColorAndGoal`
+- [ ] Calendar client: one-row toolbar, side panel with mini month, To book (accepted treatment, recall) and Find a time, colours and flags on cards, production per column and vs goal, block time
+- [ ] Settings fields for type colour and daily goal
+- [ ] Visual tidy-up, browser tests updated for the new nav, full test run, demo check
+
+
 
 | Sprint | What it covers | Needs approval |
 | --- | --- | --- |

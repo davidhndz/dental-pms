@@ -73,9 +73,10 @@ internal static class PracticeDemoSeed
 
     private static void AddCatalog(PmsDbContext database, DateTimeOffset now)
     {
-        (string Code, string Name, int Minutes)[] appointmentTypes =
+        (string Code, string Name, int Minutes, string Color)[] appointmentTypes =
         [
-            ("EXAM", "Exam", 30), ("HYG", "Hygiene", 45), ("TREAT", "Treatment", 60), ("FIT", "Appliance fit", 30)
+            ("EXAM", "Exam", 30, "#9cc3e6"), ("HYG", "Hygiene", 45, "#a6d9bd"), ("TREAT", "Treatment", 60, "#f2c48d"),
+            ("FIT", "Appliance fit", 30, "#cdb4e6")
         ];
         foreach (var (entry, index) in appointmentTypes.Select((entry, index) => (entry, index + 1)))
         {
@@ -83,7 +84,8 @@ internal static class PracticeDemoSeed
             {
                 Id = DemoSeed.DemoId(9, index),
                 Name = entry.Name,
-                DefaultDurationMinutes = entry.Minutes
+                DefaultDurationMinutes = entry.Minutes,
+                Color = entry.Color
             };
             type.Initialize(null, now);
             database.AppointmentTypes.Add(type);

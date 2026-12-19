@@ -14,6 +14,7 @@ internal static class SchedulingDemoSeed
         }
 
         var practice = await database.Practice.SingleAsync(cancellationToken);
+        practice.DailyProductionGoal ??= 4500m;
         var zone = TimeZoneInfo.FindSystemTimeZoneById(practice.Timezone);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
         var hours = await database.PracticeHours.Select(item => new WeeklyHours(item.DayOfWeek, item.LocalStart, item.LocalEnd))

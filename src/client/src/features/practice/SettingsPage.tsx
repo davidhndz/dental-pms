@@ -3,6 +3,7 @@ import { ApplianceSettings } from './ApplianceSettings';
 import { ChartSettings } from './ChartSettings';
 import { DirectorySettings } from './DirectorySettings';
 import { FeeScheduleSettings } from './FeeScheduleSettings';
+import { InsuranceSettings } from '../insurance/InsuranceSettings';
 import { PracticeSettings } from './PracticeSettings';
 import type { Directory } from './practice-api';
 
@@ -14,14 +15,15 @@ const sections = [
   ['appointment-types', 'Appointment types'],
   ['procedures', 'Procedures'],
   ['fees', 'Fee schedules'],
+  ['insurance', 'Insurance'],
   ['chart', 'Chart'],
   ['appliances', 'Appliances'],
 ] as const;
 
 export function SettingsPage() {
-  const [section, setSection] = useState<'practice' | 'appliances' | 'chart' | 'fees' | Directory>(
-    'practice',
-  );
+  const [section, setSection] = useState<
+    'practice' | 'appliances' | 'chart' | 'fees' | 'insurance' | Directory
+  >('practice');
 
   return (
     <main className="workspace-content">
@@ -46,6 +48,8 @@ export function SettingsPage() {
         <ChartSettings />
       ) : section === 'fees' ? (
         <FeeScheduleSettings />
+      ) : section === 'insurance' ? (
+        <InsuranceSettings />
       ) : (
         <DirectorySettings key={section} directory={section} />
       )}

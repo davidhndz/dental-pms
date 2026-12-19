@@ -118,3 +118,12 @@
 - A fee schedule replaces the office fee for the patients assigned to it; a procedure left off the schedule keeps the office fee. The patient's fee is taken when treatment is proposed (`quoted_fee`) and when unplanned work is completed, as before. The demo has one synthetic in-network schedule at about 80% of office fees; no real insurer's fees are used.
 - Suggested procedures are plain rules from the flagged condition and surface count (decay on one or two surfaces: a filling first; three or more: a crown first; wear: a night guard). They only order the catalog for one tap; the doctor still chooses, and nothing is proposed without the doctor's tap.
 - Benefit categories now come only from CDT ranges, with occlusal guards (D9944, D9945) treated as major work. In-house codes are not covered.
+
+## S30 insurance data model
+
+- Insurance is three records: a **carrier** (with the payer ID a clearinghouse needs), a **plan** that holds the coverage rules (annual maximum, deductible, preventive/basic/major percentages, frequency limits and optional contracted fees), and a patient's **coverage** (primary or secondary, subscriber, member ID, and what has been used this benefit year). Many patients share one plan, so its rules are typed once.
+- This replaces the per-patient demo benefits table. The migration turns each distinct set of old demo values into a plan under a "Demo benefits" carrier and gives each patient primary coverage on it, then drops the old table. The patient's old free-text carrier and member fields stay in the database but are no longer shown or edited.
+- Adding coverage at a rank replaces the coverage that held it; the old row is kept with an end date. Ending the primary moves a current secondary up to primary.
+- Estimates are plain code. A secondary plan pays what it would have paid alone, up to what the primary left (standard coordination of benefits). A plan's items are estimated in order, so earlier items use up the deductible and annual maximum for later ones. Frequency limits count completed procedures in the window plus earlier items in the same estimate.
+- A patient's own fee schedule wins; otherwise their primary plan's contracted fees apply; otherwise office fees. The fee is fixed when treatment is proposed, so ending insurance later changes who pays, not the fee.
+- Front desk and administrators change insurance; everyone who sees the patient can read it. The demo carriers and employers are made up.

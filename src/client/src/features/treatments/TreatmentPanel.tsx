@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usd } from '../billing/ledger-api';
+import { insuranceKeys, loadEstimates, type TreatmentEstimates } from '../insurance/insurance-api';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { applicableSurfaces } from '../clinical/chart-api';
@@ -43,6 +44,11 @@ export function TreatmentPanel({
     queryKey: treatmentKeys.plans(patientId),
     queryFn: ({ signal }) => listPlans(patientId, signal),
   });
+  const estimates = useQuery({
+    queryKey: insuranceKeys.estimates(patientId),
+    queryFn: ({ signal }) => loadEstimates(patientId, signal),
+  });
+  const estimateFor = new Map(estimates.data?.items.map((row) => [row.treatmentItemId, row]));
   const create = useMutation({
     mutationFn: (name: string) => createPlan(patientId, name),
     onSuccess: async (plan) => {
@@ -132,6 +138,27 @@ export function TreatmentPanel({
           />
         )}
         {!records.length && <p className="muted">No treatment plans recorded.</p>}
+        {estimates.data && estimates.data.items.length > 0 && (
+          <aside className="estimate-summary" aria-label="Open treatment estimate">
+            <div>
+              <span className="muted">Open treatment</span>
+              <strong>{usd(estimates.data.totalFee)}</strong>
+            </div>
+            <div>
+              <span className="muted">Insurance (estimate)</span>
+              <strong>{usd(estimates.data.totalInsurance)}</strong>
+            </div>
+            <div>
+              <span className="muted">Patient (estimate)</span>
+              <strong>{usd(estimates.data.totalPatient)}</strong>
+            </div>
+            <p className="muted">
+              {estimates.data.hasCoverage
+                ? `From ${estimates.data.planLabel ?? 'the plan on file'}. Estimates, not a guarantee of benefits.`
+                : 'No insurance on file, so the patient pays the full fee.'}
+            </p>
+          </aside>
+        )}
         {records.map((plan) => (
           <section className="treatment-plan" key={plan.id}>
             <h3>{plan.name}</h3>
@@ -140,7 +167,13 @@ export function TreatmentPanel({
             ) : (
               <ul className="record-list">
                 {plan.items.map((item) => (
-                  <TreatmentRow key={item.id} item={item} patientId={patientId} active={active} />
+                  <TreatmentRow
+                    key={item.id}
+                    item={item}
+                    patientId={patientId}
+                    active={active}
+                    estimate={estimateFor.get(item.id)}
+                  />
                 ))}
               </ul>
             )}
@@ -292,8 +325,10 @@ function TreatmentRow({
   item,
   patientId,
   active,
+  estimate,
 }: {
   item: TreatmentItem;
+  estimate?: TreatmentEstimates['items'][number];
   patientId: string;
   active: boolean;
 }) {
@@ -328,6 +363,21 @@ function TreatmentRow({
         {item.toothNumber ? ` · Tooth ${toothLabel(item.toothNumber)}` : ''}
         {item.surfaces.length ? ` · ${item.surfaces.join(', ')}` : ''}
       </p>
+      {estimate && (
+        <p
+          className="record-reference estimate-line"
+          title={estimate.lines
+            .map((line) => `${line.label}: ${usd(line.amount.toFixed(2))}`)
+            .join('\n')}
+        >
+          Insurance {usd(estimate.insurancePays)}
+          {estimate.secondaryPays !== '0.00' ? ` (secondary ${usd(estimate.secondaryPays)})` : ''} ·
+          Patient {usd(estimate.patientPays)}
+          {estimate.lines.some((line) => line.label.includes('limit reached')) && (
+            <span className="status-warning"> · Frequency limit reached</span>
+          )}
+        </p>
+      )}
       {canOrder && !ordering && (
         <button className="primary-button" type="button" onClick={() => setOrdering(true)}>
           Order appliance

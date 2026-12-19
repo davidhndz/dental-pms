@@ -2937,3 +2937,91 @@ td {
 .fee-table input {
   width: 7rem;
 }
+
+/* Insurance */
+.insurance-panel {
+  margin-bottom: 1rem;
+}
+
+.coverage-cards {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.coverage-card {
+  padding: 0.85rem 1rem;
+  border: 1px solid #d6e2dc;
+  border-radius: 12px;
+  background: #fbfdfc;
+}
+
+.coverage-rank {
+  display: inline-block;
+  margin-right: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: #e7efeb;
+  color: #174b41;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.detail-grid.compact {
+  margin-top: 0.5rem;
+  gap: 0.5rem 1.5rem;
+}
+
+.estimate-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  align-items: baseline;
+  margin: 0.75rem 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: #eef7f3;
+}
+
+.estimate-summary div {
+  display: grid;
+}
+
+.estimate-summary p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.estimate-line {
+  color: #174b41;
+}
+
+.status-warning {
+  color: #9a5b00;
+  font-weight: 600;
+}
+
+.limit-rows {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.limit-rows legend {
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.limit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.limit-row input[type='number'] {
+  width: 4.5rem;
+}

@@ -15,6 +15,7 @@ import {
   usePatientAppointments,
 } from '../scheduling/PatientAppointments';
 import { getScheduleOptions } from '../scheduling/schedule-api';
+import { InsurancePanel } from '../insurance/InsurancePanel';
 import { FeeScheduleField } from './FeeScheduleField';
 import { MedicalHistoryPanel } from './MedicalHistoryPanel';
 import { PatientForm } from './PatientForm';
@@ -108,8 +109,6 @@ function PatientOverview({ patient }: { patient: Patient }) {
     ['Phone', patient.phone],
     ['Email', patient.email],
     ['Responsible party', patient.responsibleParty],
-    ['Insurance carrier', patient.insuranceCarrier],
-    ['Insurance member reference', patient.insuranceMemberReference],
   ];
   const clinical = !!schedule.data?.clinicalProviderId;
 
@@ -267,6 +266,8 @@ function PatientOverview({ patient }: { patient: Patient }) {
               </div>
             ))}
           </dl>
+          <hr className="profile-divider" />
+          <InsurancePanel patientId={patient.id} editable={billing && patient.active} />
           <FeeScheduleField patient={patient} editable={billing && patient.active} />
           {patient.active &&
             (confirming ? (

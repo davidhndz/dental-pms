@@ -147,6 +147,7 @@ export function treatmentBookingLink(
 export async function invalidateTreatment(client: QueryClient, patientId: string) {
   await Promise.all([
     client.invalidateQueries({ queryKey: treatmentKeys.plans(patientId) }),
+    client.invalidateQueries({ queryKey: ['treatment-estimates', patientId] }),
     client.invalidateQueries({ queryKey: treatmentKeys.worklist }),
     client.invalidateQueries({ queryKey: ['chart', patientId] }),
     client.invalidateQueries({ queryKey: ['appointments'] }),

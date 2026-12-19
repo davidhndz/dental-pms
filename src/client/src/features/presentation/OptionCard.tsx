@@ -24,7 +24,7 @@ export function OptionSummary({ option }: { option: CaseOption }) {
   );
 }
 
-/** A patient-facing choice: what you get, when, and what it costs after the demo benefits estimate. */
+/** A patient-facing choice: what you get, when, and what it costs after the insurance estimate. */
 export function OptionCard({
   option,
   selected,

@@ -419,91 +419,6 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("DentalPMS.Api.Features.Billing.PatientBenefitPlan", b =>
-                {
-                    b.Property<Guid>("PatientId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("patient_id");
-
-                    b.Property<decimal>("AnnualMaximum")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("numeric(10,2)")
-                        .HasColumnName("annual_maximum");
-
-                    b.Property<int>("BasicPercent")
-                        .HasColumnType("integer")
-                        .HasColumnName("basic_percent");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-                    b.Property<Guid?>("CreatedById")
-                        .HasColumnType("uuid")
-                        .HasColumnName("created_by_id");
-
-                    b.Property<decimal>("Deductible")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("numeric(10,2)")
-                        .HasColumnName("deductible");
-
-                    b.Property<decimal>("DeductibleMet")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("numeric(10,2)")
-                        .HasColumnName("deductible_met");
-
-                    b.Property<string>("Label")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
-                        .HasColumnName("label");
-
-                    b.Property<int>("MajorPercent")
-                        .HasColumnType("integer")
-                        .HasColumnName("major_percent");
-
-                    b.Property<int>("PreventivePercent")
-                        .HasColumnType("integer")
-                        .HasColumnName("preventive_percent");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at")
-                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-                    b.Property<Guid?>("UpdatedById")
-                        .HasColumnType("uuid")
-                        .HasColumnName("updated_by_id");
-
-                    b.Property<decimal>("UsedThisYear")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("numeric(10,2)")
-                        .HasColumnName("used_this_year");
-
-                    b.Property<Guid>("Version")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("version")
-                        .HasDefaultValueSql("gen_random_uuid()");
-
-                    b.HasKey("PatientId");
-
-                    b.HasIndex("CreatedById");
-
-                    b.HasIndex("UpdatedById");
-
-                    b.ToTable("patient_benefit_plan", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_benefit_amounts", "annual_maximum >= 0 AND used_this_year >= 0 AND deductible >= 0 AND deductible_met >= 0");
-
-                            t.HasCheckConstraint("ck_benefit_percent", "preventive_percent BETWEEN 0 AND 100 AND basic_percent BETWEEN 0 AND 100 AND major_percent BETWEEN 0 AND 100");
-                        });
-                });
-
             modelBuilder.Entity("DentalPMS.Api.Features.Clinical.ToothExamination", b =>
                 {
                     b.Property<Guid>("Id")
@@ -873,6 +788,279 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("scan_marker", null, t =>
                         {
                             t.HasCheckConstraint("ck_scan_marker_tooth", "tooth_number BETWEEN 1 AND 32 OR tooth_number BETWEEN 101 AND 120");
+                        });
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Insurance.InsuranceCarrier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("PayerId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("payer_id");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_id");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("version")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ux_insurance_carrier_name");
+
+                    b.HasIndex("UpdatedById");
+
+                    b.ToTable("insurance_carrier", (string)null);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Insurance.InsurancePlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean")
+                        .HasColumnName("active");
+
+                    b.Property<decimal>("AnnualMaximum")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("annual_maximum");
+
+                    b.Property<int>("BasicPercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("basic_percent");
+
+                    b.Property<Guid>("CarrierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("carrier_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<decimal>("Deductible")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("deductible");
+
+                    b.Property<Guid?>("FeeScheduleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fee_schedule_id");
+
+                    b.Property<string>("GroupNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("group_number");
+
+                    b.Property<int>("MajorPercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("major_percent");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("PreventivePercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("preventive_percent");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_id");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("version")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("FeeScheduleId");
+
+                    b.HasIndex("UpdatedById");
+
+                    b.HasIndex("CarrierId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ux_insurance_plan_name");
+
+                    b.ToTable("insurance_plan", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_insurance_plan_amounts", "annual_maximum >= 0 AND deductible >= 0");
+
+                            t.HasCheckConstraint("ck_insurance_plan_percent", "preventive_percent BETWEEN 0 AND 100 AND basic_percent BETWEEN 0 AND 100 AND major_percent BETWEEN 0 AND 100");
+                        });
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Insurance.PatientCoverage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<decimal>("DeductibleMet")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("deductible_met");
+
+                    b.Property<DateOnly?>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<string>("MemberId")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("member_id");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("patient_id");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_id");
+
+                    b.Property<string>("Rank")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("rank");
+
+                    b.Property<string>("Relationship")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("relationship");
+
+                    b.Property<DateOnly?>("SubscriberBirthDate")
+                        .HasColumnType("date")
+                        .HasColumnName("subscriber_birth_date");
+
+                    b.Property<string>("SubscriberName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("subscriber_name");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_id");
+
+                    b.Property<decimal>("UsedThisYear")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)")
+                        .HasColumnName("used_this_year");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("version")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("PlanId");
+
+                    b.HasIndex("UpdatedById");
+
+                    b.HasIndex("PatientId", "Rank")
+                        .IsUnique()
+                        .HasDatabaseName("ux_patient_coverage_current_rank")
+                        .HasFilter("ended_at IS NULL");
+
+                    b.ToTable("patient_coverage", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_patient_coverage_amounts", "used_this_year >= 0 AND deductible_met >= 0");
                         });
                 });
 
@@ -3177,25 +3365,6 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.Navigation("RecordedBy");
                 });
 
-            modelBuilder.Entity("DentalPMS.Api.Features.Billing.PatientBenefitPlan", b =>
-                {
-                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
-                        .WithMany()
-                        .HasForeignKey("CreatedById")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.HasOne("DentalPMS.Api.Features.Patients.Patient", null)
-                        .WithOne()
-                        .HasForeignKey("DentalPMS.Api.Features.Billing.PatientBenefitPlan", "PatientId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
-                        .WithMany()
-                        .HasForeignKey("UpdatedById")
-                        .OnDelete(DeleteBehavior.Restrict);
-                });
-
             modelBuilder.Entity("DentalPMS.Api.Features.Clinical.ToothExamination", b =>
                 {
                     b.HasOne("DentalPMS.Api.Features.Patients.Patient", null)
@@ -3303,6 +3472,107 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ScanId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Insurance.InsuranceCarrier", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Insurance.InsurancePlan", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Insurance.InsuranceCarrier", "Carrier")
+                        .WithMany()
+                        .HasForeignKey("CarrierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Treatments.FeeSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("FeeScheduleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsMany("DentalPMS.Api.Features.Insurance.FrequencyLimit", "Limits", b1 =>
+                        {
+                            b1.Property<Guid>("InsurancePlanId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("Codes")
+                                .IsRequired()
+                                .HasJsonPropertyName("codes");
+
+                            b1.Property<int>("Count")
+                                .HasJsonPropertyName("count");
+
+                            b1.Property<string>("Label")
+                                .IsRequired()
+                                .HasJsonPropertyName("label");
+
+                            b1.Property<int>("Months")
+                                .HasJsonPropertyName("months");
+
+                            b1.HasKey("InsurancePlanId", "__synthesizedOrdinal");
+
+                            b1.ToTable("insurance_plan");
+
+                            b1
+                                .ToJson("frequency_limits")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("InsurancePlanId");
+                        });
+
+                    b.Navigation("Carrier");
+
+                    b.Navigation("Limits");
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Insurance.PatientCoverage", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Patients.Patient", null)
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalPMS.Api.Features.Insurance.InsurancePlan", "Plan")
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentalPMS.Api.Features.Auth.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Plan");
                 });
 
             modelBuilder.Entity("DentalPMS.Api.Features.Manufacturing.FabricationRequirement", b =>

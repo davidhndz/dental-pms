@@ -57,8 +57,12 @@ internal static class FeeLookup
     public static async Task<Func<ProcedureCatalogItem, decimal>> ForPatientAsync(
         PmsDbContext database, Guid patientId, CancellationToken token)
     {
+        // The patient's own schedule wins; otherwise their primary insurance plan's contracted fees.
         var scheduleId = await database.Patients.Where(patient => patient.Id == patientId)
-            .Select(patient => patient.FeeScheduleId).SingleOrDefaultAsync(token);
+            .Select(patient => patient.FeeScheduleId).SingleOrDefaultAsync(token) ??
+            await database.PatientCoverages.Where(item => item.PatientId == patientId && item.EndedAt == null &&
+                    item.Rank == Insurance.CoverageRank.Primary && item.Plan.Active)
+                .Select(item => item.Plan.FeeScheduleId).SingleOrDefaultAsync(token);
         if (scheduleId is null) return procedure => procedure.Fee;
         var fees = await database.FeeScheduleEntries.AsNoTracking()
             .Where(entry => entry.ScheduleId == scheduleId && database.FeeSchedules.Any(schedule => schedule.Id == entry.ScheduleId && schedule.Active))

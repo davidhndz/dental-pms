@@ -18,8 +18,6 @@ const fields = [
   { name: 'phone', label: 'Phone', type: 'tel' },
   { name: 'email', label: 'Email', type: 'email' },
   { name: 'responsibleParty', label: 'Responsible party', type: 'text' },
-  { name: 'insuranceCarrier', label: 'Insurance carrier', type: 'text' },
-  { name: 'insuranceMemberReference', label: 'Insurance member reference', type: 'text' },
 ] as const;
 
 export function PatientForm({ patient }: { patient?: Patient }) {

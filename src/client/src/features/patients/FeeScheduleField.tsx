@@ -31,7 +31,7 @@ export function FeeScheduleField({ patient, editable }: { patient: Patient; edit
           disabled={assign.isPending || !schedules.data}
           onChange={(event) => assign.mutate(event.target.value || null)}
         >
-          <option value="">Office fees</option>
+          <option value="">Insurance plan's fees, or office fees</option>
           {schedules.data
             ?.filter((item) => item.active || item.id === current)
             .map((item) => (
@@ -41,7 +41,9 @@ export function FeeScheduleField({ patient, editable }: { patient: Patient; edit
             ))}
         </select>
       ) : (
-        <p id="patient-fee-schedule">{current ? (name ?? '…') : 'Office fees'}</p>
+        <p id="patient-fee-schedule">
+          {current ? (name ?? '…') : "Insurance plan's fees, or office fees"}
+        </p>
       )}
       {assign.isError && (
         <p className="error" role="alert">

@@ -352,3 +352,15 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 | Exact codes | Composite and amalgam codes follow the tooth and surface count. The chosen code is stored on each treatment item and completed procedure, shown in the treatment list, and starts the ledger charge description. |
 | Fee schedules | **Settings → Fee schedules** edits named schedules with a fee per procedure (blank keeps the office fee). Front desk and administrators choose a patient's schedule on the patient overview. Proposals, completions, the note form and the chairside presentation all quote the patient's fee. Two showcase patients are on the demo in-network schedule. |
 | Suggestions | Flagging a condition on a tooth note lists the usual procedures with the exact code, the patient's fee and the reason, so proposing treatment is one tap. Decay on the occlusal surface of tooth 19 suggests D2391 first. |
+
+## S30 — Insurance data model
+
+**Status** Complete locally on `sprint/s30-insurance`. Adds one migration (`InsuranceCoverage`), which carries the old demo benefits over and drops their table.
+
+| Area | Change |
+| --- | --- |
+| Carriers and plans | **Settings → Insurance** edits carriers (name, payer ID, phone) and plans (group number, annual maximum, deductible, coverage by category, contracted fee schedule, frequency limits such as two cleanings per 12 months). |
+| Patient coverage | The patient overview has an **Insurance** section with primary and secondary cards: member ID, subscriber, maximum and deductible left, coverage and limits. Front desk can add, edit, replace or end coverage. The old free-text insurance fields are gone from the patient form. |
+| Estimates | The treatment plan shows insurance and patient estimates per item and in total, including secondary payments and frequency-limit exclusions. The chairside presentation uses the same estimates. |
+| Fees | A primary plan's contracted fee schedule sets the patient's fees unless the patient has their own schedule. |
+| Demo data | Three made-up carriers and plans. Most patients have primary coverage, some also have a spouse's plan as secondary, and a few have none. |

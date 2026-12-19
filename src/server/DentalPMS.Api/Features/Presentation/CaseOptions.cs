@@ -1,6 +1,7 @@
 using System.Globalization;
 using DentalPMS.Api.Features.Appliances;
 using DentalPMS.Api.Features.Billing;
+using DentalPMS.Api.Features.Insurance;
 using DentalPMS.Api.Features.Imaging;
 using DentalPMS.Api.Features.Treatments;
 using DentalPMS.Api.Infrastructure.Persistence;
@@ -42,15 +43,16 @@ internal sealed class CaseOptionBuilder(
         var findings = await database.ToothFindings.AsNoTracking().Where(item => item.PatientId == patientId)
             .Select(item => new ScanMarkerEndpoints.FindingRow(item.Id, item.SupersedesId, item.ToothNumber, item.Condition,
                 item.Surfaces, item.Note, item.Resolved)).ToListAsync(token);
-        var benefits = await database.BenefitPlans.AsNoTracking().SingleOrDefaultAsync(item => item.PatientId == patientId, token);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(await database.Practice.Select(item => item.Timezone).SingleAsync(token));
         var now = clock.GetUtcNow();
+        // Items are estimated in order, so earlier ones use up the deductible and annual maximum for later ones.
+        var benefits = await BenefitLedger.ForPatientAsync(database, patientId, now, token);
 
         var built = new List<PresentedItem>();
         foreach (var (item, index) in itemIds.Select(id => items.Single(row => row.Id == id)).Select((item, index) => (item, index)))
         {
             var code = item.ProcedureCode.Length > 0 ? item.ProcedureCode : codes.GetValueOrDefault(item.CatalogId, "");
-            var estimate = BenefitEstimator.Estimate(item.QuotedFee, BenefitCategories.For(code), benefits);
+            var estimate = benefits.Next(item.QuotedFee, code);
             var payments = PaymentPlans.For(estimate.PatientPays);
             var finding = item.FindingId is Guid findingId ? ScanMarkerEndpoints.Latest(findingId, findings) : null;
             var options = new List<CaseOption>();

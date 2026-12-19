@@ -231,7 +231,10 @@ function PresentationBody({ presentation }: { presentation: Presentation }) {
             {presentation.content.caveats.map((caveat) => (
               <li key={caveat}>{caveat}</li>
             ))}
-            <li>Estimate only, not a guarantee of benefits. These demo benefits are synthetic.</li>
+            <li>
+              Estimate only, not a guarantee of benefits. It uses the insurance plan on file; the
+              carrier decides what it pays.
+            </li>
           </ul>
         </section>
         {presentation.status === 'Accepted' ? (

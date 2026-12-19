@@ -368,15 +368,8 @@ public sealed class ChairsidePresentationTests(PmsTestHost host) : IClassFixture
 
     // ---- Helpers ----------------------------------------------------------------------------------------------------
 
-    private static PatientBenefitPlan Plan(decimal maximum, decimal used, decimal deductible, decimal met) => new()
-    {
-        PatientId = Guid.NewGuid(),
-        Label = "Demo benefits",
-        AnnualMaximum = maximum,
-        UsedThisYear = used,
-        Deductible = deductible,
-        DeductibleMet = met
-    };
+    private static CoverageTerms Plan(decimal maximum, decimal used, decimal deductible, decimal met) =>
+        new("Demo plan", maximum, used, deductible, met, 100, 80, 50);
 
     private static object Marker(Guid finding) => new { findingId = finding, point = new[] { 1.5, -2.0, 3.25 }, normal = new[] { 0.0, 0.0, 1.0 } };
 

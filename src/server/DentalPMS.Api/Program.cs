@@ -2,6 +2,7 @@ using DentalPMS.Api.Features.Appliances;
 using System.Text.Json.Serialization;
 using DentalPMS.Api.Features.Auth;
 using DentalPMS.Api.Features.Billing;
+using DentalPMS.Api.Features.Insurance;
 using DentalPMS.Api.Features.Clinical;
 using DentalPMS.Api.Features.Dashboard;
 using DentalPMS.Api.Features.Manufacturing;
@@ -212,7 +213,7 @@ api.MapEconomicsEndpoints();
 api.MapNotificationEndpoints();
 api.MapScheduleFlowEndpoints();
 api.MapScanMarkerEndpoints();
-api.MapBenefitEndpoints();
+api.MapInsuranceEndpoints();
 api.MapPresentationEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();

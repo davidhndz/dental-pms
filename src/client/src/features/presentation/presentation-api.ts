@@ -12,6 +12,8 @@ const estimate = z.object({
   hasPlan: z.boolean(),
   planLabel: z.string(),
   lines: z.array(z.object({ label: z.string(), amount: z.number() })),
+  secondaryPays: z.number().optional(),
+  secondaryLabel: z.string().nullable().optional(),
 });
 const payment = z.object({
   months: z.number(),

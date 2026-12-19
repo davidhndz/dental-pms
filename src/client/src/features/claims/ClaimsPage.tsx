@@ -97,10 +97,10 @@ export function ClaimsPage() {
 
   const rows = (claims.data?.claims ?? []).filter((item) => tab === 'All' || item.status === tab);
   return (
-    <main className="workspace-content">
+    <div className="claims-desk">
       <div className="page-heading">
         <div>
-          <h1>Claims</h1>
+          <h2>Claims</h2>
           <p className="muted">
             Claims queue themselves when insured work is completed. {claims.data?.clearinghouse}
           </p>
@@ -220,7 +220,7 @@ export function ClaimsPage() {
           />
         ))}
       </div>
-    </main>
+    </div>
   );
 }
 

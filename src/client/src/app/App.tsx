@@ -8,19 +8,9 @@ import { PatientListPage } from '../features/patients/PatientListPage';
 import { SettingsPage } from '../features/practice/SettingsPage';
 import { StaffShell } from './StaffShell';
 
-const DashboardPage = lazy(() =>
-  import('../features/dashboard/DashboardPage').then((module) => ({
-    default: module.DashboardPage,
-  })),
-);
 const SchedulePage = lazy(() =>
   import('../features/scheduling/SchedulePage').then((module) => ({
     default: module.SchedulePage,
-  })),
-);
-const TreatmentWorklistPage = lazy(() =>
-  import('../features/treatments/TreatmentWorklistPage').then((module) => ({
-    default: module.TreatmentWorklistPage,
   })),
 );
 const PatientProfilePage = lazy(() =>
@@ -32,17 +22,14 @@ const PatientProfilePage = lazy(() =>
 const CheckoutPage = lazy(() =>
   import('../features/billing/CheckoutPage').then((module) => ({ default: module.CheckoutPage })),
 );
-const RecallPage = lazy(() =>
-  import('../features/recall/RecallPage').then((module) => ({ default: module.RecallPage })),
-);
 const VisitPage = lazy(() =>
   import('../features/intake/VisitPage').then((module) => ({ default: module.VisitPage })),
 );
 const PayPage = lazy(() =>
   import('../features/payments/PayPage').then((module) => ({ default: module.PayPage })),
 );
-const ClaimsPage = lazy(() =>
-  import('../features/claims/ClaimsPage').then((module) => ({ default: module.ClaimsPage })),
+const BillingPage = lazy(() =>
+  import('../features/billing/BillingPage').then((module) => ({ default: module.BillingPage })),
 );
 const MessagesPage = lazy(() =>
   import('../features/messaging/MessagesPage').then((module) => ({ default: module.MessagesPage })),
@@ -122,25 +109,27 @@ export function App() {
       <Routes>
         <Route
           path="/login"
-          element={session.data ? <Navigate to="/my-day" replace /> : <LoginPage />}
+          element={session.data ? <Navigate to="/today" replace /> : <LoginPage />}
         />
         <Route
           element={
             session.data ? <StaffShell session={session.data} /> : <Navigate to="/login" replace />
           }
         >
-          <Route index element={<Navigate to="/my-day" replace />} />
-          <Route path="my-day" element={<MyDayPage />} />
+          <Route index element={<Navigate to="/today" replace />} />
+          <Route path="today" element={<MyDayPage />} />
+          <Route path="my-day" element={<Navigate to="/today" replace />} />
+          <Route path="dashboard" element={<Navigate to="/today" replace />} />
           <Route path="messages" element={<MessagesPage />} />
-          <Route path="claims" element={<ClaimsPage />} />
-          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="billing" element={<BillingPage />} />
+          <Route path="claims" element={<Navigate to="/billing" replace />} />
           <Route path="patients" element={<PatientListPage />} />
           <Route path="patients/new" element={<PatientForm />} />
           <Route path="patients/:id" element={<PatientProfilePage />} />
           <Route path="patients/:id/edit" element={<PatientProfilePage edit />} />
           <Route path="schedule" element={<SchedulePage />} />
-          <Route path="treatments" element={<TreatmentWorklistPage />} />
-          <Route path="recall" element={<RecallPage />} />
+          <Route path="treatments" element={<Navigate to="/schedule?panel=treatment" replace />} />
+          <Route path="recall" element={<Navigate to="/schedule?panel=recall" replace />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="account" element={<AccountPage />} />
           <Route path="appointments/:id/checkout" element={<CheckoutPage />} />

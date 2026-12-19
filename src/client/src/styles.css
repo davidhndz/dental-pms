@@ -3876,3 +3876,230 @@ kbd {
 .card-payment-panel {
   margin: 0.75rem 0;
 }
+
+/* App shell: left sidebar and slim top bar */
+.app-shell {
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.app-shell.collapsed {
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+}
+
+.app-sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100vh;
+  padding: 0.85rem 0.6rem;
+  background: #173b31;
+  color: #e5f1eb;
+  overflow-y: auto;
+}
+
+.app-sidebar .brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.55rem 0.9rem;
+  color: #fff;
+  font-weight: 760;
+  white-space: nowrap;
+}
+
+.app-sidebar .primary-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.15rem;
+  margin: 0;
+  flex-wrap: nowrap;
+}
+
+.app-sidebar .primary-nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: 0.45rem;
+  color: #d4e7de;
+  font-weight: 600;
+  font-size: 0.93rem;
+  white-space: nowrap;
+}
+
+.app-sidebar .primary-nav a:hover {
+  background: rgb(255 255 255 / 8%);
+  color: #fff;
+}
+
+.app-sidebar .primary-nav a.active {
+  background: #def0e7;
+  color: #163f34;
+}
+
+.nav-badge {
+  margin-left: auto;
+  min-width: 1.3rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: #e2574c;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3rem;
+  text-align: center;
+}
+
+.sidebar-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: auto;
+  padding: 0.55rem 0.6rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: #b7cfc4;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.sidebar-toggle:hover {
+  background: rgb(255 255 255 / 8%);
+}
+
+.app-shell.collapsed .nav-label {
+  display: none;
+}
+
+.app-shell.collapsed .app-sidebar .primary-nav a,
+.app-shell.collapsed .sidebar-toggle,
+.app-shell.collapsed .app-sidebar .brand-lockup {
+  justify-content: center;
+}
+
+.app-shell.collapsed .nav-badge {
+  position: absolute;
+  top: 0.1rem;
+  right: 0.1rem;
+  min-width: 1rem;
+  line-height: 1rem;
+  font-size: 0.62rem;
+}
+
+.app-main {
+  min-width: 0;
+}
+
+.app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 3.25rem;
+  padding: 0 1.25rem;
+  background: #fff;
+  border-bottom: 1px solid #d1dfd7;
+}
+
+.topbar-search {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: min(28rem, 100%);
+  padding: 0.45rem 0.75rem;
+  border: 1px solid #cdd9d3;
+  border-radius: 0.5rem;
+  background: #f5f8f6;
+  color: #5b6b65;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: text;
+}
+
+.topbar-search kbd {
+  margin-left: auto;
+  padding: 0 0.35rem;
+  border: 1px solid #cdd9d3;
+  border-radius: 0.3rem;
+  font-size: 0.75rem;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: auto;
+}
+
+.user-menu {
+  position: relative;
+}
+
+.user-menu summary {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.45rem;
+  font-weight: 620;
+  font-size: 0.9rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.user-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.user-menu summary:hover {
+  background: #eef4f1;
+}
+
+.user-menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.3rem);
+  z-index: 40;
+  display: grid;
+  gap: 0.55rem;
+  min-width: 14rem;
+  padding: 0.8rem;
+  border: 1px solid #d1dfd7;
+  border-radius: 0.6rem;
+  background: #fff;
+  box-shadow: 0 10px 24px rgb(15 40 32 / 12%);
+}
+
+.user-menu-panel p {
+  display: grid;
+  margin: 0;
+}
+
+.user-menu-panel .text-button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  justify-self: start;
+}
+
+@media (max-width: 680px) {
+  .user-menu-name,
+  .topbar-search span,
+  .topbar-search kbd {
+    display: none;
+  }
+
+  .topbar-search {
+    width: auto;
+  }
+}

@@ -14,7 +14,10 @@ internal static class DashboardEndpoints
 {
     public static void MapDashboard(this RouteGroupBuilder api)
     {
-        api.MapGet("/dashboard", ReadAsync).RequireAuthorization("ManageAppointments").WithTags("Dashboard");
+        // The front desk reads today's numbers; billing reads the reports, so either permission opens it.
+        var roles = Permissions.Matrix.Where(item => item.Name is Permissions.ManageAppointments or Permissions.ViewReports)
+            .SelectMany(item => item.Roles).Distinct().ToArray();
+        api.MapGet("/dashboard", ReadAsync).RequireAuthorization(policy => policy.RequireRole(roles)).WithTags("Dashboard");
     }
 
     private static async Task<IResult> ReadAsync(HttpContext context, PmsDbContext database,

@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { getMyDay } from './workday-api';
+import { can, loadSession, STAFF_SESSION_KEY } from '../auth/staff-session';
+import { TodayNumbers } from '../dashboard/PracticeReports';
 
 const time = (value: string) =>
   new Date(value).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -13,8 +15,15 @@ const statusLabels: Record<string, string> = {
   NoShow: 'No-show',
 };
 
-/** The landing page: who is coming in today and what is waiting on the person signed in. */
+/**
+ * Today: the landing page. Who is coming in, what is waiting on the person signed in, and, for people who see
+ * reports, the practice's numbers so far.
+ */
 export function MyDayPage() {
+  const session = useQuery({
+    queryKey: STAFF_SESSION_KEY,
+    queryFn: ({ signal }) => loadSession(signal),
+  });
   const day = useQuery({
     queryKey: ['my-day'],
     queryFn: ({ signal }) => getMyDay(signal),
@@ -49,10 +58,8 @@ export function MyDayPage() {
             still to go
           </p>
         </div>
-        <p className="muted command-hint">
-          Press <kbd>⌘</kbd> <kbd>K</kbd> to find a patient or jump anywhere
-        </p>
       </div>
+      {session.data && can(session.data, 'ViewReports') && <TodayNumbers />}
       <div className="my-day-grid">
         <section className="surface" aria-labelledby="todo-heading">
           <h2 id="todo-heading">Needs you</h2>

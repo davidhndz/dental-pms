@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { AuditPage } from '../audit/AuditPage';
 import { ApplianceSettings } from './ApplianceSettings';
 import { ChartSettings } from './ChartSettings';
 import { DirectorySettings } from './DirectorySettings';
@@ -18,12 +20,14 @@ const sections = [
   ['insurance', 'Insurance'],
   ['chart', 'Chart'],
   ['appliances', 'Appliances'],
+  ['audit', 'Audit log'],
 ] as const;
 
 export function SettingsPage() {
+  const [params] = useSearchParams();
   const [section, setSection] = useState<
-    'practice' | 'appliances' | 'chart' | 'fees' | 'insurance' | Directory
-  >('practice');
+    'practice' | 'appliances' | 'chart' | 'fees' | 'insurance' | 'audit' | Directory
+  >(params.get('section') === 'audit' ? 'audit' : 'practice');
 
   return (
     <main className="workspace-content">
@@ -50,6 +54,8 @@ export function SettingsPage() {
         <FeeScheduleSettings />
       ) : section === 'insurance' ? (
         <InsuranceSettings />
+      ) : section === 'audit' ? (
+        <AuditPage embedded />
       ) : (
         <DirectorySettings key={section} directory={section} />
       )}

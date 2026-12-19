@@ -7,14 +7,42 @@ import { searchPatients } from '../patients/patient-api';
 type Command = { label: string; hint: string; to: string };
 
 const pages: (Command & { permission?: Permission })[] = [
-  { label: 'My day', hint: 'Page', to: '/my-day' },
+  { label: 'Today', hint: 'Page', to: '/today' },
   { label: 'Patients', hint: 'Page', to: '/patients' },
   { label: 'New patient', hint: 'Action', to: '/patients/new' },
   { label: 'Schedule', hint: 'Page', to: '/schedule', permission: 'ManageAppointments' },
-  { label: 'Treatments', hint: 'Page', to: '/treatments', permission: 'ManageAppointments' },
+  {
+    label: 'Find a time',
+    hint: 'Action',
+    to: '/schedule?find=1',
+    permission: 'ManageAppointments',
+  },
+  {
+    label: 'Accepted treatment to book',
+    hint: 'List',
+    to: '/schedule?panel=treatment',
+    permission: 'ManageAppointments',
+  },
+  {
+    label: 'Recall due',
+    hint: 'List',
+    to: '/schedule?panel=recall',
+    permission: 'ManageAppointments',
+  },
   { label: 'Messages', hint: 'Page', to: '/messages', permission: 'ManageAppointments' },
-  { label: 'Recall list', hint: 'Page', to: '/recall', permission: 'ManageAppointments' },
-  { label: 'Claims', hint: 'Page', to: '/claims', permission: 'RecordPayments' },
+  { label: 'Claims', hint: 'Page', to: '/billing', permission: 'RecordPayments' },
+  {
+    label: 'Accounts and aging',
+    hint: 'Page',
+    to: '/billing?tab=accounts',
+    permission: 'RecordPayments',
+  },
+  {
+    label: 'Practice reports',
+    hint: 'Page',
+    to: '/billing?tab=reports',
+    permission: 'RecordPayments',
+  },
   { label: 'Production', hint: 'Page', to: '/production' },
   { label: 'Audit log', hint: 'Page', to: '/audit', permission: 'ViewAudit' },
   { label: 'Settings', hint: 'Page', to: '/settings', permission: 'ManagePractice' },
@@ -22,6 +50,13 @@ const pages: (Command & { permission?: Permission })[] = [
 ];
 
 /** ⌘K / Ctrl+K: type part of a patient's name, number or a page, then Enter. */
+const OPEN_EVENT = 'pms:open-command-bar';
+
+/** Opens the command bar from a button, the same as pressing Cmd/Ctrl+K. */
+export function openCommandBar() {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
 export function CommandBar({ session }: { session: StaffSession }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -38,8 +73,17 @@ export function CommandBar({ session }: { session: StaffSession }) {
         setActive(0);
       } else if (event.key === 'Escape') setOpen(false);
     }
+    function onOpen() {
+      setOpen(true);
+      setText('');
+      setActive(0);
+    }
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener(OPEN_EVENT, onOpen);
+    };
   }, []);
 
   const term = text.trim();

@@ -25,7 +25,10 @@ const page = z.object({
 });
 
 /** Who opened or changed what, newest first. Filter by patient (from the patient page), action and date. */
-export function AuditPage() {
+/** The audit log page; embedded inside Settings it drops the page wrapper and uses a smaller heading. */
+export function AuditPage({ embedded = false }: { embedded?: boolean }) {
+  const Wrapper = embedded ? 'section' : 'main';
+  const Heading = embedded ? 'h2' : 'h1';
   const [params, setParams] = useSearchParams();
   const patientId = params.get('patient') ?? '';
   const [action, setAction] = useState('');
@@ -45,11 +48,11 @@ export function AuditPage() {
   const named = audit.data?.items.find((item) => item.patientId === patientId)?.patientName;
 
   return (
-    <main className="workspace-content">
+    <Wrapper className={embedded ? 'audit-embedded' : 'workspace-content'}>
       <section className="surface form-surface">
         <div className="section-heading">
           <div>
-            <h1>Audit log</h1>
+            <Heading>Audit log</Heading>
             <p className="muted">
               Every change, and every time a patient&apos;s record was opened. Entries cannot be
               edited or deleted.
@@ -156,6 +159,6 @@ export function AuditPage() {
           )}
         </div>
       </section>
-    </main>
+    </Wrapper>
   );
 }

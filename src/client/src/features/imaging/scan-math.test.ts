@@ -26,7 +26,7 @@ describe('scan viewer helpers', () => {
 
   it('colours pins by condition and knows the arch of each tooth number', () => {
     expect(conditionColor('Decay')).not.toBe(conditionColor('Crown'));
-    expect(conditionColor(null)).toBe('#147664');
+    expect(conditionColor(null)).toBe('#5d6f99');
     expect(toothArch(16)).toBe('upper');
     expect(toothArch(17)).toBe('lower');
   });

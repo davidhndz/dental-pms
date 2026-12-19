@@ -16,10 +16,14 @@ export const conditionLabel = {
   Crown: 'Crown',
   Missing: 'Missing',
 };
+/** A finding's title: its condition, or "Note" when the doctor only wrote a note about the tooth. */
+export function findingTitle(condition: z.infer<typeof toothCondition> | null | undefined) {
+  return condition ? conditionLabel[condition] : 'Note';
+}
 const finding = z.object({
   id: z.uuid(),
   toothNumber: z.number(),
-  condition: toothCondition,
+  condition: toothCondition.nullable(),
   surfaces: z.array(toothSurface),
   note: z.string().nullable(),
   author: z.string(),

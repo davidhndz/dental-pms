@@ -36,6 +36,7 @@ test("chart a finding, propose treatment, then book and release it from the work
   await page.getByRole("button", { name: "Mark examined" }).click();
   await expect(page.getByText(/Last examined/)).toBeVisible();
   await page.getByRole("button", { name: "Add finding" }).click();
+  await page.getByLabel("Condition", { exact: true }).selectOption("Decay");
   await page.getByLabel("Occlusal", { exact: true }).check();
   await page.getByLabel("Note", { exact: true }).fill("Synthetic finding for the S04 walkthrough.");
   await page.getByRole("button", { name: "Save finding" }).click();

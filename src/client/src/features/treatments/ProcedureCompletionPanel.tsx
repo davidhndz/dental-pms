@@ -7,6 +7,7 @@ import {
   applicableSurfaces,
   chartHistory,
   conditionLabel,
+  findingTitle,
   toothCondition,
 } from '../clinical/chart-api';
 import type { Appointment } from '../scheduling/schedule-api';
@@ -287,7 +288,7 @@ function CompletionFormPanel({
               </option>
               {findings.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {conditionLabel[item.condition]}
+                  {findingTitle(item.condition)}
                   {item.surfaces.length ? ` · ${item.surfaces.join(', ')}` : ''}
                   {item.note ? ` · ${item.note}` : ''}
                 </option>

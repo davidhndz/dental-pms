@@ -102,7 +102,7 @@ internal static class ScanMarkerEndpoints
         marker.ScanId,
         findingId = finding?.Id ?? marker.FindingId,
         toothNumber = finding?.ToothNumber ?? marker.ToothNumber,
-        condition = finding?.Condition.ToString(),
+        condition = finding?.Condition?.ToString(),
         surfaces = finding?.Surfaces.Select(surface => surface.ToString()).ToArray() ?? [],
         note = finding?.Note,
         resolved = finding?.Resolved ?? false,
@@ -111,7 +111,7 @@ internal static class ScanMarkerEndpoints
         marker.CreatedAt
     };
 
-    internal sealed record FindingRow(Guid Id, Guid? SupersedesId, int ToothNumber, ToothCondition Condition,
+    internal sealed record FindingRow(Guid Id, Guid? SupersedesId, int ToothNumber, ToothCondition? Condition,
         ToothSurface[] Surfaces, string? Note, bool Resolved);
 
     private sealed record MarkerRequest(Guid FindingId, double[]? Point, double[]? Normal);

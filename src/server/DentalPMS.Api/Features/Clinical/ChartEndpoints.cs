@@ -135,12 +135,14 @@ internal static class ChartEndpoints
         }
 
         var surfaces = request.Surfaces ?? [];
-        if (!ToothNotation.ValidNumber(request.ToothNumber) || !Enum.IsDefined(request.Condition) ||
+        if (!ToothNotation.ValidNumber(request.ToothNumber) ||
+            (request.Condition is ToothCondition condition && !Enum.IsDefined(condition)) ||
+            (request.Condition is null && string.IsNullOrWhiteSpace(request.Note)) ||
             !ToothNotation.ValidSurfaces(request.ToothNumber, surfaces) || !FieldValues.Optional(request.Note, 1000) ||
             (surfaces.Length > 0 && request.Condition is ToothCondition.Crown or ToothCondition.Missing) ||
             (request.Resolved && findingId is null))
         {
-            return ApiProblem.Invalid(context, "Enter a valid tooth, finding, and applicable surfaces.");
+            return ApiProblem.Invalid(context, "Enter a valid tooth, a note or condition, and applicable surfaces.");
         }
 
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
@@ -208,7 +210,7 @@ internal static class ChartEndpoints
     }
 
     private sealed record ExaminationRequest(int[]? ToothNumbers);
-    private sealed record FindingRequest(int ToothNumber, ToothCondition Condition, ToothSurface[]? Surfaces, string? Note, bool Resolved);
-    private sealed record FindingResponse(Guid Id, int ToothNumber, ToothCondition Condition, ToothSurface[] Surfaces,
+    private sealed record FindingRequest(int ToothNumber, ToothCondition? Condition, ToothSurface[]? Surfaces, string? Note, bool Resolved);
+    private sealed record FindingResponse(Guid Id, int ToothNumber, ToothCondition? Condition, ToothSurface[] Surfaces,
         string? Note, string Author, DateTimeOffset RecordedAt, Guid? SupersedesId, bool Resolved, bool Current);
 }

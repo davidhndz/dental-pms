@@ -41,6 +41,30 @@ public sealed class ChartAndTreatmentTests(PmsTestHost host) : IClassFixture<Pms
     }
 
     [Fact]
+    public async Task Finding_CanBeJustANote_ButNotEmpty()
+    {
+        using var provider = await host.SignInAsAsync("provider");
+        // A patient no other test in this class charts, because the chart's current list covers every tooth.
+        var patientId = Id(7, 7);
+        using var exam = await SendAsync(provider, $"/api/v1/patients/{patientId}/examinations", new { toothNumbers = new[] { 3 } });
+        exam.EnsureSuccessStatusCode();
+
+        using var empty = await SendAsync(provider, $"/api/v1/patients/{patientId}/findings",
+            new { toothNumber = 3, condition = (string?)null, surfaces = Array.Empty<string>(), note = "  " });
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+
+        var note = await PostAsync(provider, $"/api/v1/patients/{patientId}/findings",
+            new { toothNumber = 3, condition = (string?)null, surfaces = new[] { "Occlusal" }, note = "Significant wear on the cusps; watch at recall" });
+        Assert.Equal(JsonValueKind.Null, note.GetProperty("condition").ValueKind);
+        Assert.Equal("Significant wear on the cusps; watch at recall", note.GetProperty("note").GetString());
+
+        var chart = await provider.GetFromJsonAsync<JsonElement>($"/api/v1/patients/{patientId}/chart?tooth=3");
+        var current = Assert.Single(chart.GetProperty("current").EnumerateArray());
+        Assert.Equal(note.GetProperty("id").GetGuid(), current.GetProperty("id").GetGuid());
+        Assert.Equal(JsonValueKind.Null, current.GetProperty("condition").ValueKind);
+    }
+
+    [Fact]
     public async Task Treatment_RejectsForeignPatientAndCompetingBookings_AndRestoresCapacityAfterCancellation()
     {
         using var provider = await host.SignInAsAsync("provider");

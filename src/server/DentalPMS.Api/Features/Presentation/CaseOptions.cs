@@ -79,7 +79,7 @@ internal sealed class CaseOptionBuilder(
                 "No treatment today. The doctor will look at it again at your next visit.", true, null, null, null, null,
                 null, [], null));
             built.Add(new PresentedItem(item.Id, $"item-{index + 1}", finding?.Id ?? item.FindingId,
-                finding?.ToothNumber ?? item.ToothNumber, finding?.Condition.ToString(),
+                finding?.ToothNumber ?? item.ToothNumber, finding?.Condition?.ToString(),
                 (finding?.Surfaces ?? item.Surfaces).Select(surface => surface.ToString()).ToArray(), finding?.Note,
                 item.ProcedureName, code, "", "", "", options));
         }

@@ -7,7 +7,8 @@ public sealed class ToothFinding
     public Guid Id { get; init; }
     public Guid PatientId { get; init; }
     public int ToothNumber { get; init; }
-    public ToothCondition Condition { get; init; }
+    /// <summary>The clinical condition, when there is one. A finding can be just the doctor's note about a tooth.</summary>
+    public ToothCondition? Condition { get; init; }
     public ToothSurface[] Surfaces { get; init; } = [];
     public string? Note { get; init; }
     public Guid AuthorId { get; init; }

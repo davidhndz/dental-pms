@@ -10,7 +10,8 @@ const colors: Record<ConditionName, string> = {
 };
 
 export function conditionColor(condition: ConditionName | null | undefined) {
-  return condition ? colors[condition] : '#147664';
+  // A note without a condition gets a calm slate blue.
+  return condition ? colors[condition] : '#5d6f99';
 }
 
 /** Camera distance that fits a sphere of this radius inside the view, with a little margin. */

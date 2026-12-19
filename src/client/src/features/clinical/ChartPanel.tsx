@@ -6,6 +6,7 @@ import {
   applicableSurfaces,
   chartHistory,
   conditionLabel,
+  findingTitle,
   recordExam,
   recordFinding,
   toothCondition,
@@ -60,7 +61,7 @@ export function ChartPanel({
       examined: examined.has(number),
       findings: chart.data.current
         .filter((item) => item.toothNumber === number)
-        .map((item) => conditionLabel[item.condition]),
+        .map((item) => findingTitle(item.condition)),
       planned: treatments
         .filter((item) => item.status !== 'Completed')
         .map((item) => item.procedureName),
@@ -131,7 +132,7 @@ export function ChartPanel({
             {chart.data.history.map((item) => (
               <li key={item.id}>
                 <div className="section-heading">
-                  <strong>{conditionLabel[item.condition]}</strong>
+                  <strong>{findingTitle(item.condition)}</strong>
                   <span className="record-reference">
                     {item.resolved ? 'Resolved' : item.current ? 'Current' : 'Superseded'}
                   </span>
@@ -176,7 +177,9 @@ function FindingEditor({
   finding?: Finding;
   close: () => void;
 }) {
-  const [condition, setCondition] = useState(finding?.condition ?? 'Decay');
+  const [condition, setCondition] = useState<Finding['condition']>(
+    finding ? finding.condition : null,
+  );
   const [resolved, setResolved] = useState(false);
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -225,9 +228,12 @@ function FindingEditor({
         <select
           id="finding-condition"
           disabled={resolved}
-          value={resolved && finding ? finding.condition : condition}
-          onChange={(event) => setCondition(toothCondition.parse(event.target.value))}
+          value={(resolved && finding ? finding.condition : condition) ?? ''}
+          onChange={(event) =>
+            setCondition(event.target.value ? toothCondition.parse(event.target.value) : null)
+          }
         >
+          <option value="">No condition (note only)</option>
           {toothCondition.options.map((item) => (
             <option key={item} value={item}>
               {conditionLabel[item]}
@@ -260,6 +266,8 @@ function FindingEditor({
           name="note"
           maxLength={1000}
           rows={3}
+          required={!condition && !resolved}
+          placeholder="What you see on this tooth"
           defaultValue={finding?.note ?? ''}
         />
       </div>

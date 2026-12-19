@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MapPin, Presentation, Upload } from 'lucide-react';
-import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ApiError } from '../../lib/http';
 import {
   applicableSurfaces,
   conditionLabel,
+  findingTitle,
   recordFinding,
   toothCondition,
   type ToothSurface,
@@ -30,6 +31,7 @@ import {
 } from './imaging-api';
 import { conditionColor, scanFormat } from './scan-math';
 import type { Pick } from './scan-scene';
+import { toothName } from './teeth';
 
 const ScanViewer = lazy(() => import('./ScanViewer'));
 
@@ -182,6 +184,7 @@ function ScanWorkspace({
   const [pick, setPick] = useState<Pick>();
   const [focus, setFocus] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
+  const [formTooth, setFormTooth] = useState<number>();
   const format = scanFormat(scan.fileName) ?? (scan.format.toLowerCase() as 'stl' | 'ply' | 'obj');
 
   const treatmentsByFinding = useMemo(() => {
@@ -201,10 +204,12 @@ function ScanWorkspace({
         normal: marker.normal,
         condition: marker.condition,
         label: String(marker.toothNumber),
-        title: `Tooth ${marker.toothNumber}: ${marker.condition ? conditionLabel[marker.condition] : 'finding'}`,
+        title: `Tooth ${marker.toothNumber}: ${findingTitle(marker.condition)}`,
       })),
     [markers.data],
   );
+  const focusedTooth = markers.data?.find((marker) => marker.id === focus)?.toothNumber ?? null;
+  const highlightTooth = pick ? (formTooth ?? null) : focusedTooth;
 
   return (
     <div className="scan-layout">
@@ -221,6 +226,8 @@ function ScanWorkspace({
             format={format}
             sizeBytes={scan.sizeBytes}
             markers={viewerMarkers}
+            hasToothMap={!!scan.hasToothMap}
+            highlightTooth={highlightTooth}
             marking={marking}
             focusId={focus}
             onPick={(next) => setPick(next)}
@@ -232,7 +239,7 @@ function ScanWorkspace({
           {scan.arch ? ` · ${scan.arch} arch` : ''}
         </p>
       </div>
-      <aside className="scan-side" aria-label="Findings on this scan">
+      <aside className="scan-side" aria-label="Notes and findings on this scan">
         {clinical && (
           <div className="inline-actions">
             <button
@@ -242,9 +249,10 @@ function ScanWorkspace({
               onClick={() => {
                 setMarking(!marking);
                 setPick(undefined);
+                setFormTooth(undefined);
               }}
             >
-              <MapPin size={16} aria-hidden="true" /> {marking ? 'Stop marking' : 'Mark finding'}
+              <MapPin size={16} aria-hidden="true" /> {marking ? 'Done' : 'Add note'}
             </button>
             <button
               type="button"
@@ -261,14 +269,16 @@ function ScanWorkspace({
             patientId={patientId}
             scanId={scan.id}
             pick={pick}
+            onTooth={setFormTooth}
             onDone={(marker) => {
               setPick(undefined);
+              setFormTooth(undefined);
               setMarking(false);
               if (marker) setFocus(marker.id);
             }}
           />
         )}
-        <h3>Pinned findings</h3>
+        <h3>Notes and findings</h3>
         {markers.isPending && <p role="status">Loading pins…</p>}
         {markers.isError && (
           <p className="error" role="alert">
@@ -278,8 +288,8 @@ function ScanWorkspace({
         {markers.data?.length === 0 && (
           <p className="muted">
             {clinical
-              ? 'No pins yet. Press Mark finding, then click the tooth on the scan.'
-              : 'No findings are pinned to this scan.'}
+              ? 'Nothing pinned yet. Press Add note, then click a tooth on the scan.'
+              : 'No notes or findings are pinned to this scan.'}
           </p>
         )}
         <ul className="pin-list">
@@ -297,17 +307,17 @@ function ScanWorkspace({
                 />
                 <span>
                   <strong>
-                    Tooth {marker.toothNumber} ·{' '}
-                    {marker.condition ? conditionLabel[marker.condition] : 'Finding'}
+                    Tooth {marker.toothNumber} · {findingTitle(marker.condition)}
                   </strong>
-                  <small>
-                    {[marker.surfaces.join(', '), marker.note].filter(Boolean).join(' · ') ||
-                      'No surfaces'}
-                  </small>
-                  <small className="pin-treatment">
-                    {treatmentsByFinding.get(marker.findingId)?.join(', ') ??
-                      'No treatment proposed'}
-                  </small>
+                  <small>{toothName(marker.toothNumber)}</small>
+                  {marker.note && <span className="pin-note">{marker.note}</span>}
+                  {!!marker.surfaces.length && <small>{marker.surfaces.join(', ')}</small>}
+                  {(marker.condition || treatmentsByFinding.has(marker.findingId)) && (
+                    <small className="pin-treatment">
+                      {treatmentsByFinding.get(marker.findingId)?.join(', ') ??
+                        'No treatment proposed'}
+                    </small>
+                  )}
                 </span>
               </button>
             </li>
@@ -336,11 +346,13 @@ function MarkFinding({
   patientId,
   scanId,
   pick,
+  onTooth,
   onDone,
 }: {
   patientId: string;
   scanId: string;
   pick: Pick;
+  onTooth: (tooth: number | undefined) => void;
   onDone: (marker?: ScanMarker) => void;
 }) {
   const queryClient = useQueryClient();
@@ -348,11 +360,29 @@ function MarkFinding({
     queryKey: ['treatment-catalog'],
     queryFn: ({ signal }) => treatmentCatalog(signal),
   });
-  const [tooth, setTooth] = useState<number>();
-  const [condition, setCondition] = useState<(typeof toothCondition.options)[number]>('Decay');
+  // On a labelled scan the click itself says which tooth it is; 0 means the click landed on gum.
+  const mapped = pick.tooth !== null;
+  const [tooth, setToothState] = useState<number | undefined>(pick.tooth || undefined);
+  const [seenPick, setSeenPick] = useState(pick);
+  // Optional: most notes are just what the doctor sees, such as wear to watch at the next recall.
+  const [condition, setCondition] = useState<(typeof toothCondition.options)[number] | null>(null);
   const [surfaces, setSurfaces] = useState<ToothSurface[]>([]);
   const [note, setNote] = useState('');
   const [procedure, setProcedure] = useState('');
+
+  function setTooth(next: number | undefined) {
+    setToothState(next);
+    setSurfaces((current) =>
+      next ? current.filter((item) => applicableSurfaces(next).includes(item)) : [],
+    );
+  }
+
+  if (pick !== seenPick) {
+    setSeenPick(pick);
+    if (mapped) setTooth(pick.tooth || undefined);
+  }
+  // The workspace highlights the chosen tooth on the scan.
+  useEffect(() => onTooth(tooth), [tooth, onTooth]);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -360,7 +390,8 @@ function MarkFinding({
       const finding = await recordFinding(patientId, {
         toothNumber: tooth,
         condition,
-        surfaces,
+        // A crown or missing tooth covers the whole tooth, so the chart takes no surfaces for it.
+        surfaces: condition === 'Crown' || condition === 'Missing' ? [] : surfaces,
         note: note.trim() || null,
         resolved: false,
       });
@@ -398,31 +429,38 @@ function MarkFinding({
   const allowed = tooth ? applicableSurfaces(tooth) : [];
   const chosenProcedure = catalog.data?.find((item) => item.id === procedure);
   const needsSurface = !!chosenProcedure?.requiresSurface && surfaces.length === 0;
+  const hasContent = !!condition || note.trim().length > 0;
+  const canSave = !!tooth && hasContent && !needsSurface;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (tooth && !needsSurface) save.mutate();
+    if (canSave) save.mutate();
   }
 
   return (
     <form
       className="sub-form mark-finding"
-      aria-label="New finding at the selected spot"
+      aria-label="Note on the selected tooth"
       onSubmit={submit}
     >
-      <h3>New finding at this spot</h3>
-      <div className="form-grid compact-grid">
+      <h3>{mapped && tooth ? `Tooth ${tooth}` : 'New note at this spot'}</h3>
+      {mapped && tooth && (
+        <div className="picked-tooth" aria-live="polite">
+          <span>{toothName(tooth)}</span>
+          <small className="muted">Click another tooth on the scan to change it.</small>
+        </div>
+      )}
+      {mapped && !tooth && (
+        <p className="muted" role="status">
+          That spot is gum. Click a tooth on the scan, or choose one below.
+        </p>
+      )}
+      {!(mapped && tooth) && (
         <label className="field">
           <span>Tooth (universal)</span>
           <select
             value={tooth ?? ''}
-            onChange={(event) => {
-              const next = Number(event.target.value) || undefined;
-              setTooth(next);
-              setSurfaces((current) =>
-                next ? current.filter((item) => applicableSurfaces(next).includes(item)) : [],
-              );
-            }}
+            onChange={(event) => setTooth(Number(event.target.value) || undefined)}
             required
           >
             <option value="">Choose…</option>
@@ -433,23 +471,34 @@ function MarkFinding({
             ))}
           </select>
         </label>
-        <label className="field">
-          <span>Condition</span>
-          <select
-            value={condition}
-            onChange={(event) => setCondition(event.target.value as typeof condition)}
-          >
-            {toothCondition.options.map((option) => (
-              <option key={option} value={option}>
-                {conditionLabel[option]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      )}
+      <label className="field">
+        <span>Note</span>
+        <textarea
+          rows={4}
+          maxLength={1000}
+          value={note}
+          placeholder="What you see on this tooth, for example significant wear on the cusps, watch at the next recall."
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </label>
+      <fieldset className="choice-pills">
+        <legend>Flag a condition (optional)</legend>
+        {[null, ...toothCondition.options].map((option) => (
+          <label key={option ?? 'none'} className="choice-pill">
+            <input
+              type="radio"
+              name="condition"
+              checked={condition === option}
+              onChange={() => setCondition(option)}
+            />
+            <span>{option ? conditionLabel[option] : 'None'}</span>
+          </label>
+        ))}
+      </fieldset>
       {tooth && (
         <fieldset className="surface-picks">
-          <legend>Surfaces</legend>
+          <legend>Surfaces (optional)</legend>
           {allowed.map((surface) => (
             <label key={surface} className="checkbox">
               <input
@@ -469,15 +518,6 @@ function MarkFinding({
         </fieldset>
       )}
       <label className="field">
-        <span>Note for the patient file (optional)</span>
-        <textarea
-          rows={2}
-          maxLength={500}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-        />
-      </label>
-      <label className="field">
         <span>Propose treatment (optional)</span>
         <select value={procedure} onChange={(event) => setProcedure(event.target.value)}>
           <option value="">No treatment yet</option>
@@ -489,13 +529,14 @@ function MarkFinding({
         </select>
       </label>
       {needsSurface && <p className="error">This treatment needs at least one surface.</p>}
+      {tooth && !hasContent && <p className="muted">Write a note or flag a condition to save.</p>}
       <div className="inline-actions">
         <button
           className="primary-button"
-          disabled={!tooth || needsSurface || save.isPending}
+          disabled={!canSave || save.isPending}
           aria-busy={save.isPending}
         >
-          {save.isPending ? 'Saving…' : 'Save finding'}
+          {save.isPending ? 'Saving…' : 'Save note'}
         </button>
         <button type="button" className="secondary-button" onClick={() => onDone()}>
           Cancel
@@ -505,7 +546,7 @@ function MarkFinding({
         <p className="error" role="alert">
           {save.error instanceof ApiError || save.error instanceof Error
             ? save.error.message
-            : 'Unable to save the finding.'}
+            : 'Unable to save the note.'}
         </p>
       )}
     </form>

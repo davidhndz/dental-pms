@@ -30,18 +30,14 @@ internal static class ProcedureChartChanges
             }
         }
 
+        // Completing work on a note-only finding resolves the note, so the condition can stay empty.
         var finalCondition = change.Condition ?? previous?.Condition;
-        if (finalCondition is null)
-        {
-            return null;
-        }
-
         var finding = new ToothFinding
         {
             Id = Guid.NewGuid(),
             PatientId = patientId,
             ToothNumber = tooth,
-            Condition = finalCondition.Value,
+            Condition = finalCondition,
             Surfaces = change.Condition switch
             {
                 null => previous?.Surfaces ?? [],

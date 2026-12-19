@@ -33,7 +33,7 @@ internal static class ScanMarkerMapping
         builder.Entity<ScanMarker>(entity =>
         {
             entity.ToTable("scan_marker", table =>
-                table.HasCheckConstraint("ck_scan_marker_tooth", "tooth_number BETWEEN 1 AND 32"));
+                table.HasCheckConstraint("ck_scan_marker_tooth", ToothNotation.ColumnCheck));
             entity.Property(item => item.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(item => item.ScanId).HasColumnName("scan_id");
             entity.Property(item => item.PatientId).HasColumnName("patient_id");

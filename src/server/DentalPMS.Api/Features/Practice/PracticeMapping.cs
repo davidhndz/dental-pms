@@ -16,6 +16,8 @@ internal static class PracticeMapping
             entity.Property(practice => practice.Timezone).HasColumnName("timezone").HasMaxLength(100);
             entity.Property(practice => practice.Phone).HasColumnName("phone").HasMaxLength(40);
             entity.Property(practice => practice.Email).HasColumnName("email").HasMaxLength(254);
+            entity.PrimitiveCollection(practice => practice.ChartFlags).HasColumnName("chart_flags")
+                .ElementType().HasConversion<string>();
             entity.MapVersion();
         });
         builder.Entity<PracticeHours>(entity =>

@@ -1,3 +1,4 @@
+import { parseTooth, toothLabel } from '../imaging/teeth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../lib/http';
@@ -78,7 +79,7 @@ export function ProcedureCompletionPanel({ visit }: { visit: Appointment }) {
             <li key={procedure.id}>
               <strong>{procedure.procedureName}</strong>
               <span className="record-reference">
-                {procedure.toothNumber ? `Tooth ${procedure.toothNumber} · ` : ''}
+                {procedure.toothNumber ? `Tooth ${toothLabel(procedure.toothNumber)} · ` : ''}
                 {procedure.chargeId ? `Charge posted: ${usd(procedure.fee)}` : 'No charge'}
               </span>
             </li>
@@ -110,7 +111,7 @@ function CompletionFormPanel({
   const ids = useRequestIds();
   const client = useQueryClient();
   const choice = choices.find((item) => item.id === itemId);
-  const number = mode === 'planned' ? (choice?.toothNumber ?? null) : tooth ? Number(tooth) : null;
+  const number = mode === 'planned' ? (choice?.toothNumber ?? null) : (parseTooth(tooth) ?? null);
   const catalog = useQuery({
     queryKey: ['treatment-catalog'],
     queryFn: ({ signal }) => treatmentCatalog(signal),
@@ -196,7 +197,8 @@ function CompletionFormPanel({
               {choices.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.procedureName}
-                  {item.toothNumber ? ` · Tooth ${item.toothNumber}` : ''} · {usd(item.quotedFee)}
+                  {item.toothNumber ? ` · Tooth ${toothLabel(item.toothNumber)}` : ''} ·{' '}
+                  {usd(item.quotedFee)}
                 </option>
               ))}
             </select>
@@ -225,14 +227,14 @@ function CompletionFormPanel({
               )}
             </div>
             <div className="field">
-              <label htmlFor="completion-tooth">Tooth number</label>
+              <label htmlFor="completion-tooth">Tooth (1–32 or A–T)</label>
               <input
                 id="completion-tooth"
-                type="number"
+                type="text"
+                maxLength={2}
+                pattern="([1-9]|[12][0-9]|3[0-2]|[A-Ta-t])"
                 value={tooth}
                 required={selected?.requiresTooth}
-                min={1}
-                max={32}
                 onChange={(event) => {
                   setTooth(event.target.value);
                   setChartMode('none');

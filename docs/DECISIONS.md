@@ -103,3 +103,10 @@
 - The key is read only from the environment (`PMS_ANTHROPIC_API_KEY` in a local `.env`, which git ignores). It is never logged, stored or returned; `/health/ready` reports only the mode. A daily run cap (`Agent:MaxRunsPerDay`, default 50) limits spend. Use synthetic patients only with the API.
 - The model defaults to Claude Sonnet 5.5 (about six cents a presentation); Haiku 5.5 or Opus 5.5 is one setting away (`PMS_AGENT_MODEL`).
 - Accept is one call. Same-day items go through the existing order confirmation first (one transaction each, skipped if already ordered); then the other choices, the signature and the decision are saved together.
+
+## S28 one chart, two views
+
+- The dental chart and the 3D scan are one **Chart** tab. Both views share the selected tooth, and every note is written with the same form (`ToothNoteForm`) into the same `tooth_finding` record. A pin on a scan is only where that note sits on the mesh.
+- On a labelled scan a click always chooses a tooth. A new note is pinned where the doctor clicked, or else on top of the tooth (the triangle furthest along the tooth's average outward normal). On an unlabelled scan the tooth comes from the odontogram, and a click places the pin while the note form is open; a note can also stay on the chart with no pin.
+- Primary teeth use the Universal letters A to T, stored as 101 to 120, so every table keeps one integer tooth number with one shared check (`ToothNotation.ColumnCheck`). The chart opens with primary teeth under 6, mixed to 12 and permanent after, and can be switched.
+- Conditions are a fixed list with clinical meaning (ten, including fracture, wear, watch, implant, root canal and sealant). Crown, missing, implant and root canal cover the whole tooth and take no surfaces. The practice chooses which conditions show as quick flags and in what order (`practice.chart_flags`); hiding a flag never invalidates findings already recorded with it. A note never needs a flag.

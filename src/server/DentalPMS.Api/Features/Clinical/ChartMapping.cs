@@ -11,7 +11,7 @@ internal static class ChartMapping
     {
         builder.Entity<ToothExamination>(entity =>
         {
-            entity.ToTable("tooth_examination", table => table.HasCheckConstraint("ck_examination_number", "tooth_number BETWEEN 1 AND 32"));
+            entity.ToTable("tooth_examination", table => table.HasCheckConstraint("ck_examination_number", ToothNotation.ColumnCheck));
             entity.Property(item => item.Id).HasColumnName("id");
             entity.Property(item => item.PatientId).HasColumnName("patient_id");
             entity.Property(item => item.ToothNumber).HasColumnName("tooth_number");
@@ -25,8 +25,9 @@ internal static class ChartMapping
         {
             entity.ToTable("tooth_finding", table =>
             {
-                table.HasCheckConstraint("ck_finding_number", "tooth_number BETWEEN 1 AND 32");
-                table.HasCheckConstraint("ck_finding_condition", "condition IN ('Decay','ExistingRestoration','Crown','Missing')");
+                table.HasCheckConstraint("ck_finding_number", ToothNotation.ColumnCheck);
+                table.HasCheckConstraint("ck_finding_condition",
+                    $"condition IN ({string.Join(',', Enum.GetNames<ToothCondition>().Select(name => $"'{name}'"))})");
             });
             entity.Property(item => item.Id).HasColumnName("id");
             entity.Property(item => item.PatientId).HasColumnName("patient_id");

@@ -1,3 +1,4 @@
+import { toothLabel } from '../imaging/teeth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
@@ -182,7 +183,7 @@ export function RequirementPanel({
     >
       <h2>
         {procedureName}
-        {toothNumber ? ` · Tooth ${toothNumber}` : ''}
+        {toothNumber ? ` · Tooth ${toothLabel(toothNumber)}` : ''}
       </h2>
       <p>
         <Link to={`/patients/${patientId}`}>{patientName}</Link> · {requirement.compatibilityTag}
@@ -307,7 +308,8 @@ export function RequirementForm({
               <option value="">Select treatment</option>
               {treatments.data?.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.procedureName} {item.toothNumber ? `· Tooth ${item.toothNumber}` : ''} ·{' '}
+                  {item.procedureName}{' '}
+                  {item.toothNumber ? `· Tooth ${toothLabel(item.toothNumber)}` : ''} ·{' '}
                   {item.patientName}
                 </option>
               ))}

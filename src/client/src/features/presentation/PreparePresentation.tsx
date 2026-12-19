@@ -1,3 +1,4 @@
+import { toothLabel } from '../imaging/teeth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
@@ -91,7 +92,7 @@ export function PreparePresentation({
                     }
                   />
                   {item.procedureName}
-                  {item.toothNumber ? ` · tooth ${item.toothNumber}` : ''}
+                  {item.toothNumber ? ` · tooth ${toothLabel(item.toothNumber)}` : ''}
                   {item.status === 'Accepted' ? ' · already accepted' : ''}
                 </label>
               ))}
@@ -195,7 +196,7 @@ function DraftReview({
           <header>
             <strong>
               {item.procedure}
-              {item.toothNumber ? ` · tooth ${item.toothNumber}` : ''}
+              {item.toothNumber ? ` · tooth ${toothLabel(item.toothNumber)}` : ''}
             </strong>
             <small className="muted">{item.code}</small>
           </header>

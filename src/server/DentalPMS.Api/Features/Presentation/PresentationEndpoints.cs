@@ -187,7 +187,7 @@ internal static class PresentationEndpoints
                 status = row.Status.ToString(),
                 row.CreatedAt,
                 row.DecidedAt,
-                treatments = content.Items.Select(item => item.Procedure + (item.ToothNumber is int tooth ? $" (tooth {tooth})" : "")).ToList(),
+                treatments = content.Items.Select(item => item.Procedure + (item.ToothNumber is int tooth ? $" (tooth {ToothNotation.Label(tooth)})" : "")).ToList(),
                 writtenBy = content.WrittenBy
             };
         }));

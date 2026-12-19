@@ -638,6 +638,20 @@ td {
   font-size: 0.8rem;
 }
 
+.tooth-orientation {
+  align-items: center;
+}
+
+.tooth-orientation .segmented button {
+  padding: 0.25rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.tooth-arch.primary {
+  justify-content: center;
+  gap: 0.45rem;
+}
+
 .tooth-control[aria-pressed='true'] {
   border-color: #2f574e;
   background: #e2f2ea;
@@ -2149,15 +2163,21 @@ td {
 
 /* ---- 3D scan ------------------------------------------------------------------------------------------------- */
 
-.scan-layout {
+.scan-layout,
+.chart-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem);
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem);
   gap: 1.2rem;
   margin-top: 0.8rem;
 }
 
+.chart-layout.no-scan {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @media (max-width: 900px) {
-  .scan-layout {
+  .scan-layout,
+  .chart-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -2267,7 +2287,10 @@ td {
   font-size: 0.82rem;
 }
 
-.scan-side {
+.scan-side,
+.chart-side,
+.tooth-detail,
+.scan-pins {
   display: grid;
   align-content: start;
   gap: 0.75rem;
@@ -2816,4 +2839,42 @@ td {
     top: 1rem;
     align-self: start;
   }
+}
+
+/* ---- Chart workspace --------------------------------------------------------------------------------------------- */
+
+.scan-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.tooth-detail h3 {
+  margin: 0;
+}
+
+.tooth-detail .record-list .pin-dot {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.flag-order {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 28rem;
+  padding: 0;
+  list-style-position: inside;
+}
+
+.flag-order li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #d5e1d9;
+  border-radius: 0.45rem;
+  background: #fff;
 }

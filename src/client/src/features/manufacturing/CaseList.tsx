@@ -1,3 +1,4 @@
+import { toothLabel } from '../imaging/teeth';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { BoardCase } from './production-api';
@@ -126,7 +127,7 @@ function CaseRow({ item, actions }: { item: BoardCase; actions: CaseActions }) {
       <div className="case-main">
         <button type="button" className="case-title" onClick={() => actions.select(item.id)}>
           {item.appliance}
-          {item.toothNumber ? ` · tooth ${item.toothNumber}` : ''}
+          {item.toothNumber ? ` · tooth ${toothLabel(item.toothNumber)}` : ''}
         </button>
         <Link to={`/patients/${item.patientId}`} className="case-patient">
           {item.patientName}

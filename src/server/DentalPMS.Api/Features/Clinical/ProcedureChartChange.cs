@@ -41,7 +41,7 @@ internal static class ProcedureChartChanges
             Surfaces = change.Condition switch
             {
                 null => previous?.Surfaces ?? [],
-                ToothCondition.Crown or ToothCondition.Missing => [],
+                var whole when ToothNotation.WholeTooth(whole) => [],
                 _ => surfaces
             },
             Note = FieldValues.TrimmedOrNull(change.Note),

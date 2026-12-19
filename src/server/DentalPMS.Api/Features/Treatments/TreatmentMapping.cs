@@ -27,7 +27,7 @@ internal static class TreatmentMapping
         {
             entity.ToTable("treatment_item", table =>
             {
-                table.HasCheckConstraint("ck_treatment_tooth", "tooth_number BETWEEN 1 AND 32");
+                table.HasCheckConstraint("ck_treatment_tooth", ToothNotation.ColumnCheck);
                 table.HasCheckConstraint("ck_treatment_status", "status IN ('Proposed','Accepted','Scheduled','Completed','Declined','Cancelled')");
                 table.HasCheckConstraint("ck_treatment_quote", "quoted_fee >= 0 AND duration_minutes > 0");
             });

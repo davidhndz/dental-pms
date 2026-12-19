@@ -18,12 +18,19 @@ public sealed class ToothFinding
     public bool Resolved { get; init; }
 }
 
+/// <summary>The conditions a doctor can flag on a tooth. The practice chooses which show as quick flags.</summary>
 public enum ToothCondition
 {
     Decay,
     ExistingRestoration,
     Crown,
-    Missing
+    Missing,
+    Fracture,
+    Wear,
+    Watch,
+    Implant,
+    RootCanal,
+    Sealant
 }
 
 public enum ToothSurface

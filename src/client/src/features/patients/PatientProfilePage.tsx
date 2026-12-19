@@ -7,9 +7,8 @@ import { canRecordPayments, loadSession, STAFF_SESSION_KEY } from '../auth/staff
 import { VisitNotesPanel } from '../notes/VisitNotesPanel';
 import { getLedger, usd } from '../billing/ledger-api';
 import { LedgerPanel } from '../billing/LedgerPanel';
-import { ChartPanel, type ChartTreatment } from '../clinical/ChartPanel';
+import { ChartWorkspace, type ChartTreatment } from '../clinical/ChartWorkspace';
 import { TreatmentPanel } from '../treatments/TreatmentPanel';
-import { ScanPanel } from '../imaging/ScanPanel';
 import {
   AppointmentLink,
   PatientAppointments,
@@ -60,17 +59,10 @@ export function PatientProfilePage({ edit = false }: { edit?: boolean }) {
 function PatientOverview({ patient }: { patient: Patient }) {
   const [params] = useSearchParams();
   const [tab, setTab] = useState<
-    | 'Overview'
-    | 'Medical history'
-    | 'Appointments'
-    | 'Dental chart'
-    | '3D scan'
-    | 'Treatments'
-    | 'Notes'
-    | 'Billing'
+    'Overview' | 'Medical history' | 'Appointments' | 'Chart' | 'Treatments' | 'Notes' | 'Billing'
   >(() =>
-    params.get('tab') === 'scan'
-      ? '3D scan'
+    params.get('tab') === 'scan' || params.get('tab') === 'chart'
+      ? 'Chart'
       : params.get('tab') === 'billing'
         ? 'Billing'
         : params.get('tab') === 'notes'
@@ -168,14 +160,13 @@ function PatientOverview({ patient }: { patient: Patient }) {
             'Overview',
             'Medical history',
             'Appointments',
-            'Dental chart',
-            '3D scan',
+            'Chart',
             'Treatments',
             'Notes',
             'Billing',
           ] as const
         )
-          .filter((label) => (label !== 'Dental chart' && label !== 'Notes') || clinical)
+          .filter((label) => label !== 'Notes' || clinical)
           .filter((label) => label !== 'Billing' || billing)
           .map((label) => (
             <button
@@ -187,7 +178,7 @@ function PatientOverview({ patient }: { patient: Patient }) {
                 setTab(label);
               }}
             >
-              {label}
+              {label === 'Chart' && !clinical ? '3D scan' : label}
             </button>
           ))}
       </nav>
@@ -195,17 +186,17 @@ function PatientOverview({ patient }: { patient: Patient }) {
         <MedicalHistoryPanel patient={patient} />
       ) : tab === 'Appointments' ? (
         <PatientAppointments patientId={patient.id} active={patient.active} />
-      ) : tab === 'Dental chart' && clinical ? (
-        <ChartPanel
+      ) : tab === 'Chart' ? (
+        <ChartWorkspace
           patientId={patient.id}
+          birthDate={patient.birthDate}
           active={patient.active}
+          clinical={clinical}
           propose={(finding) => {
             setSource(finding);
             setTab('Treatments');
           }}
         />
-      ) : tab === '3D scan' ? (
-        <ScanPanel patientId={patient.id} active={patient.active} clinical={clinical} />
       ) : tab === 'Treatments' ? (
         <TreatmentPanel
           patientId={patient.id}

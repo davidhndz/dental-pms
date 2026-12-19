@@ -1,12 +1,28 @@
 /** Small, framework-free helpers for the scan viewer, kept apart from three.js so they are easy to test. */
 
-export type ConditionName = 'Decay' | 'ExistingRestoration' | 'Crown' | 'Missing';
+export type ConditionName =
+  | 'Decay'
+  | 'ExistingRestoration'
+  | 'Crown'
+  | 'Missing'
+  | 'Fracture'
+  | 'Wear'
+  | 'Watch'
+  | 'Implant'
+  | 'RootCanal'
+  | 'Sealant';
 
 const colors: Record<ConditionName, string> = {
   Decay: '#d1495b',
   ExistingRestoration: '#2f6fb3',
   Crown: '#7a4fb3',
   Missing: '#5b6b66',
+  Fracture: '#c0611f',
+  Wear: '#b08a1e',
+  Watch: '#3d8fa3',
+  Implant: '#4a5a8c',
+  RootCanal: '#a3466e',
+  Sealant: '#3f8f5a',
 };
 
 export function conditionColor(condition: ConditionName | null | undefined) {

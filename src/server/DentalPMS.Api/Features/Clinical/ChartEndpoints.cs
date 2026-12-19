@@ -28,7 +28,7 @@ internal static class ChartEndpoints
 
         if (tooth is int selected && !ToothNotation.ValidNumber(selected))
         {
-            return ApiProblem.Invalid(context, "Select a permanent tooth numbered 1 through 32.");
+            return ApiProblem.Invalid(context, "Select a tooth: 1 through 32, or A through T.");
         }
 
         if (!await database.Patients.AnyAsync(item => item.Id == id, cancellationToken))
@@ -65,10 +65,10 @@ internal static class ChartEndpoints
         ResourceRegistry resources, TimeProvider clock, CancellationToken cancellationToken)
     {
         var numbers = request.ToothNumbers;
-        if (numbers is null || numbers.Length is < 1 or > 32 || numbers.Any(number => !ToothNotation.ValidNumber(number)) ||
+        if (numbers is null || numbers.Length is < 1 or > 52 || numbers.Any(number => !ToothNotation.ValidNumber(number)) ||
             numbers.Distinct().Count() != numbers.Length)
         {
-            return ApiProblem.Invalid(context, "Select distinct permanent teeth numbered 1 through 32.");
+            return ApiProblem.Invalid(context, "Select distinct teeth: permanent 1 through 32 or primary A through T.");
         }
 
         var provider = await ClinicalAccess.ProviderIdAsync(context, database, cancellationToken);
@@ -139,7 +139,7 @@ internal static class ChartEndpoints
             (request.Condition is ToothCondition condition && !Enum.IsDefined(condition)) ||
             (request.Condition is null && string.IsNullOrWhiteSpace(request.Note)) ||
             !ToothNotation.ValidSurfaces(request.ToothNumber, surfaces) || !FieldValues.Optional(request.Note, 1000) ||
-            (surfaces.Length > 0 && request.Condition is ToothCondition.Crown or ToothCondition.Missing) ||
+            (surfaces.Length > 0 && ToothNotation.WholeTooth(request.Condition)) ||
             (request.Resolved && findingId is null))
         {
             return ApiProblem.Invalid(context, "Enter a valid tooth, a note or condition, and applicable surfaces.");

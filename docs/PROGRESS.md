@@ -325,3 +325,19 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 **Verification** 89 backend tests (including the real SDK tool loop against a local fake of the Messages API), 25 Vitest cases, lint, format, type check, build and 20 Chromium scenarios passed locally. three.js is only in the viewer's lazy chunk.
 
 **Known limits** No real intraoral scans are in the repository; the Chromium scenario uses a generated cube. Large scans (20 to 50 MB) and tablet touch were not tried. The payment plan is recorded on the presentation, not posted to the ledger. The live Claude path was not run against the real API (no key yet).
+
+## S28 — One chart, two views
+
+**Status** Complete locally on `sprint/s28-one-chart`. Adds one migration (`ChartFlagsAndPrimaryTeeth`). First sprint of the plan in `docs/PMS_GAP_ANALYSIS.md`.
+
+| Area | Change |
+| --- | --- |
+| One Chart tab | The **Dental chart** and **3D scan** tabs are now one **Chart** tab: the odontogram on top, the patient's scan and the selected tooth side by side. Front desk staff still see the scan only, as **3D scan**. |
+| Shared selection | Choosing a tooth on the odontogram highlights it on the scan and turns the camera to it. Clicking a tooth on a labelled scan selects it on the odontogram. Teeth with a current note or finding are tinted on the scan in the condition's colour. |
+| One form | `ToothNoteForm` writes every new note and every amendment, from either view: note first, then an optional condition flag, surfaces and proposed treatment, or resolve. A new note on a labelled scan is pinned where the doctor clicked or, with no click, on top of the tooth. On an unlabelled scan the odontogram chooses the tooth and a click places the pin; a note can also stay on the chart only. |
+| Conditions | Ten conditions: decay, fracture, wear, watch, existing restoration, crown, root canal, implant, sealant, missing. Crown, missing, implant and root canal take no surfaces. **Settings → Chart** lets the administrator choose which show as quick flags and in what order. |
+| Primary teeth | Letters A to T (stored as 101 to 120) in the chart, findings, treatments, completions and scan pins, with a Permanent, Mixed or Primary switch that defaults by age. Tooth fields accept `19` or `K`. Teeth3DS primary-tooth labels map to the letters. |
+
+**Verification** 114 backend tests, 31 Vitest cases, lint, format, type check and build passed locally. The chart-treatment and chairside-presentation Chromium scenarios passed against the rebuilt demo. Checked by eye on Owen Takahashi's labelled lower scan: tooth 19 chosen on the chart turned the scan to it, a wear note saved with no click was pinned on top of the tooth and tinted, and a click on tooth 20 on the scan selected it on the chart.
+
+**Known limits** The full Chromium suite was not rerun (only the two scenarios that touch the chart; `completion-ledger.spec.ts` was edited for the tab name but not run). Tooth tints are subtle in the whole-arch view and clear up close. "Show the whole scan" clears the focused pin but does not reset the camera (unchanged from S27). No real scan in the demo has primary teeth, so primary teeth on a scan were checked only by the FDI mapping tests.

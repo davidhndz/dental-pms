@@ -16,7 +16,7 @@ internal static class CompletedProcedureMapping
             entity.ToTable("completed_procedure", table =>
             {
                 table.HasCheckConstraint("ck_completed_fee", "fee_snapshot >= 0");
-                table.HasCheckConstraint("ck_completed_tooth", "tooth_number BETWEEN 1 AND 32");
+                table.HasCheckConstraint("ck_completed_tooth", ToothNotation.ColumnCheck);
             });
             entity.Property(item => item.Id).HasColumnName("id");
             entity.Property(item => item.PatientId).HasColumnName("patient_id");

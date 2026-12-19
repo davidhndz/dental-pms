@@ -42,25 +42,28 @@ test("pin a finding on the 3D scan, present the options and book the same-day pr
   await expect(page.getByRole("heading", { name: fullName })).toBeVisible();
   const patientUrl = page.url();
 
-  await page.getByRole("button", { name: "3D scan", exact: true }).click();
+  await page.getByRole("button", { name: "Chart", exact: true }).click();
   await expect(page.getByText("No intraoral scan yet.", { exact: false })).toBeVisible();
   await page.getByLabel(/Scan file/).setInputFiles({ name: "synthetic-lower.stl", mimeType: "model/stl", buffer: cubeStl() });
   await page.getByLabel("Arch").selectOption("lower");
   await page.getByRole("button", { name: "Upload scan" }).click();
   await expect(page.getByText(/12 triangles/)).toBeVisible();
 
+  // The synthetic scan has no tooth labels, so the tooth comes from the chart and the click places the pin.
+  await page.getByRole("button", { name: /^Tooth 19:/ }).click();
   await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.getByText("Click the scan to pin this note", { exact: false })).toBeVisible();
   const stage = page.locator(".scan-stage");
   const box = (await stage.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByText("Pinned where you clicked", { exact: false })).toBeVisible();
   const form = page.getByRole("form", { name: "Note on the selected tooth" });
-  await form.getByLabel("Tooth (universal)").selectOption("19");
   await form.getByLabel("Decay", { exact: true }).check();
   await form.getByLabel("Occlusal").check();
   await form.getByLabel("Note", { exact: true }).fill("Cracked cusp");
   const treatment = form.getByLabel("Propose treatment (optional)");
   await treatment.selectOption({
-    label: (await treatment.locator("option").filter({ hasText: /^Chairside crown/ }).first().textContent()) ?? "",
+    label: (await treatment.locator("option").filter({ hasText: /Chairside crown/ }).first().textContent()) ?? "",
   });
   await form.getByRole("button", { name: "Save note" }).click();
 

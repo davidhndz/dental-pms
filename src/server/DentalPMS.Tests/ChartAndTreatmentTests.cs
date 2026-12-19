@@ -65,6 +65,90 @@ public sealed class ChartAndTreatmentTests(PmsTestHost host) : IClassFixture<Pms
     }
 
     [Fact]
+    public async Task Chart_TakesPrimaryTeethAndWholeToothConditions()
+    {
+        using var provider = await host.SignInAsAsync("provider");
+        var patientId = Id(7, 5);
+        var findings = $"/api/v1/patients/{patientId}/findings";
+        // Primary teeth A to T are stored as 101 to 120; 121 is not a tooth.
+        using var exam = await SendAsync(provider, $"/api/v1/patients/{patientId}/examinations", new { toothNumbers = new[] { 111, 30 } });
+        exam.EnsureSuccessStatusCode();
+        using var notTooth = await SendAsync(provider, $"/api/v1/patients/{patientId}/examinations", new { toothNumbers = new[] { 121 } });
+        Assert.Equal(HttpStatusCode.BadRequest, notTooth.StatusCode);
+
+        // An implant or a root canal covers the whole tooth, so it takes no surfaces.
+        using var implantSurfaces = await SendAsync(provider, findings,
+            new { toothNumber = 111, condition = "Implant", surfaces = new[] { "Occlusal" }, note = (string?)null });
+        Assert.Equal(HttpStatusCode.BadRequest, implantSurfaces.StatusCode);
+        var rootCanal = await PostAsync(provider, findings,
+            new { toothNumber = 30, condition = "RootCanal", surfaces = Array.Empty<string>(), note = "Treated 2019" });
+        Assert.Equal("RootCanal", rootCanal.GetProperty("condition").GetString());
+
+        // Primary C is a front tooth: an incisal edge, no occlusal surface.
+        using var occlusal = await SendAsync(provider, findings,
+            new { toothNumber = 103, condition = "Wear", surfaces = new[] { "Occlusal" }, note = (string?)null });
+        Assert.Equal(HttpStatusCode.BadRequest, occlusal.StatusCode);
+        var wear = await PostAsync(provider, findings,
+            new { toothNumber = 103, condition = "Wear", surfaces = new[] { "Incisal" }, note = "Flattened edge" });
+        Assert.Equal(103, wear.GetProperty("toothNumber").GetInt32());
+
+        var plan = await PostAsync(provider, "/api/v1/treatment-plans", new { patientId, name = "Primary teeth plan" });
+        var item = await PostAsync(provider, $"/api/v1/treatment-plans/{plan.GetProperty("id").GetGuid()}/items", new
+        {
+            catalogId = Id(10, 4),
+            toothNumber = 111,
+            surfaces = new[] { "Occlusal" }
+        });
+        Assert.Equal(111, item.GetProperty("toothNumber").GetInt32());
+
+        var chart = await provider.GetFromJsonAsync<JsonElement>($"/api/v1/patients/{patientId}/chart?tooth=103");
+        Assert.Contains(chart.GetProperty("examined").EnumerateArray(), entry => entry.GetProperty("number").GetInt32() == 111);
+        Assert.Equal("Flattened edge", Assert.Single(chart.GetProperty("history").EnumerateArray()).GetProperty("note").GetString());
+        Assert.Contains(chart.GetProperty("treatments").EnumerateArray(), entry => entry.GetProperty("number").GetInt32() == 111);
+    }
+
+    [Fact]
+    public async Task ChartFlags_ThePracticeChoosesWhichConditionsShow()
+    {
+        using var admin = await host.SignInAsAsync("admin");
+        using var provider = await host.SignInAsAsync("provider");
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var defaults = await desk.GetFromJsonAsync<JsonElement>("/api/v1/chart/flags");
+        Assert.Equal(10, defaults.GetProperty("flags").GetArrayLength());
+        Assert.Equal("Decay", defaults.GetProperty("flags")[0].GetString());
+        var version = defaults.GetProperty("version").GetGuid();
+        const string path = "/api/v1/practice/chart-flags";
+
+        using var denied = await PmsTestHost.SendVerifiedAsync(provider, HttpMethod.Put, path,
+            new { flags = new[] { "Wear" }, expectedVersion = version });
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var repeated = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Put, path,
+            new { flags = new[] { "Wear", "Wear" }, expectedVersion = version });
+        Assert.Equal(HttpStatusCode.BadRequest, repeated.StatusCode);
+        using var stale = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Put, path,
+            new { flags = new[] { "Wear" }, expectedVersion = Guid.NewGuid() });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+
+        using var saved = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Put, path,
+            new { flags = new[] { "Wear", "Decay", "Watch" }, expectedVersion = version });
+        saved.EnsureSuccessStatusCode();
+        var chosen = await provider.GetFromJsonAsync<JsonElement>("/api/v1/chart/flags");
+        Assert.Equal(new[] { "Wear", "Decay", "Watch" },
+            chosen.GetProperty("flags").EnumerateArray().Select(flag => flag.GetString() ?? "").ToArray());
+        Assert.Equal(10, chosen.GetProperty("all").GetArrayLength());
+
+        // A hidden condition can still be recorded: the flags only choose what the form offers.
+        var finding = await PostAsync(provider, $"/api/v1/patients/{Id(7, 4)}/findings",
+            new { toothNumber = 14, condition = "Sealant", surfaces = new[] { "Occlusal" }, note = (string?)null });
+        Assert.Equal("Sealant", finding.GetProperty("condition").GetString());
+
+        var original = defaults.GetProperty("flags").EnumerateArray().Select(flag => flag.GetString()).ToArray();
+        using var restored = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Put, path,
+            new { flags = original, expectedVersion = chosen.GetProperty("version").GetGuid() });
+        restored.EnsureSuccessStatusCode();
+    }
+
+    [Fact]
     public async Task Treatment_RejectsForeignPatientAndCompetingBookings_AndRestoresCapacityAfterCancellation()
     {
         using var provider = await host.SignInAsAsync("provider");

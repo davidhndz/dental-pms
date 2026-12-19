@@ -1,3 +1,5 @@
+using DentalPMS.Api.Features.Clinical;
+
 namespace DentalPMS.Api.Features.Presentation.Agent;
 
 /// <summary>
@@ -29,7 +31,7 @@ public static class TemplatePresentationWriter
 
     private static DraftItem Item(WriterItem item)
     {
-        var tooth = item.Tooth is int number ? $"Tooth {number}" : null;
+        var tooth = item.Tooth is int number ? $"Tooth {ToothNotation.Label(number)}" : null;
         var surfaces = item.Surfaces.Count == 0 ? null : Join(item.Surfaces.Select(Surface).ToList());
         var note = string.IsNullOrWhiteSpace(item.DoctorNote) ? "" : $" Doctor's note: {item.DoctorNote.Trim()}";
         var (headline, explanation, why) = item.Condition switch
@@ -50,6 +52,30 @@ public static class TemplatePresentationWriter
                 $"{tooth ?? "A tooth"}: a missing tooth",
                 "This tooth is missing.",
                 "Over time a gap can let nearby teeth shift and change your bite."),
+            "Fracture" => (
+                $"{tooth ?? "A tooth"}: a crack",
+                "This tooth has a crack or a broken piece.",
+                "Cracks tend to spread with chewing. Treating it early can save more of the tooth."),
+            "Wear" => (
+                $"{tooth ?? "A tooth"}: worn enamel",
+                "The hard outer layer of this tooth has worn down, often from grinding or acidic food and drink.",
+                "Worn enamel does not grow back, so protecting it now keeps the tooth stronger for longer."),
+            "Watch" => (
+                $"{tooth ?? "A tooth"}: something to keep an eye on",
+                "The doctor noticed something small on this tooth to check again at your next visit.",
+                "Watching it lets the doctor act only if it changes."),
+            "Implant" => (
+                $"{tooth ?? "A tooth"}: an implant",
+                "This tooth is an implant, a replacement root that holds a crown.",
+                "The doctor recommends work on it to keep it healthy and comfortable."),
+            "RootCanal" => (
+                $"{tooth ?? "A tooth"}: a root canal tooth",
+                "This tooth has had a root canal, so the inside of the tooth was cleaned and sealed.",
+                "Teeth with a root canal can be brittle, so they often need a crown to protect them."),
+            "Sealant" => (
+                $"{tooth ?? "A tooth"}: a sealant",
+                "This tooth has a thin protective coating on its chewing surface.",
+                "Sealants keep food and bacteria out of deep grooves where cavities often start."),
             _ => (item.Procedure, $"The doctor recommends a {item.Procedure.ToLowerInvariant()}.",
                 "The doctor can explain how it helps in your case.")
         };

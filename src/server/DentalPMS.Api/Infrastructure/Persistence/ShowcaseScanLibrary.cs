@@ -95,20 +95,25 @@ internal sealed class ShowcaseScanLibrary
     internal static byte Universal(int fdi)
     {
         var (quadrant, position) = (fdi / 10, fdi % 10);
-        if (position is < 1 or > 8) return 0;
+        if (position < 1 || position > (quadrant >= 5 ? 5 : 8)) return 0;
+        // Primary teeth (FDI quadrants 5 to 8) are the letters A to T, stored as 101 to 120.
         return (byte)(quadrant switch
         {
             1 => 9 - position,
             2 => 8 + position,
             3 => 25 - position,
             4 => 24 + position,
+            5 => 106 - position,
+            6 => 105 + position,
+            7 => 116 - position,
+            8 => 115 + position,
             _ => 0
         });
     }
 
     /// <summary>The jaw a case on this Universal tooth needs, or alternating jaws when there is no tooth.</summary>
     public static string ArchFor(int? tooth, int number) =>
-        tooth is >= 1 and <= 16 ? "upper" : tooth is >= 17 and <= 32 ? "lower" : number % 2 == 0 ? "upper" : "lower";
+        tooth is int known ? (Features.Clinical.ToothNotation.Upper(known) ? "upper" : "lower") : number % 2 == 0 ? "upper" : "lower";
 
     private static string? ArchOf(string path)
     {

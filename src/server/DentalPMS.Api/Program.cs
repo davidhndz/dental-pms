@@ -196,6 +196,7 @@ api.MapProcedureCatalog();
 api.MapPatientEndpoints();
 api.MapScheduling();
 api.MapChartEndpoints();
+api.MapChartFlagEndpoints();
 api.MapVisitNoteEndpoints();
 api.MapTreatmentEndpoints();
 api.MapProcedureCompletion();

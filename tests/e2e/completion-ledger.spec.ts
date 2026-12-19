@@ -92,7 +92,7 @@ test("complete a restoration, update the dental chart and record a partial payme
   await expect(page.getByRole("region", { name: "Selected appointment" })).toContainText("Completed");
   await page.getByRole("link", { name: "Open patient profile" }).click();
   await expect(page.getByRole("button", { name: "Billing", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Dental chart", exact: true }).click();
+  await page.getByRole("button", { name: "Chart", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Tooth 30:/ })).toHaveAccessibleName(
     /Existing restoration.*Completed/,
   );

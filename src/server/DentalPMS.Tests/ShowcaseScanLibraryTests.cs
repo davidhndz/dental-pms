@@ -72,6 +72,11 @@ public sealed class ShowcaseScanLibraryTests(PmsTestHost host) : IClassFixture<P
     [InlineData(31, 24)]
     [InlineData(41, 25)]
     [InlineData(48, 32)]
+    [InlineData(55, 101)]
+    [InlineData(61, 106)]
+    [InlineData(75, 111)]
+    [InlineData(85, 120)]
+    [InlineData(56, 0)]
     [InlineData(0, 0)]
     [InlineData(19, 0)]
     public void Universal_ConvertsFdiNumbers(int fdi, int universal) =>

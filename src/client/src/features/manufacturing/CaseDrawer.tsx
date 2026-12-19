@@ -1,3 +1,4 @@
+import { toothLabel } from '../imaging/teeth';
 import { Link } from 'react-router';
 import { ApplianceOrderPanel } from '../orders/ApplianceOrderPanel';
 import type { TreatmentItem } from '../treatments/treatment-api';
@@ -57,7 +58,7 @@ export function CaseDrawer({
       </div>
       <p>
         <Link to={`/patients/${item.patientId}`}>{item.patientName}</Link>
-        {item.toothNumber ? ` · tooth ${item.toothNumber}` : ''}
+        {item.toothNumber ? ` · tooth ${toothLabel(item.toothNumber)}` : ''}
       </p>
       <p>
         <span className={`stage-chip stage-${item.stage}`}>{stageText(item)}</span>

@@ -535,7 +535,7 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("tooth_examination", null, t =>
                         {
-                            t.HasCheckConstraint("ck_examination_number", "tooth_number BETWEEN 1 AND 32");
+                            t.HasCheckConstraint("ck_examination_number", "tooth_number BETWEEN 1 AND 32 OR tooth_number BETWEEN 101 AND 120");
                         });
                 });
 
@@ -596,9 +596,9 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("tooth_finding", null, t =>
                         {
-                            t.HasCheckConstraint("ck_finding_condition", "condition IN ('Decay','ExistingRestoration','Crown','Missing')");
+                            t.HasCheckConstraint("ck_finding_condition", "condition IN ('Decay','ExistingRestoration','Crown','Missing','Fracture','Wear','Watch','Implant','RootCanal','Sealant')");
 
-                            t.HasCheckConstraint("ck_finding_number", "tooth_number BETWEEN 1 AND 32");
+                            t.HasCheckConstraint("ck_finding_number", "tooth_number BETWEEN 1 AND 32 OR tooth_number BETWEEN 101 AND 120");
                         });
                 });
 
@@ -872,7 +872,7 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("scan_marker", null, t =>
                         {
-                            t.HasCheckConstraint("ck_scan_marker_tooth", "tooth_number BETWEEN 1 AND 32");
+                            t.HasCheckConstraint("ck_scan_marker_tooth", "tooth_number BETWEEN 1 AND 32 OR tooth_number BETWEEN 101 AND 120");
                         });
                 });
 
@@ -1840,6 +1840,11 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("id");
 
+                    b.PrimitiveCollection<string[]>("ChartFlags")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("chart_flags");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -2534,7 +2539,7 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_completed_fee", "fee_snapshot >= 0");
 
-                            t.HasCheckConstraint("ck_completed_tooth", "tooth_number BETWEEN 1 AND 32");
+                            t.HasCheckConstraint("ck_completed_tooth", "tooth_number BETWEEN 1 AND 32 OR tooth_number BETWEEN 101 AND 120");
                         });
                 });
 
@@ -2760,7 +2765,7 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_treatment_status", "status IN ('Proposed','Accepted','Scheduled','Completed','Declined','Cancelled')");
 
-                            t.HasCheckConstraint("ck_treatment_tooth", "tooth_number BETWEEN 1 AND 32");
+                            t.HasCheckConstraint("ck_treatment_tooth", "tooth_number BETWEEN 1 AND 32 OR tooth_number BETWEEN 101 AND 120");
                         });
                 });
 

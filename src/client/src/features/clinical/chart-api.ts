@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { getJson, post, writeJson } from '../../lib/http';
+import { isAnterior } from '../imaging/teeth';
 
 export const toothSurface = z.enum([
   'Mesial',
@@ -9,13 +10,40 @@ export const toothSurface = z.enum([
   'Occlusal',
   'Incisal',
 ]);
-export const toothCondition = z.enum(['Decay', 'ExistingRestoration', 'Crown', 'Missing']);
-export const conditionLabel = {
+export const toothCondition = z.enum([
+  'Decay',
+  'ExistingRestoration',
+  'Crown',
+  'Missing',
+  'Fracture',
+  'Wear',
+  'Watch',
+  'Implant',
+  'RootCanal',
+  'Sealant',
+]);
+export type ToothCondition = z.infer<typeof toothCondition>;
+export const conditionLabel: Record<ToothCondition, string> = {
   Decay: 'Decay',
   ExistingRestoration: 'Existing restoration',
   Crown: 'Crown',
   Missing: 'Missing',
+  Fracture: 'Fracture',
+  Wear: 'Wear',
+  Watch: 'Watch',
+  Implant: 'Implant',
+  RootCanal: 'Root canal',
+  Sealant: 'Sealant',
 };
+/** Conditions that cover the whole tooth, so they take no surfaces. */
+export function wholeTooth(condition: ToothCondition | null | undefined) {
+  return (
+    condition === 'Crown' ||
+    condition === 'Missing' ||
+    condition === 'Implant' ||
+    condition === 'RootCanal'
+  );
+}
 /** A finding's title: its condition, or "Note" when the doctor only wrote a note about the tooth. */
 export function findingTitle(condition: z.infer<typeof toothCondition> | null | undefined) {
   return condition ? conditionLabel[condition] : 'Note';
@@ -48,8 +76,10 @@ export type FindingValues = Pick<
   'toothNumber' | 'condition' | 'surfaces' | 'note' | 'resolved'
 >;
 
-export function chartHistory(patientId: string, tooth: number, signal: AbortSignal) {
-  return getJson(`/patients/${patientId}/chart?tooth=${tooth}`, chart, signal);
+export type Chart = z.infer<typeof chart>;
+
+export function chartHistory(patientId: string, tooth: number | undefined, signal: AbortSignal) {
+  return getJson(`/patients/${patientId}/chart${tooth ? `?tooth=${tooth}` : ''}`, chart, signal);
 }
 
 export function recordFinding(patientId: string, values: FindingValues, previous?: string) {
@@ -62,6 +92,22 @@ export async function recordExam(patientId: string, tooth: number) {
 }
 
 export function applicableSurfaces(number: number) {
-  const anterior = (number >= 6 && number <= 11) || (number >= 22 && number <= 27);
+  const anterior = isAnterior(number);
   return toothSurface.options.filter((surface) => surface !== (anterior ? 'Occlusal' : 'Incisal'));
+}
+
+const chartFlags = z.object({
+  flags: z.array(toothCondition),
+  all: z.array(toothCondition),
+  version: z.uuid(),
+});
+export type ChartFlags = z.infer<typeof chartFlags>;
+export const chartFlagsKey = ['chart-flags'] as const;
+
+export function loadChartFlags(signal: AbortSignal) {
+  return getJson('/chart/flags', chartFlags, signal);
+}
+
+export function saveChartFlags(flags: ToothCondition[], expectedVersion: string) {
+  return writeJson('/practice/chart-flags', 'PUT', { flags, expectedVersion }, chartFlags);
 }

@@ -1,3 +1,4 @@
+import { toothLabel } from '../imaging/teeth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, X } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
@@ -152,7 +153,7 @@ function PresentationBody({ presentation }: { presentation: Presentation }) {
                 aria-pressed={index === active}
                 onClick={() => setActive(index)}
               >
-                {item.toothNumber ? `Tooth ${item.toothNumber}` : item.procedure}
+                {item.toothNumber ? `Tooth ${toothLabel(item.toothNumber)}` : item.procedure}
               </button>
             ))}
           </nav>
@@ -364,8 +365,8 @@ function PresentationScan({
           point: marker.point,
           normal: marker.normal,
           condition: marker.condition,
-          label: String(marker.toothNumber),
-          title: `Tooth ${marker.toothNumber}`,
+          label: toothLabel(marker.toothNumber),
+          title: `Tooth ${toothLabel(marker.toothNumber)}`,
         }))}
         focusId={focus}
         autoRotate={!focus}

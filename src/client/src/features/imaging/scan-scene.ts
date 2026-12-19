@@ -46,6 +46,12 @@ export type ScanScene = {
   /** Colours each tooth from a per-triangle map. Returns false when the map does not fit the loaded mesh. */
   setToothMap(map: Uint8Array | null): boolean;
   highlightTooth(tooth: number | null): void;
+  /** Tints teeth by colour, such as the condition recorded on each one. */
+  setToothTints(tints: ReadonlyMap<number, string>): void;
+  /** A spot on top of a labelled tooth to pin a note to, in the file's own coordinates. */
+  toothAnchor(tooth: number): { point: Vector3Tuple; normal: Vector3Tuple } | null;
+  /** Turns the camera to a labelled tooth. */
+  focusTooth(tooth: number): void;
   setMarking(on: boolean): void;
   focus(id: string | null): void;
   resetView(): void;
@@ -118,6 +124,7 @@ export function createScanScene(container: HTMLElement): ScanScene {
   let focused: string | null = null;
   let toothMap: Uint8Array | null = null;
   let highlighted: number | null = null;
+  let tints = new Map<number, Color>();
   let marking = false;
   let pickHandler: ((pick: Pick) => void) | undefined;
   let markerHandler: ((id: string) => void) | undefined;
@@ -179,7 +186,12 @@ export function createScanScene(container: HTMLElement): ScanScene {
     const colors = new Float32Array(count * 3);
     for (let triangle = 0; triangle < toothMap.length; triangle++) {
       const tooth = toothMap[triangle];
-      const color = tooth === 0 ? GUM : tooth === highlighted ? HIGHLIGHT : TOOTH;
+      const color =
+        tooth === 0
+          ? GUM
+          : tooth === highlighted
+            ? HIGHLIGHT
+            : (tints.get(tooth as number) ?? TOOTH);
       for (let corner = 0; corner < 3; corner++) {
         const offset = (triangle * 3 + corner) * 3;
         colors[offset] = color.r;
@@ -192,6 +204,56 @@ export function createScanScene(container: HTMLElement): ScanScene {
     surface.vertexColors = true;
     surface.color.set(0xffffff);
     surface.needsUpdate = true;
+  }
+
+  /** The top of a labelled tooth: the triangle furthest along the tooth's average outward normal. */
+  function anchorOf(tooth: number) {
+    const mesh = meshes[0];
+    if (!toothMap || !mesh) return null;
+    const position = mesh.geometry.getAttribute('position');
+    const a = new Vector3();
+    const b = new Vector3();
+    const c = new Vector3();
+    const centroid = new Vector3();
+    const normal = new Vector3();
+    const centers: Vector3[] = [];
+    for (let triangle = 0; triangle < toothMap.length; triangle++) {
+      if (toothMap[triangle] !== tooth) continue;
+      a.fromBufferAttribute(position, triangle * 3);
+      b.fromBufferAttribute(position, triangle * 3 + 1);
+      c.fromBufferAttribute(position, triangle * 3 + 2);
+      const center = a.clone().add(b).add(c).divideScalar(3);
+      centers.push(center);
+      centroid.add(center);
+      // The cross product's length is twice the area, so bigger triangles count for more.
+      normal.add(b.clone().sub(a).cross(c.clone().sub(a)));
+    }
+    if (centers.length === 0) return null;
+    centroid.divideScalar(centers.length);
+    if (normal.lengthSq() === 0) normal.set(0, 1, 0);
+    normal.normalize();
+    let top = centers[0] as Vector3;
+    let best = -Infinity;
+    for (const center of centers) {
+      const height = center.clone().sub(centroid).dot(normal);
+      if (height > best) {
+        best = height;
+        top = center;
+      }
+    }
+    return { point: top, normal };
+  }
+
+  function flyTo(point: Vector3, normal: Vector3) {
+    model.updateMatrixWorld();
+    const target = inner.localToWorld(point.clone());
+    const direction = normal
+      .clone()
+      .transformDirection(inner.matrixWorld)
+      .add(new Vector3(0, 0.35, 0))
+      .normalize();
+    controls.autoRotate = false;
+    viewFrom(direction, target, radius * 1.5, true);
   }
 
   function markerSize() {
@@ -296,7 +358,8 @@ export function createScanScene(container: HTMLElement): ScanScene {
       markerHandler?.(pinHit.object.userData.markerId as string);
       return;
     }
-    if (!marking) return;
+    // A labelled scan always lets a click choose a tooth; an unlabelled one only takes clicks while placing a pin.
+    if (!marking && !toothMap) return;
     const { hit, bounds } = cast(event, meshes);
     if (!hit?.face) return;
     const local = inner.worldToLocal(hit.point.clone());
@@ -395,14 +458,26 @@ export function createScanScene(container: HTMLElement): ScanScene {
       drawPins();
       const marker = markers.find((item) => item.id === id);
       if (!marker) return;
-      model.updateMatrixWorld();
-      const target = inner.localToWorld(new Vector3(...marker.point));
-      const normal = new Vector3(...marker.normal)
-        .normalize()
-        .transformDirection(inner.matrixWorld);
-      const direction = normal.add(new Vector3(0, 0.35, 0)).normalize();
-      controls.autoRotate = false;
-      viewFrom(direction, target, radius * 1.5, true);
+      flyTo(new Vector3(...marker.point), new Vector3(...marker.normal).normalize());
+    },
+    setToothTints(next) {
+      tints = new Map(
+        [...next].map(([tooth, color]) => [tooth, TOOTH.clone().lerp(new Color(color), 0.6)]),
+      );
+      paintTeeth();
+    },
+    toothAnchor(tooth) {
+      const anchor = anchorOf(tooth);
+      return anchor
+        ? {
+            point: [anchor.point.x, anchor.point.y, anchor.point.z],
+            normal: [anchor.normal.x, anchor.normal.y, anchor.normal.z],
+          }
+        : null;
+    },
+    focusTooth(tooth) {
+      const anchor = anchorOf(tooth);
+      if (anchor) flyTo(anchor.point, anchor.normal);
     },
     resetView: () => resetView(true),
     turn() {

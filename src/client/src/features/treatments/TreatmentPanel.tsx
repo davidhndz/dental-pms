@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { applicableSurfaces } from '../clinical/chart-api';
-import type { ChartTreatment } from '../clinical/ChartPanel';
+import type { ChartTreatment } from '../clinical/ChartWorkspace';
+import { parseTooth, toothLabel } from '../imaging/teeth';
 import { ApiError } from '../../lib/http';
 import { listAppliances } from '../orders/order-api';
 import { ApplianceOrderPanel } from '../orders/ApplianceOrderPanel';
@@ -162,7 +163,7 @@ function ProposalForm({
   close: () => void;
 }) {
   const [catalogId, setCatalog] = useState('');
-  const [tooth, setTooth] = useState(source ? String(source.tooth) : '');
+  const [tooth, setTooth] = useState(source ? toothLabel(source.tooth) : '');
   const queryClient = useQueryClient();
   const catalog = useQuery({
     queryKey: ['treatment-catalog'],
@@ -177,8 +178,8 @@ function ProposalForm({
       close();
     },
   });
-  const number = Number(tooth);
-  const surfaces = number >= 1 && number <= 32 ? applicableSurfaces(number) : [];
+  const number = parseTooth(tooth);
+  const surfaces = number ? applicableSurfaces(number) : [];
   const fromFinding = source?.tooth === number ? source : undefined;
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -188,7 +189,7 @@ function ProposalForm({
       id: String(data.get('plan')),
       values: {
         catalogId,
-        toothNumber: tooth ? Number(tooth) : null,
+        toothNumber: number ?? null,
         surfaces: surfaces.filter((surface) => data.getAll('surface').includes(surface)),
         findingId: fromFinding?.findingId,
       },
@@ -199,7 +200,7 @@ function ProposalForm({
     <form className="sub-form" onSubmit={submit}>
       <h3>Propose treatment</h3>
       {source?.findingId && (
-        <p className="muted">From the selected finding on tooth {source.tooth}.</p>
+        <p className="muted">From the selected finding on tooth {toothLabel(source.tooth)}.</p>
       )}
       <div className="form-grid">
         <div className="field">
@@ -229,12 +230,13 @@ function ProposalForm({
           </select>
         </div>
         <div className="field">
-          <label htmlFor="proposal-tooth">Tooth number</label>
+          <label htmlFor="proposal-tooth">Tooth (1–32 or A–T)</label>
           <input
             id="proposal-tooth"
-            type="number"
-            min={1}
-            max={32}
+            type="text"
+            inputMode="text"
+            maxLength={2}
+            pattern="([1-9]|[12][0-9]|3[0-2]|[A-Ta-t])"
             required={!!selected?.requiresTooth}
             value={tooth}
             onChange={(event) => setTooth(event.target.value)}
@@ -317,7 +319,7 @@ function TreatmentRow({
       </div>
       <p className="record-reference">
         {item.durationMinutes} min{item.quotedFee ? ` · Quoted $${item.quotedFee}` : ''}
-        {item.toothNumber ? ` · Tooth ${item.toothNumber}` : ''}
+        {item.toothNumber ? ` · Tooth ${toothLabel(item.toothNumber)}` : ''}
         {item.surfaces.length ? ` · ${item.surfaces.join(', ')}` : ''}
       </p>
       {canOrder && !ordering && (

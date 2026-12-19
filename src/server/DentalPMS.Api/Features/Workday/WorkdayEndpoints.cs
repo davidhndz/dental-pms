@@ -191,6 +191,19 @@ internal static class WorkdayEndpoints
                     visit.Status == AppointmentStatus.Scheduled), token);
             if (overdue > 0)
                 tasks.Add(new("recall", $"{overdue} patients are overdue for recall", "None of them has a visit booked", "/recall", 3));
+            var unread = await database.PatientMessages.AsNoTracking().Where(item =>
+                    item.Direction == Messaging.MessageDirection.Inbound && item.ReadAt == null)
+                .Select(item => item.PatientId).Distinct().CountAsync(token);
+            if (unread > 0)
+                tasks.Add(new("message", unread == 1 ? "A patient is waiting for a reply" : $"{unread} patients are waiting for a reply",
+                    "Their texts need a person", "/messages", 1));
+            var now = clock.GetUtcNow();
+            var unconfirmed = await database.Appointments.AsNoTracking().CountAsync(item =>
+                item.Status == AppointmentStatus.Scheduled && item.ConfirmedAt == null && item.ScheduledStart > now &&
+                item.ScheduledStart <= now.AddDays(2), token);
+            if (unconfirmed > 0)
+                tasks.Add(new("confirm", $"{unconfirmed} visits in the next two days are not confirmed",
+                    "Call the ones the reminder did not reach", "/messages", 3));
         }
 
         return Results.Ok(new MyDay(today, greeting, providerId is not null,

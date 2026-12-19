@@ -35,6 +35,9 @@ const CheckoutPage = lazy(() =>
 const RecallPage = lazy(() =>
   import('../features/recall/RecallPage').then((module) => ({ default: module.RecallPage })),
 );
+const MessagesPage = lazy(() =>
+  import('../features/messaging/MessagesPage').then((module) => ({ default: module.MessagesPage })),
+);
 const MyDayPage = lazy(() =>
   import('../features/workday/MyDayPage').then((module) => ({ default: module.MyDayPage })),
 );
@@ -104,6 +107,7 @@ export function App() {
         >
           <Route index element={<Navigate to="/my-day" replace />} />
           <Route path="my-day" element={<MyDayPage />} />
+          <Route path="messages" element={<MessagesPage />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="patients" element={<PatientListPage />} />
           <Route path="patients/new" element={<PatientForm />} />

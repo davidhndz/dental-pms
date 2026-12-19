@@ -14,7 +14,8 @@ public sealed record AppointmentResponse(
     string OperatoryName, Guid AppointmentTypeId, string AppointmentTypeName, DateTimeOffset ScheduledStart,
     DateTimeOffset ScheduledEnd, AppointmentStatus Status, DateTimeOffset? ActualArrival, DateTimeOffset? ActualStart,
     DateTimeOffset? ActualEnd, DateTimeOffset? ActualCheckout, string? CancellationReason, Guid Version,
-    IReadOnlyList<AppointmentTreatmentResponse> Treatments, ExamBlock? Exam = null);
+    IReadOnlyList<AppointmentTreatmentResponse> Treatments, ExamBlock? Exam = null, DateTimeOffset? ConfirmedAt = null,
+    string? ConfirmedVia = null);
 
 public sealed record ExamBlock(Guid ProviderId, string ProviderName, DateTimeOffset Start, DateTimeOffset End);
 

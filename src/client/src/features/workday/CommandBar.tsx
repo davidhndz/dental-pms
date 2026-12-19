@@ -12,6 +12,7 @@ const pages: (Command & { permission?: Permission })[] = [
   { label: 'New patient', hint: 'Action', to: '/patients/new' },
   { label: 'Schedule', hint: 'Page', to: '/schedule', permission: 'ManageAppointments' },
   { label: 'Treatments', hint: 'Page', to: '/treatments', permission: 'ManageAppointments' },
+  { label: 'Messages', hint: 'Page', to: '/messages', permission: 'ManageAppointments' },
   { label: 'Recall list', hint: 'Page', to: '/recall', permission: 'ManageAppointments' },
   { label: 'Production', hint: 'Page', to: '/production' },
   { label: 'Audit log', hint: 'Page', to: '/audit', permission: 'ViewAudit' },

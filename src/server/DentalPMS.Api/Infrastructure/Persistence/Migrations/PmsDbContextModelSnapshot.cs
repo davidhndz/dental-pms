@@ -1758,6 +1758,113 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("resin_type", (string)null);
                 });
 
+            modelBuilder.Entity("DentalPMS.Api.Features.Messaging.ContactPreference", b =>
+                {
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("patient_id");
+
+                    b.Property<bool>("EmailConsent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("email_consent");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("source");
+
+                    b.Property<bool>("TextConsent")
+                        .HasColumnType("boolean")
+                        .HasColumnName("text_consent");
+
+                    b.Property<DateTimeOffset?>("TextOptedOutAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("text_opted_out_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_id");
+
+                    b.HasKey("PatientId");
+
+                    b.ToTable("contact_preference", (string)null);
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Messaging.PatientMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AppointmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("appointment_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("body");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("channel");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("direction");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("PatientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("patient_id");
+
+                    b.Property<string>("ProviderReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("provider_reference");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<Guid?>("SentById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sent_by_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId", "Kind");
+
+                    b.HasIndex("PatientId", "At");
+
+                    b.ToTable("patient_message", (string)null);
+                });
+
             modelBuilder.Entity("DentalPMS.Api.Features.Notifications.StaffNotification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2635,6 +2742,15 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("cancellation_reason");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<string>("ConfirmedVia")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("confirmed_via");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -4013,6 +4129,29 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                     b.HasOne("DentalPMS.Api.Features.Materials.ResinType", null)
                         .WithMany()
                         .HasForeignKey("ResinTag")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Messaging.ContactPreference", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Patients.Patient", null)
+                        .WithOne()
+                        .HasForeignKey("DentalPMS.Api.Features.Messaging.ContactPreference", "PatientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Messaging.PatientMessage", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Scheduling.Appointment", null)
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DentalPMS.Api.Features.Patients.Patient", null)
+                        .WithMany()
+                        .HasForeignKey("PatientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -155,3 +155,10 @@
 - My day is built from existing records on each request, not a separate task table, so a task disappears the moment its cause is fixed (the note is signed, the print is replaced). Treating staff see their own column; everyone else sees the whole practice.
 - The patient summary follows the same permissions as the screens it summarises: balances only for payment roles, alert text only for clinical roles (others see the count).
 - The command bar searches through the existing patient search, so it adds no new data access.
+
+## S35 messaging
+
+- Messages go through one sender interface. Only a simulated sender exists, which marks messages delivered without sending them anywhere; a real texting provider (and its incoming-message webhook) needs your approval and its own account. The simulate-reply endpoint stands in for that webhook.
+- Consent is checked on every send, automatic or manual. A STOP reply is honoured on that channel until the patient replies START, and staff cannot switch texting back on for them; the opt-out confirmation itself is the one message sent after a STOP.
+- A C reply confirms the visit the most recent reminder was about, or else the patient's next unconfirmed visit. Confirmation is stored on the appointment and cleared when its time changes, so a moved visit is reminded and confirmed again.
+- Reminders run in the app on a timer (off unless `Messaging:Reminders:Enabled`), and each visit gets at most one, so the pass is safe to run often. Message templates are fixed wording for now.

@@ -37,6 +37,7 @@ export function StaffShell({ session }: { session: StaffSession }) {
           <NavLink to="/my-day">My day</NavLink>
           {can(session, 'ManageAppointments') && <NavLink to="/schedule">Schedule</NavLink>}
           {can(session, 'ManageAppointments') && <NavLink to="/treatments">Treatments</NavLink>}
+          {can(session, 'ManageAppointments') && <NavLink to="/messages">Messages</NavLink>}
           {can(session, 'ManageAppointments') && <NavLink to="/recall">Recall</NavLink>}
           <NavLink to="/production">Production</NavLink>
           {can(session, 'ViewAudit') && <NavLink to="/audit">Audit log</NavLink>}

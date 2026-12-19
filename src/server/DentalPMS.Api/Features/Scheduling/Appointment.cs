@@ -22,6 +22,10 @@ public sealed class Appointment : VersionedRecord
     public DateTimeOffset? ExamStart { get; set; }
     public DateTimeOffset? ExamEnd { get; set; }
 
+    /// <summary>When the patient confirmed this visit, and how ("Text reply", "Phone"). Cleared when the time changes.</summary>
+    public DateTimeOffset? ConfirmedAt { get; set; }
+    public string? ConfirmedVia { get; set; }
+
     public bool TryTransition(AppointmentStatus next, Guid actorId, DateTimeOffset now, string? reason)
     {
         var allowed = (Status, next) switch

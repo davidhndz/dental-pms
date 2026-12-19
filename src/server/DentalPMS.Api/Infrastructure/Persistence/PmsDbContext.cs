@@ -70,6 +70,8 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<InsuranceCarrier> InsuranceCarriers => Set<InsuranceCarrier>();
     public DbSet<PaymentPlan> PaymentPlans => Set<PaymentPlan>();
     public DbSet<Features.Audit.AuditEvent> AuditEvents => Set<Features.Audit.AuditEvent>();
+    public DbSet<Features.Messaging.PatientMessage> PatientMessages => Set<Features.Messaging.PatientMessage>();
+    public DbSet<Features.Messaging.ContactPreference> ContactPreferences => Set<Features.Messaging.ContactPreference>();
     public DbSet<Features.Recall.RecallType> RecallTypes => Set<Features.Recall.RecallType>();
     public DbSet<Features.Recall.PatientRecall> PatientRecalls => Set<Features.Recall.PatientRecall>();
     public DbSet<InsurancePlan> InsurancePlans => Set<InsurancePlan>();
@@ -124,6 +126,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         builder.MapInsurance();
         builder.MapPaymentPlans();
         Features.Audit.AuditMapping.MapAudit(builder);
+        Features.Messaging.MessagingMapping.MapMessaging(builder);
         Features.Recall.RecallMapping.MapRecall(builder);
         builder.MapPresentations();
     }

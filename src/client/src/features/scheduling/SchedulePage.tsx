@@ -616,6 +616,14 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
                     {item.treatments.some((link) => link.active) ? ' · Tx' : ''}
                   </span>
                   {item.status !== 'Scheduled' && <span>{statusLabel[item.status]}</span>}
+                  {item.status === 'Scheduled' && item.confirmedAt && (
+                    <span
+                      className="confirmed-mark"
+                      title={`Confirmed by ${item.confirmedVia ?? 'patient'}`}
+                    >
+                      ✓ Confirmed
+                    </span>
+                  )}
                 </>
               );
             }}

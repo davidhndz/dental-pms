@@ -135,6 +135,13 @@ internal sealed class BookingService(
         appointment.ProviderId = request.ProviderId;
         appointment.OperatoryId = request.OperatoryId;
         appointment.AppointmentTypeId = request.AppointmentTypeId;
+        if (appointment.ScheduledStart != start)
+        {
+            // A confirmation is for a time; a moved visit needs confirming again.
+            appointment.ConfirmedAt = null;
+            appointment.ConfirmedVia = null;
+        }
+
         appointment.ScheduledStart = start;
         appointment.ScheduledEnd = end;
         appointment.ExamProviderId = examResource is null ? null : request.ExamProviderId;

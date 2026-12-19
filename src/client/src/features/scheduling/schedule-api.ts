@@ -13,6 +13,8 @@ export const visitStatus = z.enum([
 ]);
 const option = z.object({ id: z.uuid(), name: z.string() });
 export const appointment = z.object({
+  confirmedAt: z.string().nullable().optional(),
+  confirmedVia: z.string().nullable().optional(),
   exam: z
     .object({ providerId: z.uuid(), providerName: z.string(), start: z.string(), end: z.string() })
     .nullable()

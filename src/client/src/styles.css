@@ -3540,3 +3540,138 @@ kbd {
     max-width: 14rem;
   }
 }
+
+/* Messages */
+.messages-layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.message-list ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.5rem;
+  width: 100%;
+  padding: 0.55rem 0.6rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.thread-row.selected {
+  background: #eaf1fb;
+}
+
+.thread-row.unread strong {
+  color: #12355b;
+}
+
+.thread-preview {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: #5b6573;
+  font-size: 0.88rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.thread-row small {
+  grid-column: 1 / -1;
+  color: #7a8492;
+}
+
+.unread-count {
+  min-width: 1.4rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: #1f6feb;
+  color: #fff;
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.unconfirmed-row {
+  display: grid;
+  border-bottom: 1px solid #eef1f4;
+}
+
+.bubbles {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 26rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.bubble {
+  max-width: 75%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 14px;
+}
+
+.bubble p {
+  margin: 0;
+}
+
+.bubble small {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.bubble.in {
+  justify-self: start;
+  background: #eef1f4;
+}
+
+.bubble.out {
+  justify-self: end;
+  background: #1f6feb;
+  color: #fff;
+}
+
+.composer {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+
+.composer textarea,
+.composer input {
+  flex: 1;
+}
+
+.composer.simulate {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed #d3d9e0;
+}
+
+.consent-toggles {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.confirmed-mark {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #1d6f42;
+}
+
+@media (max-width: 1100px) {
+  .messages-layout {
+    grid-template-columns: 1fr;
+  }
+}

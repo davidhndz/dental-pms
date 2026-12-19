@@ -24,7 +24,8 @@ internal static class AppointmentQueries
                            link.Item.DurationMinutes, link.ReleasedAt == null)).ToList(),
                    appointment.ExamProviderId == null ? null : database.Providers.Where(item => item.Id == appointment.ExamProviderId)
                        .Select(item => new ExamBlock(item.Id, item.DisplayName, appointment.ExamStart!.Value, appointment.ExamEnd!.Value))
-                       .FirstOrDefault());
+                       .FirstOrDefault(),
+                   appointment.ConfirmedAt, appointment.ConfirmedVia);
     }
 
     public static Task<AppointmentResponse?> FindAsync(PmsDbContext database, Guid id, CancellationToken cancellationToken)

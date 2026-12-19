@@ -77,6 +77,7 @@ public static class DemoSeed
             await InsuranceDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await AccountDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await RecallDemoSeed.ApplyPatientsAsync(database, clock.GetUtcNow(), cancellationToken);
+            await MessagingDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);

@@ -136,6 +136,9 @@ builder.Services.AddProblemDetails(options =>
     };
 });
 
+builder.Services.AddSingleton<DentalPMS.Api.Features.Messaging.IPatientMessageSender, DentalPMS.Api.Features.Messaging.SimulatedMessageSender>();
+builder.Services.AddScoped<DentalPMS.Api.Features.Messaging.MessagingService>();
+builder.Services.AddHostedService<DentalPMS.Api.Features.Messaging.ReminderWorker>();
 var app = builder.Build();
 if (migrateOnly)
 {
@@ -218,6 +221,7 @@ DentalPMS.Api.Features.Recall.RecallEndpoints.MapRecallEndpoints(api);
 api.MapCheckoutEndpoints();
 DentalPMS.Api.Features.Audit.AuditEndpoints.MapAuditEndpoints(api);
 DentalPMS.Api.Features.Workday.WorkdayEndpoints.MapWorkdayEndpoints(api);
+DentalPMS.Api.Features.Messaging.MessagingEndpoints.MapMessagingEndpoints(api);
 api.MapPresentationEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();

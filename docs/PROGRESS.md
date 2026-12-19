@@ -413,3 +413,17 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 | Patient summary | One line under every patient's name: age, alerts (text only for clinical staff), next visit, recall status, insurance, what they owe (only for staff who take payments) and open treatment with cases in production. |
 | Command bar | ⌘K or Ctrl+K anywhere opens a search for patients by name or number and for pages, filtered by the person's permissions. Arrow keys and Enter to go. |
 | Tablet | Under 1,100 px wide the navigation scrolls, My day stacks into one column and touch targets are at least 44 px tall. |
+
+## S35 — Patient messaging
+
+**Status** Complete locally on `sprint/s35-messaging`. Adds one migration (`PatientMessaging`).
+
+| Area | Change |
+| --- | --- |
+| Messages page | One inbox of patient conversations, newest and unread first, and a **Not confirmed** list of visits in the next two days. Each thread shows the patient's next visit and whether it is confirmed, and staff can text from it. |
+| Reminders | Every ten minutes (and on **Send due reminders now**), each patient with a visit in the next two days who has not had a reminder gets a text, or an email if they only agreed to email. |
+| Replies | **C** (or YES) confirms the visit and sends a thank-you. **STOP** opts the patient out of texts, and only **START** from the patient turns them back on. Anything else waits in the inbox and notifies the front desk. |
+| Confirmation | Confirmed visits show a ✓ on the calendar and in the visit details. Moving a visit clears its confirmation. Staff can mark a visit confirmed by phone. |
+| Consent | Per patient: agreed to texts, agreed to email, when they opted out and how it was recorded. Nothing is sent without consent, and staff cannot override a STOP. |
+| My day | The front desk sees patients waiting for a reply and visits not yet confirmed. |
+| Simulated sender | Nothing leaves the app. A **Simulate reply** box on each thread plays the patient for the demo. |

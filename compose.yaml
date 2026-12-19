@@ -54,6 +54,9 @@ services:
       Agent__Model: ${PMS_AGENT_MODEL:-claude-sonnet-5-5}
       Agent__MaxRunsPerDay: ${PMS_AGENT_MAX_RUNS:-50}
       ANTHROPIC_API_KEY: ${PMS_ANTHROPIC_API_KEY:-}
+      # Patient texts and emails go through a simulated sender: nothing leaves the app. Reminders go out two days ahead.
+      Messaging__Reminders__Enabled: ${PMS_REMINDERS:-true}
+      Messaging__Reminders__IntervalMinutes: ${PMS_REMINDER_MINUTES:-10}
       Demo__PrinterSimulator: ${PMS_SIMULATOR:-true}
       Demo__SimulatorSpeed: ${PMS_SIM_SPEED:-10}
     volumes:

@@ -60,6 +60,10 @@ export function VisitDetails({
     ['Started', item.actualStart],
     ['Ended', item.actualEnd],
     ['Checked out', item.actualCheckout],
+    [
+      `Confirmed${item.confirmedVia ? ` (${item.confirmedVia.toLowerCase()})` : ''}`,
+      item.confirmedAt,
+    ],
   ];
 
   function cancel(event: FormEvent<HTMLFormElement>) {

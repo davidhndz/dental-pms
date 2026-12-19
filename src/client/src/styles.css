@@ -3847,3 +3847,32 @@ kbd {
   margin-bottom: 1rem;
   border-left: 4px solid #c0392b;
 }
+
+/* Card payments */
+.card-form,
+.card-payment-panel {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 26rem;
+}
+
+.card-form label,
+.card-payment-panel > label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.card-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.card-form-note {
+  font-size: 0.8rem;
+}
+
+.card-payment-panel {
+  margin: 0.75rem 0;
+}

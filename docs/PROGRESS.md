@@ -454,3 +454,16 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 | Eligibility | Every coverage of every patient with a visit in the next two days is checked every few hours and on demand. Only problems are shown, on the Claims page and in My day. |
 | Roles | Claims are for administrators, office managers, front desk and billing. Billing's My day shows claims to send and payments to review. |
 | Simulated clearinghouse | Nothing is sent. Fixed rules show every path: a member ID ending in 0 is not found; a crown with no X-ray is denied; lines of $1,000 or more are paid at 90%. |
+
+## S38 — Card payments
+
+**Status** Complete locally on `sprint/s38-payments`. Adds one migration (`CardPayments`).
+
+| Area | Change |
+| --- | --- |
+| At the desk | **Card or pay link** on the patient's ledger: enter an amount, then the card. An approved card posts a Card payment to the ledger in the same save. A double click or a retried request never charges twice. |
+| Text to pay | The same panel texts the patient a link (consent rules from S35 apply). The link opens a phone page with the amount and a card form, works once, and expires after 14 days. |
+| Visit page | The visit page from S36 now lets the patient pay what they owe. The amount is worked out by the server, never sent by the phone. |
+| What is kept | Only the card brand, last four digits, processor reference and outcome. The full number and security code are never stored or logged (a test checks this). |
+| Simulated processor | No card is charged. Every well-formed card is approved, except 4000 0000 0000 0002 (declined) and 4000 0000 0000 9995 (insufficient funds). Card number, expiry and security code are checked first. |
+| Not done | Third-party patient financing is left out: it means a lending partner, so it is on the approval list with a real payment test account. |

@@ -78,6 +78,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<Features.Claims.ClaimLine> ClaimLines => Set<Features.Claims.ClaimLine>();
     public DbSet<Features.Claims.EligibilityCheck> EligibilityChecks => Set<Features.Claims.EligibilityCheck>();
     public DbSet<Features.Claims.ChargeSettlement> ChargeSettlements => Set<Features.Claims.ChargeSettlement>();
+    public DbSet<Features.Payments.CardPayment> CardPayments => Set<Features.Payments.CardPayment>();
     public DbSet<Features.Recall.RecallType> RecallTypes => Set<Features.Recall.RecallType>();
     public DbSet<Features.Recall.PatientRecall> PatientRecalls => Set<Features.Recall.PatientRecall>();
     public DbSet<InsurancePlan> InsurancePlans => Set<InsurancePlan>();
@@ -135,6 +136,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         Features.Messaging.MessagingMapping.MapMessaging(builder);
         Features.Intake.IntakeMapping.MapIntake(builder);
         Features.Claims.ClaimMapping.MapClaims(builder);
+        Features.Payments.PaymentMapping.MapPayments(builder);
         Features.Recall.RecallMapping.MapRecall(builder);
         builder.MapPresentations();
     }

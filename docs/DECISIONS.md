@@ -176,3 +176,10 @@
 - Posted ledger rows are immutable (a database trigger enforces it), so when a claim closes the actual insurance share of each charge is written to a separate `charge_settlement` row: paid amounts of closed claims plus estimates of claims still open. Balances use it in place of the charge's estimate, which moves any shortfall to the patient without editing history.
 - Exact payments post with no one touching them; any difference waits for a person, following the rule that the system proposes and a person approves.
 - Eligibility answers are stored, so the exceptions list shows what the payer said and when.
+
+## S38 card payments
+
+- Card payments go through one processor interface with only a simulated processor. A real one (for example a payment provider's test mode) is an outside connection that needs your approval. A real processor would also take the card in its own hosted field, so the number would never reach this server at all; the simulated form posts it only so the flow can be shown, and the server keeps only brand and last four.
+- An approved card and its ledger payment are saved together, so a payment can't exist without its ledger row or the other way round. The desk request carries the same request ID as every other ledger post, so a retry returns the first answer.
+- Pay links store only a hash of the token, like visit links, and can be paid once.
+- Patient financing is not built: it involves a lending partner and credit decisions, which the original plan ruled out without your approval.

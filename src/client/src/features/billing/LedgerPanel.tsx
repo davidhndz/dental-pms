@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../lib/http';
+import { CardPaymentPanel } from '../payments/CardPaymentPanel';
 import { useRequestIds } from '../../lib/use-request-ids';
 import {
   getLedger,
@@ -19,7 +20,7 @@ const names = {
   PaymentReversal: 'Payment reversal',
 };
 
-type Editor = 'payment' | 'adjustment' | LedgerEntry;
+type Editor = 'payment' | 'card' | 'adjustment' | LedgerEntry;
 
 export function LedgerPanel({ patientId, timezone }: { patientId: string; timezone?: string }) {
   const [page, setPage] = useState(1);
@@ -44,6 +45,9 @@ export function LedgerPanel({ patientId, timezone }: { patientId: string; timezo
           <div className="inline-actions">
             <button className="primary-button" onClick={() => open('payment')}>
               Record payment
+            </button>
+            <button className="secondary-button" onClick={() => open('card')}>
+              Card or pay link
             </button>
             <button className="secondary-button" onClick={() => open('adjustment')}>
               Add adjustment
@@ -71,7 +75,22 @@ export function LedgerPanel({ patientId, timezone }: { patientId: string; timezo
           {ledger.data.balance.startsWith('-') ? 'credit balance' : 'account balance'}
         </p>
       )}
-      {editor && (
+      {editor === 'card' && (
+        <CardPaymentPanel
+          patientId={patientId}
+          onCancel={() => setEditor(null)}
+          onDone={async (text) => {
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: ['ledger', patientId] }),
+              queryClient.invalidateQueries({ queryKey: ['family'] }),
+            ]);
+            setPage(1);
+            setEditor(null);
+            setMessage(text);
+          }}
+        />
+      )}
+      {editor && editor !== 'card' && (
         <LedgerEditor
           patientId={patientId}
           editor={editor}
@@ -167,7 +186,7 @@ function LedgerEditor({
   saved,
 }: {
   patientId: string;
-  editor: Editor;
+  editor: Exclude<Editor, 'card'>;
   close: () => void;
   saved: (message: string) => Promise<void>;
 }) {

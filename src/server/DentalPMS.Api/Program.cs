@@ -150,6 +150,8 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddSingleton<DentalPMS.Api.Features.Claims.IClearinghouse, DentalPMS.Api.Features.Claims.SimulatedClearinghouse>();
 builder.Services.AddScoped<DentalPMS.Api.Features.Claims.ClaimService>();
 builder.Services.AddHostedService<DentalPMS.Api.Features.Claims.ClaimsWorker>();
+builder.Services.AddSingleton<DentalPMS.Api.Features.Payments.ICardProcessor, DentalPMS.Api.Features.Payments.SimulatedCardProcessor>();
+builder.Services.AddScoped<DentalPMS.Api.Features.Payments.PaymentService>();
 var app = builder.Build();
 if (migrateOnly)
 {
@@ -236,6 +238,7 @@ DentalPMS.Api.Features.Workday.WorkdayEndpoints.MapWorkdayEndpoints(api);
 DentalPMS.Api.Features.Messaging.MessagingEndpoints.MapMessagingEndpoints(api);
 DentalPMS.Api.Features.Intake.VisitPageEndpoints.MapVisitPageEndpoints(api);
 DentalPMS.Api.Features.Claims.ClaimEndpoints.MapClaimEndpoints(api);
+DentalPMS.Api.Features.Payments.PaymentEndpoints.MapPaymentEndpoints(api);
 api.MapPresentationEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();

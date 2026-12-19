@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useParams } from 'react-router';
 import { z } from 'zod';
+import { CardForm, payWithCard } from '../payments/CardForm';
 import { ApiError, getJson, post } from '../../lib/http';
 
 const page = z.object({
@@ -128,7 +129,12 @@ export function VisitPage() {
         <section className="visit-card">
           <h2>Balance</h2>
           <p className="visit-when">{money(data.patientOwes)}</p>
-          <p className="muted">You can pay at your visit.</p>
+          <p className="muted">You can pay now, or at your visit.</p>
+          <CardForm
+            submitLabel={`Pay ${money(data.patientOwes)}`}
+            onPay={(card) => payWithCard(`/visit/${token}/pay`, card)}
+            onPaid={() => void queryClient.invalidateQueries({ queryKey: ['visit-page', token] })}
+          />
         </section>
       )}
     </main>

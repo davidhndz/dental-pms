@@ -11,7 +11,11 @@ public static class DemoSeed
         new("admin", "Practice Administrator", StaffRoles.Administrator, 1),
         new("frontdesk", "Front Desk", StaffRoles.FrontDesk, 2),
         new("provider", "Clinical Provider", StaffRoles.ClinicalProvider, 3),
-        new("provider2", "Clinical Provider Two", StaffRoles.ClinicalProvider, 4)
+        new("provider2", "Clinical Provider Two", StaffRoles.ClinicalProvider, 4),
+        new("hygienist", "Hygienist", StaffRoles.Hygienist, 10),
+        new("assistant", "Dental Assistant", StaffRoles.Assistant, 11),
+        new("manager", "Office Manager", StaffRoles.OfficeManager, 12),
+        new("billing", "Billing Coordinator", StaffRoles.Billing, 13)
     ];
 
     public static async Task ApplyAsync(

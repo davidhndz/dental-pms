@@ -140,7 +140,7 @@ internal static class MedicalHistoryEndpoints
     private static Task<bool> IsClinicalAsync(
         HttpContext context, PmsDbContext database, Guid actor, CancellationToken cancellationToken)
     {
-        return context.User.IsInRole(StaffRoles.ClinicalProvider)
+        return StaffRoles.IsTreating(context.User)
             ? database.Providers.AnyAsync(provider => provider.StaffId == actor && provider.Active && provider.Staff.Active,
                 cancellationToken)
             : Task.FromResult(false);

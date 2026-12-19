@@ -24,7 +24,7 @@ internal static class VisitNoteEndpoints
 
     private static async Task<IResult> ListAsync(Guid id, HttpContext context, PmsDbContext database, CancellationToken token, int page = 1)
     {
-        if (await ClinicalAccess.ProviderIdAsync(context, database, token) is null) return VisitNoteService.Denied(context);
+        if (!ClinicalAccess.CanRead(context)) return VisitNoteService.Denied(context);
         if (page is < 1 or > 10000) return ApiProblem.Invalid(context, "Choose a valid notes page.");
         if (!await database.Patients.AnyAsync(item => item.Id == id, token)) return Results.NotFound();
 

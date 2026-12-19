@@ -390,3 +390,15 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 | Doctor exam block | A visit can hold a second provider for an exam a set number of minutes in. The doctor is reserved only for those minutes, so they can see other patients during the rest of the hygiene visit. |
 | One-screen checkout | From a visit, **Checkout** shows today's procedures with fees, insurance estimates and the patient share; collects a payment; offers open times for the next cleaning around its due date to book in one click; lists treatment still to do; prints a visit summary; and finishes checkout. |
 | Demo data | Recall due dates spread from two months overdue to five months out, and bitewings for every third patient. |
+
+## S33 — Roles, audit and sign-in security
+
+**Status** Complete locally on `sprint/s33-roles-audit-mfa`. Adds one migration (`AuditLog`).
+
+| Area | Change |
+| --- | --- |
+| Roles | Four new roles: office manager, billing, hygienist and dental assistant, alongside administrator, front desk and dentist. Demo accounts `manager`, `billing`, `hygienist` and `assistant` use the same demo password. |
+| Permission matrix | Seven permissions (practice settings, clinical records, patient details, schedule, payments, reports, audit), each granted to a set of roles in one table on the server. The session tells the client which permissions the person holds, and the navigation and patient tabs follow them. |
+| Clinical access | Hygienists count as treating providers like dentists. Assistants can read the chart and notes but not write them. Writing still needs a provider designation. |
+| Audit log | Every change, and every time a patient's record is opened, is recorded with who, when, what and the result. A new **Audit log** page (administrators and office managers) filters by patient, action and day. Entries cannot be edited or deleted. |
+| Authenticator sign-in | **Your account** (click your name) turns on an authenticator app with a setup key or link. Signing in then needs the six-digit code, or one of eight one-time recovery codes. |

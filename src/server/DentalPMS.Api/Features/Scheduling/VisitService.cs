@@ -18,7 +18,7 @@ internal sealed class VisitService(PmsDbContext database, ResourceRegistry resou
         }
 
         var clinicalAction = next is AppointmentStatus.InTreatment or AppointmentStatus.Completed;
-        if (clinicalAction && !context.User.IsInRole(StaffRoles.ClinicalProvider))
+        if (clinicalAction && !StaffRoles.IsTreating(context.User))
         {
             return ApiProblem.Result(context, 403, "Only the assigned clinical provider can start or complete this visit.", "ACCESS_DENIED");
         }

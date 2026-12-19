@@ -45,7 +45,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     options.Password.RequiredLength = 12;
 })
-    .AddEntityFrameworkStores<PmsDbContext>();
+    .AddEntityFrameworkStores<PmsDbContext>()
+    .AddDefaultTokenProviders();
 
 builder.Services.AddScoped<StaffCookieEvents>();
 builder.Services.AddScoped<StaffSessionService>();
@@ -100,15 +101,12 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.SecurePolicy = cookiePolicy;
 });
-builder.Services.AddAuthorizationBuilder()
-    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
-    .AddPolicy("ManagePractice", policy => policy.RequireRole(StaffRoles.Administrator))
-    .AddPolicy("ClinicalRecords", policy => policy.RequireRole(StaffRoles.ClinicalProvider))
-    .AddPolicy("ManagePatientDemographics", policy => policy.RequireRole(
-        StaffRoles.Administrator, StaffRoles.FrontDesk, StaffRoles.ClinicalProvider))
-    .AddPolicy("ManageAppointments", policy => policy.RequireRole(
-        StaffRoles.Administrator, StaffRoles.FrontDesk, StaffRoles.ClinicalProvider))
-    .AddPolicy("RecordPayments", policy => policy.RequireRole(StaffRoles.Administrator, StaffRoles.FrontDesk));
+var authorization = builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+foreach (var permission in Permissions.Matrix)
+{
+    authorization.AddPolicy(permission.Name, policy => policy.RequireRole(permission.Roles));
+}
 
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("DentalPMS");
 if (builder.Configuration["DataProtection:KeyPath"] is { Length: > 0 } keyPath)
@@ -159,6 +157,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<DentalPMS.Api.Features.Audit.AuditMiddleware>();
 
 var api = app.MapGroup("/api/v1").AddEndpointFilter(async (invocation, next) =>
 {
@@ -217,6 +216,7 @@ api.MapInsuranceEndpoints();
 api.MapAccountEndpoints();
 DentalPMS.Api.Features.Recall.RecallEndpoints.MapRecallEndpoints(api);
 api.MapCheckoutEndpoints();
+DentalPMS.Api.Features.Audit.AuditEndpoints.MapAuditEndpoints(api);
 api.MapPresentationEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok()).AllowAnonymous();

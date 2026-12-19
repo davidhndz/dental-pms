@@ -1,21 +1,57 @@
 import { z } from 'zod';
 import { ApiError, getJson, post } from '../../lib/http';
 
+export const staffRoles = [
+  'Administrator',
+  'OfficeManager',
+  'FrontDesk',
+  'Billing',
+  'ClinicalProvider',
+  'Hygienist',
+  'Assistant',
+] as const;
+export const roleLabels: Record<(typeof staffRoles)[number], string> = {
+  Administrator: 'Administrator',
+  OfficeManager: 'Office manager',
+  FrontDesk: 'Front desk',
+  Billing: 'Billing',
+  ClinicalProvider: 'Dentist',
+  Hygienist: 'Hygienist',
+  Assistant: 'Dental assistant',
+};
+
 const staffSessionSchema = z.object({
   staffId: z.uuid(),
   name: z.string(),
-  roles: z.array(z.enum(['Administrator', 'FrontDesk', 'ClinicalProvider'])),
+  roles: z.array(z.enum(staffRoles)),
+  permissions: z.array(z.string()).default([]),
+  mfaEnabled: z.boolean().default(false),
 });
 
 export type StaffSession = z.infer<typeof staffSessionSchema>;
 
+export type Permission =
+  | 'ManagePractice'
+  | 'ClinicalRecords'
+  | 'ManagePatientDemographics'
+  | 'ManageAppointments'
+  | 'RecordPayments'
+  | 'ViewReports'
+  | 'ViewAudit';
+
+/** Whether the signed-in person holds a permission from the server's permission matrix. */
+export function can(session: StaffSession | null | undefined, permission: Permission) {
+  return !!session?.permissions.includes(permission);
+}
+
 export function canRecordPayments(session: StaffSession | null | undefined) {
-  return !!session?.roles.some((role) => role === 'Administrator' || role === 'FrontDesk');
+  return can(session, 'RecordPayments');
 }
 
 export const loginSchema = z.object({
   username: z.string().trim().min(1, 'Enter your username.').max(256),
   password: z.string().min(1, 'Enter your password.').max(256),
+  code: z.string().max(32).optional(),
 });
 
 export type Credentials = z.infer<typeof loginSchema>;

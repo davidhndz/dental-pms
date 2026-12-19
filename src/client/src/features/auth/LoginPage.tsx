@@ -1,14 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, HeartPulse } from 'lucide-react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { ApiError } from '../../lib/http';
 import { loginSchema, signIn, STAFF_SESSION_KEY, type Credentials } from './staff-session';
 
 export function LoginPage() {
   const queryClient = useQueryClient();
+  const [needsCode, setNeedsCode] = useState(false);
   const login = useMutation({
     mutationFn: signIn,
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'MFA_REQUIRED') setNeedsCode(true);
+    },
     gcTime: 0,
     onSuccess: async (session) => {
       await queryClient.cancelQueries({ queryKey: STAFF_SESSION_KEY });
@@ -65,13 +70,29 @@ export function LoginPage() {
                 </span>
               )}
             </div>
-            {login.isError && (
-              <p className="error" role="alert">
-                {login.error instanceof ApiError && login.error.status === 401
-                  ? 'The username or password was not accepted.'
-                  : 'Unable to sign in. Please try again.'}
-              </p>
+            {needsCode && (
+              <div className="field">
+                <label htmlFor="code">Authenticator code</label>
+                <input
+                  id="code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  placeholder="6-digit code or a recovery code"
+                  {...register('code')}
+                />
+              </div>
             )}
+            {login.isError &&
+              !(login.error instanceof ApiError && login.error.code === 'MFA_REQUIRED') && (
+                <p className="error" role="alert">
+                  {login.error instanceof ApiError && login.error.code === 'MFA_INVALID'
+                    ? 'That code was not accepted. Try the current code from your app.'
+                    : login.error instanceof ApiError && login.error.status === 401
+                      ? 'The username or password was not accepted.'
+                      : 'Unable to sign in. Please try again.'}
+                </p>
+              )}
             <button className="primary-button" type="submit" disabled={login.isPending}>
               {login.isPending ? 'Signing in…' : 'Sign in'}
               <ArrowRight size={17} aria-hidden="true" />

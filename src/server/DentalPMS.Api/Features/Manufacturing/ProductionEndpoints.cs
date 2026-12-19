@@ -356,7 +356,7 @@ internal static class ProductionEndpoints
     private static async Task<IResult> DecideDesignAsync(Guid id, DesignDecision request, PmsDbContext database,
         HttpContext context, TimeProvider clock, CancellationToken token)
     {
-        if (!context.User.IsInRole(StaffRoles.ClinicalProvider) && !context.User.IsInRole(StaffRoles.Administrator))
+        if (!StaffRoles.IsTreating(context.User) && !context.User.IsInRole(StaffRoles.Administrator))
             return Results.Forbid();
 
         var requirement = await database.FabricationRequirements.FindAsync([id], token);

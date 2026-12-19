@@ -35,6 +35,12 @@ const CheckoutPage = lazy(() =>
 const RecallPage = lazy(() =>
   import('../features/recall/RecallPage').then((module) => ({ default: module.RecallPage })),
 );
+const AuditPage = lazy(() =>
+  import('../features/audit/AuditPage').then((module) => ({ default: module.AuditPage })),
+);
+const AccountPage = lazy(() =>
+  import('../features/auth/AccountPage').then((module) => ({ default: module.AccountPage })),
+);
 const StatementPage = lazy(() =>
   import('../features/billing/StatementPage').then((module) => ({ default: module.StatementPage })),
 );
@@ -102,6 +108,8 @@ export function App() {
           <Route path="schedule" element={<SchedulePage />} />
           <Route path="treatments" element={<TreatmentWorklistPage />} />
           <Route path="recall" element={<RecallPage />} />
+          <Route path="audit" element={<AuditPage />} />
+          <Route path="account" element={<AccountPage />} />
           <Route path="appointments/:id/checkout" element={<CheckoutPage />} />
           {session.data && (
             <Route path="production" element={<ProductionPage session={session.data} />} />
@@ -109,7 +117,7 @@ export function App() {
           <Route
             path="settings"
             element={
-              session.data?.roles.includes('Administrator') ? (
+              session.data?.permissions.includes('ManagePractice') ? (
                 <SettingsPage />
               ) : (
                 <Navigate to="/patients" replace />

@@ -57,7 +57,7 @@ internal static class SchedulingEndpoints
         var types = await database.AppointmentTypes.AsNoTracking().Where(item => item.Active).OrderBy(item => item.Name)
             .Select(item => new AppointmentTypeOption(item.Id, item.Name, item.DefaultDurationMinutes)).ToListAsync(cancellationToken);
         var actor = ApiProblem.ActorId(context);
-        Guid? clinicalProviderId = context.User.IsInRole(StaffRoles.ClinicalProvider)
+        Guid? clinicalProviderId = StaffRoles.IsTreating(context.User)
             ? await database.Providers.Where(item => item.StaffId == actor && item.Active && item.Staff.Active)
                 .Select(item => (Guid?)item.Id).SingleOrDefaultAsync(cancellationToken)
             : null;

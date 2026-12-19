@@ -3295,3 +3295,34 @@ td {
     display: none !important;
   }
 }
+
+/* Account security */
+.account-security {
+  max-width: 44rem;
+}
+
+.setup-key code,
+.recovery-codes code {
+  font-size: 1.1rem;
+  letter-spacing: 0.05em;
+}
+
+.recovery-codes {
+  padding: 0.75rem 1rem;
+  border: 1px solid #e3b66b;
+  border-radius: 10px;
+  background: #fff7e8;
+}
+
+.recovery-codes ul {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 0.25rem 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.staff-name {
+  color: inherit;
+  text-decoration: none;
+}

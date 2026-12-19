@@ -21,7 +21,7 @@ internal static class ChartEndpoints
     private static async Task<IResult> GetAsync(
         Guid id, HttpContext context, PmsDbContext database, CancellationToken cancellationToken, int? tooth = null)
     {
-        if (await ClinicalAccess.ProviderIdAsync(context, database, cancellationToken) is null)
+        if (!ClinicalAccess.CanRead(context))
         {
             return Denied(context);
         }

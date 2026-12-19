@@ -2,13 +2,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HeartPulse, LogOut } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 import { NotificationBell } from './NotificationBell';
-import { signOut, STAFF_SESSION_KEY, type StaffSession } from '../features/auth/staff-session';
-
-const roleLabels = {
-  Administrator: 'Administrator',
-  FrontDesk: 'Front desk',
-  ClinicalProvider: 'Clinical provider',
-};
+import {
+  can,
+  roleLabels,
+  signOut,
+  STAFF_SESSION_KEY,
+  type StaffSession,
+} from '../features/auth/staff-session';
 
 export function StaffShell({ session }: { session: StaffSession }) {
   const queryClient = useQueryClient();
@@ -33,16 +33,19 @@ export function StaffShell({ session }: { session: StaffSession }) {
         <nav className="primary-nav" aria-label="Primary navigation">
           <NavLink to="/dashboard">Dashboard</NavLink>
           <NavLink to="/patients">Patients</NavLink>
-          <NavLink to="/schedule">Schedule</NavLink>
-          <NavLink to="/treatments">Treatments</NavLink>
-          <NavLink to="/recall">Recall</NavLink>
+          {can(session, 'ManageAppointments') && <NavLink to="/schedule">Schedule</NavLink>}
+          {can(session, 'ManageAppointments') && <NavLink to="/treatments">Treatments</NavLink>}
+          {can(session, 'ManageAppointments') && <NavLink to="/recall">Recall</NavLink>}
           <NavLink to="/production">Production</NavLink>
-          {session.roles.includes('Administrator') && <NavLink to="/settings">Settings</NavLink>}
+          {can(session, 'ViewAudit') && <NavLink to="/audit">Audit log</NavLink>}
+          {can(session, 'ManagePractice') && <NavLink to="/settings">Settings</NavLink>}
         </nav>
         <div className="session-controls">
           <NotificationBell />
           <div className="staff-context">
-            <strong>{session.name}</strong>
+            <NavLink to="/account" className="staff-name">
+              <strong>{session.name}</strong>
+            </NavLink>
             {session.roles.length > 0 && (
               <span>{session.roles.map((role) => roleLabels[role]).join(', ')}</span>
             )}

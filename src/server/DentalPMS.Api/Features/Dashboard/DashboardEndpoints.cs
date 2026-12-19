@@ -45,7 +45,7 @@ internal static class DashboardEndpoints
         var work = TreatmentWorklist.Query(database);
         var unscheduledCount = await work.CountAsync(token);
         var unscheduled = await work.Take(10).ToListAsync(token);
-        var financial = context.User.IsInRole(StaffRoles.Administrator)
+        var financial = Permissions.Matrix.Single(item => item.Name == Permissions.ViewReports).Roles.Any(context.User.IsInRole)
             ? await ReadFinancialsAsync(database, day, end, zone, token) : null;
 
         await snapshot.CommitAsync(token);

@@ -3,7 +3,7 @@ import { ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../../lib/http';
-import { canRecordPayments, loadSession, STAFF_SESSION_KEY } from '../auth/staff-session';
+import { can, canRecordPayments, loadSession, STAFF_SESSION_KEY } from '../auth/staff-session';
 import { VisitNotesPanel } from '../notes/VisitNotesPanel';
 import { getLedger, usd } from '../billing/ledger-api';
 import { AccountPanel } from '../billing/AccountPanel';
@@ -85,9 +85,12 @@ function PatientOverview({ patient }: { patient: Patient }) {
   });
   const [source, setSource] = useState<ChartTreatment>();
   const appointments = usePatientAppointments(patient.id);
+  const canSchedule = can(session.data, 'ManageAppointments');
+  const canChart = can(session.data, 'ClinicalRecords');
   const schedule = useQuery({
     queryKey: ['schedule-options'],
     queryFn: ({ signal }) => getScheduleOptions(signal),
+    enabled: canSchedule,
   });
   const [confirming, setConfirming] = useState(false);
   const queryClient = useQueryClient();
@@ -169,6 +172,8 @@ function PatientOverview({ patient }: { patient: Patient }) {
           ] as const
         )
           .filter((label) => label !== 'Notes' || clinical)
+          .filter((label) => label !== 'Appointments' || canSchedule)
+          .filter((label) => !['Chart', 'Treatments'].includes(label) || canSchedule || canChart)
           .filter((label) => label !== 'Billing' || billing)
           .map((label) => (
             <button

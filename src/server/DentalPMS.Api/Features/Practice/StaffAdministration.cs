@@ -44,7 +44,7 @@ internal static class StaffAdministration
         UserManager<ApplicationUser> users, TimeProvider clock, CancellationToken cancellationToken)
     {
         if (!FieldValues.Required(request.Name, 200) || !FieldValues.Required(request.Username, 256) ||
-            request.Role is not (StaffRoles.Administrator or StaffRoles.FrontDesk or StaffRoles.ClinicalProvider) ||
+            !StaffRoles.All.Contains(request.Role) ||
             (id is null && string.IsNullOrEmpty(request.Password)) || request.Password is { Length: > 256 })
         {
             return ApiProblem.Invalid(context, "Enter a valid name, username, role and initial password for a new account.");
@@ -103,7 +103,7 @@ internal static class StaffAdministration
                 return BookingConfiguration.HasBookings(context);
             }
 
-            if (request.Role != StaffRoles.ClinicalProvider &&
+            if (!StaffRoles.Treating.Contains(request.Role) &&
                 await database.Providers.AnyAsync(provider => provider.StaffId == id && provider.Active, cancellationToken))
             {
                 return ApiProblem.Invalid(context, "Deactivate the provider designation before changing its clinical role.");

@@ -249,7 +249,10 @@ internal static class PracticeDirectory
     private static async Task<bool> IsActiveClinicalStaffAsync(StaffMember staff, UserManager<ApplicationUser> users)
     {
         var user = staff.Active ? await users.FindByIdAsync(staff.IdentityUserId.ToString()) : null;
-        return user is not null && await users.IsInRoleAsync(user, StaffRoles.ClinicalProvider);
+        if (user is null) return false;
+        foreach (var role in StaffRoles.Treating)
+            if (await users.IsInRoleAsync(user, role)) return true;
+        return false;
     }
 
     private static ProviderResponse ProviderResponseFor(Provider provider)

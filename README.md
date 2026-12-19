@@ -17,6 +17,10 @@ Open [Dental PMS](http://localhost:8080). Compose binds the application to loopb
 | `admin` | Administrator |
 | `frontdesk` | Front desk |
 | `provider`, `provider2` | Clinical providers |
+| `hygienist` | Hygienist |
+| `assistant` | Dental assistant (reads the chart) |
+| `manager` | Office manager (audit log, reports) |
+| `billing` | Billing coordinator |
 
 The synthetic demo password is `DentalDemo!2026` for the seeded accounts. Copy `.env.example` to `.env` to change the local port or the seed settings before initial startup. Existing accounts retain their passwords if you change the seed configuration later. Use HTTPS and your own credentials for any nonlocal deployment.
 

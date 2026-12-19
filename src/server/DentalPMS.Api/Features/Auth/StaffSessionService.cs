@@ -22,6 +22,7 @@ public sealed class StaffSessionService(PmsDbContext database, UserManager<Appli
         }
 
         var roles = await users.GetRolesAsync(user);
-        return new StaffSession(staff.Id, staff.Name, roles.Order(StringComparer.Ordinal).ToArray());
+        return new StaffSession(staff.Id, staff.Name, roles.Order(StringComparer.Ordinal).ToArray(), Permissions.For(roles),
+            user.TwoFactorEnabled);
     }
 }

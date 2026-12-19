@@ -1,3 +1,4 @@
+import { roleLabels, staffRoles } from '../auth/staff-session';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -225,7 +226,11 @@ function DirectoryEditor({
                 <select id="directory-staff" required {...register('staffId')}>
                   <option value="">Select a staff account</option>
                   {staff.data
-                    ?.filter((person) => person.active && person.role === 'ClinicalProvider')
+                    ?.filter(
+                      (person) =>
+                        person.active &&
+                        (person.role === 'ClinicalProvider' || person.role === 'Hygienist'),
+                    )
                     .map((person) => (
                       <option key={person.id} value={person.id}>
                         {person.name} ({person.username})
@@ -257,9 +262,11 @@ function DirectoryEditor({
             <div className="field">
               <label htmlFor="directory-role">Role</label>
               <select id="directory-role" {...register('role')}>
-                <option value="Administrator">Administrator</option>
-                <option value="FrontDesk">Front desk</option>
-                <option value="ClinicalProvider">Clinical provider</option>
+                {staffRoles.map((role) => (
+                  <option key={role} value={role}>
+                    {roleLabels[role]}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="field">

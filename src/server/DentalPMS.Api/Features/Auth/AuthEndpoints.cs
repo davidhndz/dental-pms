@@ -12,6 +12,10 @@ public static class AuthEndpoints
         auth.MapPost("/login", LoginAsync).AllowAnonymous().Produces<StaffSession>();
         auth.MapGet("/me", GetCurrentSessionAsync).Produces<StaffSession>();
         auth.MapPost("/logout", LogoutAsync);
+        auth.MapGet("/mfa", MfaStatusAsync);
+        auth.MapPost("/mfa/setup", MfaSetupAsync);
+        auth.MapPost("/mfa/enable", MfaEnableAsync);
+        auth.MapPost("/mfa/disable", MfaDisableAsync);
     }
 
     private static IResult GetCsrf(HttpContext context, IAntiforgery antiforgery)
@@ -46,6 +50,22 @@ public static class AuthEndpoints
             return InvalidCredentials(context);
         }
 
+        // With an authenticator app turned on, the password alone is not enough: the six-digit code (or one of the
+        // recovery codes) must come with it. The client asks for it after this first answer.
+        if (user.TwoFactorEnabled)
+        {
+            if (string.IsNullOrWhiteSpace(request.Code))
+            {
+                return Problem(context, 401, "Enter the code from your authenticator app.", "MFA_REQUIRED");
+            }
+
+            if (!await CodeAcceptedAsync(users, user, request.Code, allowRecovery: true))
+            {
+                await users.AccessFailedAsync(user);
+                return Problem(context, 401, "That code was not accepted. Try the current code.", "MFA_INVALID");
+            }
+        }
+
         var session = await staffSessions.GetSessionAsync(user, cancellationToken);
         if (session is null)
         {
@@ -71,6 +91,68 @@ public static class AuthEndpoints
             : Results.Ok(session);
     }
 
+    private static async Task<IResult> MfaStatusAsync(HttpContext context, UserManager<ApplicationUser> users)
+    {
+        var user = await users.GetUserAsync(context.User);
+        if (user is null) return Problem(context, 401, "Sign-in required", "AUTH_REQUIRED");
+        return Results.Ok(new { enabled = user.TwoFactorEnabled, recoveryCodesLeft = await users.CountRecoveryCodesAsync(user) });
+    }
+
+    /// <summary>Creates a new secret for the authenticator app. It only takes effect once a code from it is confirmed.</summary>
+    private static async Task<IResult> MfaSetupAsync(HttpContext context, UserManager<ApplicationUser> users,
+        SignInManager<ApplicationUser> signIn)
+    {
+        var user = await users.GetUserAsync(context.User);
+        if (user is null) return Problem(context, 401, "Sign-in required", "AUTH_REQUIRED");
+        if (user.TwoFactorEnabled) return Problem(context, 409, "The authenticator app is already on. Turn it off first.", "MFA_ALREADY_ON");
+        await users.ResetAuthenticatorKeyAsync(user);
+        // Changing the key changes the account's security stamp; renew this sign-in so the person stays signed in.
+        await signIn.RefreshSignInAsync(user);
+        var key = await users.GetAuthenticatorKeyAsync(user) ?? "";
+        var label = Uri.EscapeDataString($"Dental PMS:{user.UserName}");
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new { key, uri = $"otpauth://totp/{label}?secret={key}&issuer=Dental%20PMS&digits=6" });
+    }
+
+    private static async Task<IResult> MfaEnableAsync(MfaCodeRequest request, HttpContext context, UserManager<ApplicationUser> users,
+        SignInManager<ApplicationUser> signIn)
+    {
+        var user = await users.GetUserAsync(context.User);
+        if (user is null) return Problem(context, 401, "Sign-in required", "AUTH_REQUIRED");
+        if (user.TwoFactorEnabled) return Problem(context, 409, "The authenticator app is already on.", "MFA_ALREADY_ON");
+        if (await users.GetAuthenticatorKeyAsync(user) is null || !await CodeAcceptedAsync(users, user, request.Code, allowRecovery: false))
+            return Problem(context, 400, "That code was not accepted. Check the app shows Dental PMS and try the current code.", "MFA_INVALID");
+        await users.SetTwoFactorEnabledAsync(user, true);
+        var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 8) ?? [];
+        await signIn.RefreshSignInAsync(user);
+        context.Response.Headers.CacheControl = "no-store";
+        return Results.Ok(new { enabled = true, recoveryCodes = codes });
+    }
+
+    private static async Task<IResult> MfaDisableAsync(MfaCodeRequest request, HttpContext context, UserManager<ApplicationUser> users,
+        SignInManager<ApplicationUser> signIn)
+    {
+        var user = await users.GetUserAsync(context.User);
+        if (user is null) return Problem(context, 401, "Sign-in required", "AUTH_REQUIRED");
+        if (!user.TwoFactorEnabled) return Results.Ok(new { enabled = false });
+        if (!await CodeAcceptedAsync(users, user, request.Code, allowRecovery: true))
+            return Problem(context, 400, "That code was not accepted.", "MFA_INVALID");
+        await users.SetTwoFactorEnabledAsync(user, false);
+        await users.ResetAuthenticatorKeyAsync(user);
+        await signIn.RefreshSignInAsync(user);
+        return Results.Ok(new { enabled = false });
+    }
+
+    private static async Task<bool> CodeAcceptedAsync(UserManager<ApplicationUser> users, ApplicationUser user, string? code,
+        bool allowRecovery)
+    {
+        var cleaned = (code ?? "").Replace(" ", "").Replace("-", "");
+        if (cleaned.Length is 0 or > 32) return false;
+        if (cleaned.Length == 6 && cleaned.All(char.IsAsciiDigit))
+            return await users.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, cleaned);
+        return allowRecovery && (await users.RedeemTwoFactorRecoveryCodeAsync(user, (code ?? "").Trim())).Succeeded;
+    }
+
     private static async Task<IResult> LogoutAsync(SignInManager<ApplicationUser> signIn)
     {
         await signIn.SignOutAsync();
@@ -94,5 +176,6 @@ public static class AuthEndpoints
             });
     }
 
-    private sealed record LoginRequest(string Username, string Password);
+    private sealed record LoginRequest(string Username, string Password, string? Code = null);
+    private sealed record MfaCodeRequest(string Code);
 }

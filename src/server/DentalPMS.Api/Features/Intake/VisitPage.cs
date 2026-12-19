@@ -93,7 +93,8 @@ public sealed record VisitTreatment(string Procedure, string? Tooth, string Fee,
 public sealed record IntakeItem(string Kind, string Text, bool New);
 public sealed record IntakeReview(Guid Id, DateTimeOffset SubmittedAt, string SignatureName, string? Phone, string? Email,
     bool PhoneChanged, bool EmailChanged, bool? TextConsent, IReadOnlyList<IntakeItem> History, string? Notes);
-public sealed record ApplyIntakeRequest(bool Contact, IReadOnlyList<int>? HistoryItems);
+/// <summary>SubmittedAt is the version of the form the reviewer saw; a newer resend from the patient is refused.</summary>
+public sealed record ApplyIntakeRequest(bool Contact, IReadOnlyList<int>? HistoryItems, DateTimeOffset? SubmittedAt);
 
 internal static class VisitPageEndpoints
 {
@@ -315,6 +316,8 @@ internal static class VisitPageEndpoints
         if (submission is null) return Results.NotFound();
         if (submission.Status != "Pending")
             return ApiProblem.Result(context, 409, "This form was already reviewed.", "ALREADY_REVIEWED");
+        if (request.SubmittedAt is not { } seen || seen.ToUniversalTime() != submission.SubmittedAt.ToUniversalTime())
+            return ApiProblem.Result(context, 409, "The patient sent the form again. Review the new answers.", "INTAKE_CHANGED");
         var patient = await database.Patients.SingleAsync(item => item.Id == submission.PatientId, token);
         var history = await CurrentHistoryAsync(database, patient.Id, token);
         var review = Review(submission, patient, history);

@@ -70,6 +70,24 @@ public sealed class PaymentTests(PmsTestHost host) : IClassFixture<PmsTestHost>
     }
 
     [Fact]
+    public async Task PayLink_TwoSubmitsAtOnce_ChargeOnce()
+    {
+        var patient = Guid.Parse("da100000-0000-4000-8007-000000000008");
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var link = await Post(desk, $"/api/v1/patients/{patient}/payment-links", new { amount = "33.00", text = false });
+        var path = $"/api/v1{link.GetProperty("path").GetString()}";
+        using var first = host.CreateClient();
+        using var second = host.CreateClient();
+        var results = await Task.WhenAll(Post(first, path, Good), Post(second, path, Good));
+        Assert.All(results, item => Assert.Equal("Paid", item.GetProperty("status").GetString()));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+        Assert.Equal(1, await database.LedgerTransactions.CountAsync(item => item.PatientId == patient &&
+            item.PaymentMethod == DentalPMS.Api.Features.Billing.PaymentMethod.Card));
+    }
+
+    [Fact]
     public void CardChecks_CatchTyposAndExpiredCards()
     {
         var now = new DateTimeOffset(2027, 6, 15, 0, 0, 0, TimeSpan.Zero);

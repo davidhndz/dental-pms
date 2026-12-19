@@ -164,6 +164,30 @@ internal sealed class PaymentService(PmsDbContext database, ICardProcessor proce
         return payment;
     }
 
+    /// <summary>The approved payment an earlier request with this ID already made, if any.</summary>
+    public async Task<CardPayment?> EarlierAsync(Guid requestId, CancellationToken token)
+    {
+        var ledgerId = await database.LedgerTransactions.AsNoTracking().Where(item => item.RequestId == requestId)
+            .Select(item => (Guid?)item.Id).FirstOrDefaultAsync(token);
+        return ledgerId is null ? null
+            : await database.CardPayments.AsNoTracking().SingleOrDefaultAsync(item => item.LedgerTransactionId == ledgerId, token);
+    }
+
+    /// <summary>
+    /// Charges a new payment unless a request with the same ID already succeeded. The request ID is locked first, so
+    /// two identical requests at the same moment can't both reach the processor.
+    /// </summary>
+    public async Task<CardPayment> ChargeOnceAsync(CardPayment payment, string digits, Guid requestId, CancellationToken token)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(token);
+        await RequestIdentity.LockAsync(database, "card", requestId, token);
+        if (await EarlierAsync(requestId, token) is { } earlier) return earlier;
+        database.CardPayments.Add(payment);
+        await ChargeAsync(payment, digits, requestId, token);
+        await transaction.CommitAsync(token);
+        return payment;
+    }
+
     public async Task<decimal> OwesAsync(Guid patientId, CancellationToken token)
     {
         var (today, zone) = await AccountEndpoints.TodayAsync(database, clock, token);
@@ -176,6 +200,7 @@ internal sealed class PaymentService(PmsDbContext database, ICardProcessor proce
     }
 }
 
+public sealed record VisitPayRequest(Guid RequestId, CardDetails? Card);
 public sealed record DeskCardRequest(Guid RequestId, string Amount, CardDetails Card);
 public sealed record PayLinkRequest(string Amount, bool Text = true);
 public sealed record PayPageResponse(string Practice, string FirstName, string Amount, string Status, string? Paid, string Processor);
@@ -212,11 +237,6 @@ internal static class PaymentEndpoints
             return ApiProblem.Invalid(context, "Enter a positive USD amount.");
         if (PaymentService.Invalid(request.Card, clock.GetUtcNow(), out var digits) is { } problem) return ApiProblem.Invalid(context, problem);
         if (!await database.Patients.AnyAsync(item => item.Id == id, token)) return Results.NotFound();
-        // A retried request (double click, lost response) returns the first answer instead of charging twice.
-        var earlier = await database.LedgerTransactions.AsNoTracking().Where(item => item.RequestId == request.RequestId)
-            .Select(item => item.Id).FirstOrDefaultAsync(token);
-        if (earlier != Guid.Empty)
-            return Results.Ok(Result(await database.CardPayments.AsNoTracking().SingleAsync(item => item.LedgerTransactionId == earlier, token)));
         var payment = new CardPayment
         {
             Id = Guid.NewGuid(),
@@ -226,9 +246,7 @@ internal static class PaymentEndpoints
             CreatedAt = clock.GetUtcNow(),
             CreatedById = ApiProblem.ActorId(context)
         };
-        database.CardPayments.Add(payment);
-        await payments.ChargeAsync(payment, digits, request.RequestId, token);
-        return Results.Ok(Result(payment));
+        return Results.Ok(Result(await payments.ChargeOnceAsync(payment, digits, request.RequestId, token)));
     }
 
     private static async Task<IResult> LinkAsync(Guid id, PayLinkRequest request, HttpContext context, PmsDbContext database,
@@ -297,28 +315,41 @@ internal static class PaymentEndpoints
     private static async Task<IResult> PayLinkAsync(string token, CardDetails card, HttpContext context, PmsDbContext database,
         PaymentService payments, TimeProvider clock, CancellationToken cancellationToken)
     {
-        var payment = await FindLinkAsync(token, database, clock.GetUtcNow(), cancellationToken);
-        if (payment is null) return Gone(context);
-        if (payment.Status == "Paid") return Results.Ok(Result(payment));
         if (PaymentService.Invalid(card, clock.GetUtcNow(), out var digits) is { } problem) return ApiProblem.Invalid(context, problem);
-        payment.Status = "Requested";
-        payment.FailureReason = null;
-        await payments.ChargeAsync(payment, digits, Guid.NewGuid(), cancellationToken);
-        return Results.Ok(Result(payment));
+        // One payment per link: the link is locked while it is charged, and read again once the lock is held.
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        var found = await FindLinkAsync(token, database, clock.GetUtcNow(), cancellationToken);
+        if (found is null) return Gone(context);
+        await RequestIdentity.LockAsync(database, "pay-link", found.Id, cancellationToken);
+        await database.Entry(found).ReloadAsync(cancellationToken);
+        if (found.Status != "Paid")
+        {
+            found.Status = "Requested";
+            found.FailureReason = null;
+            await payments.ChargeAsync(found, digits, Guid.NewGuid(), cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return Results.Ok(Result(found));
     }
 
     /// <summary>Pays what the patient owes from the visit page. The amount is worked out here, never sent by the phone.</summary>
-    private static async Task<IResult> PayFromVisitAsync(string token, CardDetails card, HttpContext context, PmsDbContext database,
+    private static async Task<IResult> PayFromVisitAsync(string token, VisitPayRequest request, HttpContext context, PmsDbContext database,
         PaymentService payments, TimeProvider clock, CancellationToken cancellationToken)
     {
+        if (request.RequestId == Guid.Empty || request.Card is null) return ApiProblem.Invalid(context, "A request ID is required.");
+        var card = request.Card;
         var now = clock.GetUtcNow();
         if (token.Length is < 20 or > 64) return Gone(context);
         var hash = VisitPageEndpoints.Hash(token);
         var link = await database.VisitLinks.AsNoTracking().SingleOrDefaultAsync(item => item.TokenHash == hash, cancellationToken);
         if (link is null || link.RevokedAt is not null || link.ExpiresAt < now) return Gone(context);
+        if (PaymentService.Invalid(card, now, out var digits) is { } problem) return ApiProblem.Invalid(context, problem);
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await RequestIdentity.LockAsync(database, "card", request.RequestId, cancellationToken);
+        if (await payments.EarlierAsync(request.RequestId, cancellationToken) is { } earlier) return Results.Ok(Result(earlier));
         var owes = await payments.OwesAsync(link.PatientId, cancellationToken);
         if (owes <= 0) return ApiProblem.Result(context, 409, "There is nothing to pay.", "NOTHING_OWED");
-        if (PaymentService.Invalid(card, now, out var digits) is { } problem) return ApiProblem.Invalid(context, problem);
         var payment = new CardPayment
         {
             Id = Guid.NewGuid(),
@@ -329,7 +360,8 @@ internal static class PaymentEndpoints
             CreatedById = link.CreatedById
         };
         database.CardPayments.Add(payment);
-        await payments.ChargeAsync(payment, digits, Guid.NewGuid(), cancellationToken);
+        await payments.ChargeAsync(payment, digits, request.RequestId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Results.Ok(Result(payment));
     }
 }

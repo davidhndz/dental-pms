@@ -51,6 +51,11 @@ export async function post(path: string, body?: object): Promise<Response> {
   return sendMutation(path, 'POST', body);
 }
 
+/** A PUT with no response body (204). Throws the server's problem as an ApiError when it fails. */
+export async function put(path: string, body: object): Promise<void> {
+  await sendMutation(path, 'PUT', body);
+}
+
 export async function writeJson<Output>(
   path: string,
   method: 'POST' | 'PUT',

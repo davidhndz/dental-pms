@@ -62,12 +62,17 @@ public sealed class IntakeTests(PmsTestHost host) : IClassFixture<PmsTestHost>
         Assert.True(form.GetProperty("phoneChanged").GetBoolean());
         Assert.Equal(2, form.GetProperty("history").GetArrayLength());
         var formId = form.GetProperty("id").GetGuid();
+        var seen = form.GetProperty("submittedAt").GetDateTimeOffset();
+        // A version the reviewer never saw is refused, so item positions can't point at different answers.
+        using (var stale = await Post(desk, $"/api/v1/intake/{formId}/apply",
+                   new { contact = true, historyItems = new[] { 0 }, submittedAt = seen.AddSeconds(-5) }))
+            Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
 
         // The front desk cannot put health history into the clinical record.
-        using (var refused = await Post(desk, $"/api/v1/intake/{formId}/apply", new { contact = true, historyItems = new[] { 0 } }))
+        using (var refused = await Post(desk, $"/api/v1/intake/{formId}/apply", new { contact = true, historyItems = new[] { 0 }, submittedAt = seen }))
             Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
         using var hygienist = await host.SignInAsAsync("hygienist");
-        using (var applied = await Post(hygienist, $"/api/v1/intake/{formId}/apply", new { contact = true, historyItems = new[] { 0 } }))
+        using (var applied = await Post(hygienist, $"/api/v1/intake/{formId}/apply", new { contact = true, historyItems = new[] { 0 }, submittedAt = seen }))
             Assert.Equal(HttpStatusCode.NoContent, applied.StatusCode);
 
         await using (var scope = host.Services.CreateAsyncScope())

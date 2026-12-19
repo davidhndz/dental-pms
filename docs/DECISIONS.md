@@ -172,7 +172,7 @@
 ## S37 claims
 
 - Claims and eligibility go through one clearinghouse interface. Only a simulated one exists, with fixed rules written in code and docs; connecting a real clearinghouse sandbox needs your approval.
-- A claim is built from posted procedure charges and the completed procedures behind them, so tooth, surfaces and codes come from the clinical record, not retyped. Each charge is on at most one open claim per plan; voiding a draft releases its charges.
+- A claim is built from posted procedure charges and the completed procedures behind them, so tooth, surfaces and codes come from the clinical record, not retyped. Each charge is on at most one open claim per plan. Voiding a draft keeps its lines under the void claim, so those charges are not billed again automatically and their insurance share moves to the patient. Every claim change (build, send, receive, accept, void) takes one practice-wide lock, so a double click or the worker running at the same time can never post a payment twice.
 - Posted ledger rows are immutable (a database trigger enforces it), so when a claim closes the actual insurance share of each charge is written to a separate `charge_settlement` row: paid amounts of closed claims plus estimates of claims still open. Balances use it in place of the charge's estimate, which moves any shortfall to the patient without editing history.
 - Exact payments post with no one touching them; any difference waits for a person, following the rule that the system proposes and a person approves.
 - Eligibility answers are stored, so the exceptions list shows what the payer said and when.

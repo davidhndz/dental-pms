@@ -46,6 +46,8 @@ async function send(path: string, body: object) {
 export function VisitPage() {
   const { token = '' } = useParams();
   const queryClient = useQueryClient();
+  // One ID per page load, so a double tap on Pay is recognised as the same payment.
+  const [payRequest] = useState(() => crypto.randomUUID());
   const visit = useQuery({
     queryKey: ['visit-page', token],
     queryFn: ({ signal }) => getJson(`/visit/${token}`, page, signal),
@@ -132,7 +134,7 @@ export function VisitPage() {
           <p className="muted">You can pay now, or at your visit.</p>
           <CardForm
             submitLabel={`Pay ${money(data.patientOwes)}`}
-            onPay={(card) => payWithCard(`/visit/${token}/pay`, card)}
+            onPay={(card) => payWithCard(`/visit/${token}/pay`, { requestId: payRequest, card })}
             onPaid={() => void queryClient.invalidateQueries({ queryKey: ['visit-page', token] })}
           />
         </section>

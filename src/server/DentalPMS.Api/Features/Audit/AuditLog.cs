@@ -57,7 +57,9 @@ internal sealed class AuditMiddleware(RequestDelegate next, ILogger<AuditMiddlew
         var staff = context.Features.Get<StaffMember>();
         if (staff is null || context.GetEndpoint() is not RouteEndpoint endpoint) return;
         var route = endpoint.RoutePattern.RawText ?? "";
-        if (!route.StartsWith("/api/v1/", StringComparison.Ordinal) || route.StartsWith("/api/v1/auth/", StringComparison.Ordinal)) return;
+        // Sign-in plumbing is skipped; turning two-step sign-in on or off is a security change and is logged.
+        if (!route.StartsWith("/api/v1/", StringComparison.Ordinal) ||
+            (route.StartsWith("/api/v1/auth/", StringComparison.Ordinal) && !route.StartsWith("/api/v1/auth/mfa", StringComparison.Ordinal))) return;
 
         var method = context.Request.Method;
         var read = HttpMethods.IsGet(method) || HttpMethods.IsHead(method);

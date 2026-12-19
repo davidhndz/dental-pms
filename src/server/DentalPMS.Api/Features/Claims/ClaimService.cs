@@ -16,6 +16,25 @@ internal sealed class ClaimService(PmsDbContext database, IClearinghouse clearin
 {
     private static readonly string[] ToothCodes = ["D2", "D3", "D61", "D62", "D67", "D7"];
 
+    /// <summary>
+    /// Runs claim changes one at a time across the practice, so a double click, the worker and a person can never
+    /// build, post or void the same claim twice. Joins a transaction the caller already opened.
+    /// </summary>
+    internal async Task<T> ExclusiveAsync<T>(Func<Task<T>> work, CancellationToken token)
+    {
+        if (database.Database.CurrentTransaction is not null)
+        {
+            await RequestIdentity.LockAsync(database, "claims", Guid.Empty, token);
+            return await work();
+        }
+
+        await using var transaction = await database.Database.BeginTransactionAsync(token);
+        await RequestIdentity.LockAsync(database, "claims", Guid.Empty, token);
+        var result = await work();
+        await transaction.CommitAsync(token);
+        return result;
+    }
+
     internal static string NewNumber(DateTimeOffset now) =>
         $"CLM-{now:yyMMdd}-{Convert.ToHexString(Guid.NewGuid().ToByteArray())[..5]}";
 
@@ -23,7 +42,9 @@ internal sealed class ClaimService(PmsDbContext database, IClearinghouse clearin
     /// Queues a draft claim to the primary coverage for every insured procedure charge not on a claim yet, one claim
     /// per patient per day of service. Safe to run any number of times.
     /// </summary>
-    public async Task<int> BuildAsync(Guid? patientId, CancellationToken token)
+    public Task<int> BuildAsync(Guid? patientId, CancellationToken token) => ExclusiveAsync(() => BuildCoreAsync(patientId, token), token);
+
+    private async Task<int> BuildCoreAsync(Guid? patientId, CancellationToken token)
     {
         var now = clock.GetUtcNow();
         var zone = TimeZoneInfo.FindSystemTimeZoneById(await database.Practice.Select(item => item.Timezone).SingleAsync(token));
@@ -95,7 +116,10 @@ internal sealed class ClaimService(PmsDbContext database, IClearinghouse clearin
         return issues;
     }
 
-    public async Task<(int Sent, List<string> Skipped)> SendAsync(IReadOnlyCollection<Guid>? ids, CancellationToken token)
+    public Task<(int Sent, List<string> Skipped)> SendAsync(IReadOnlyCollection<Guid>? ids, CancellationToken token) =>
+        ExclusiveAsync(() => SendCoreAsync(ids, token), token);
+
+    private async Task<(int Sent, List<string> Skipped)> SendCoreAsync(IReadOnlyCollection<Guid>? ids, CancellationToken token)
     {
         var claims = await database.InsuranceClaims.Include(item => item.Lines)
             .Where(item => item.Status == ClaimStatus.Draft && (ids == null || ids.Contains(item.Id))).ToListAsync(token);
@@ -128,7 +152,10 @@ internal sealed class ClaimService(PmsDbContext database, IClearinghouse clearin
     /// Reads remittances for sent claims. When the payer paid exactly what was estimated, the payment is posted and
     /// the claim closed with no one touching it; anything else goes to the review list.
     /// </summary>
-    public async Task<(int Posted, int Review)> ReceiveAsync(Guid actor, CancellationToken token)
+    public Task<(int Posted, int Review)> ReceiveAsync(Guid actor, CancellationToken token) =>
+        ExclusiveAsync(() => ReceiveCoreAsync(actor, token), token);
+
+    private async Task<(int Posted, int Review)> ReceiveCoreAsync(Guid actor, CancellationToken token)
     {
         var claims = await database.InsuranceClaims.Include(item => item.Lines)
             .Where(item => item.Status == ClaimStatus.Sent).ToListAsync(token);
@@ -230,6 +257,34 @@ internal sealed class ClaimService(PmsDbContext database, IClearinghouse clearin
         await database.SaveChangesAsync(token);
         await SettleAsync(claim.Lines.Where(line => line.ChargeId is not null).Select(line => line.ChargeId!.Value).ToList(), token);
     }
+
+    /// <summary>
+    /// Accepts what the payer paid on a claim in review. Returns false when the claim is missing or no longer in
+    /// review (someone else got there first).
+    /// </summary>
+    public Task<bool> AcceptAsync(Guid id, Guid actor, CancellationToken token) => ExclusiveAsync(async () =>
+    {
+        var claim = await database.InsuranceClaims.Include(item => item.Lines).SingleOrDefaultAsync(item => item.Id == id, token);
+        if (claim is null || claim.Status != ClaimStatus.NeedsReview) return false;
+        await CloseAsync(claim, actor, clock.GetUtcNow(), token);
+        return true;
+    }, token);
+
+    /// <summary>
+    /// Voids a draft or a predetermination. Its lines stay, marked by the void claim, so those charges are not billed
+    /// again automatically and their insurance share drops out of the patient's balance.
+    /// </summary>
+    public Task<bool> VoidAsync(Guid id, CancellationToken token) => ExclusiveAsync(async () =>
+    {
+        var claim = await database.InsuranceClaims.Include(item => item.Lines).SingleOrDefaultAsync(item => item.Id == id, token);
+        if (claim is null || claim.Status is not (ClaimStatus.Draft or ClaimStatus.Approved)) return false;
+        claim.Status = ClaimStatus.Void;
+        claim.ClosedAt = clock.GetUtcNow();
+        await database.SaveChangesAsync(token);
+        if (!claim.Predetermination)
+            await SettleAsync(claim.Lines.Where(line => line.ChargeId is not null).Select(line => line.ChargeId!.Value).ToList(), token);
+        return true;
+    }, token);
 
     /// <summary>A charge's insurance share is now what closed claims paid plus what open claims still expect.</summary>
     private async Task SettleAsync(List<Guid> chargeIds, CancellationToken token)

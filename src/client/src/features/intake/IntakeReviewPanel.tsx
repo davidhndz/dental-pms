@@ -47,8 +47,15 @@ export function IntakeReviewPanel({
       ),
     );
   const apply = useMutation({
-    mutationFn: ({ id, items }: { id: string; items: number[] }) =>
-      send(`/intake/${id}/apply`, { contact: true, historyItems: items }),
+    mutationFn: ({
+      id,
+      items,
+      submittedAt,
+    }: {
+      id: string;
+      items: number[];
+      submittedAt: string;
+    }) => send(`/intake/${id}/apply`, { contact: true, historyItems: items, submittedAt }),
     onSuccess: done,
   });
   const dismiss = useMutation({
@@ -103,7 +110,13 @@ export function IntakeReviewPanel({
               <button
                 className="primary-button"
                 disabled={apply.isPending}
-                onClick={() => apply.mutate({ id: form.id, items: treating ? chosen : [] })}
+                onClick={() =>
+                  apply.mutate({
+                    id: form.id,
+                    items: treating ? chosen : [],
+                    submittedAt: form.submittedAt,
+                  })
+                }
               >
                 {treating ? 'Accept ticked items' : 'Accept contact details'}
               </button>

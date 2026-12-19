@@ -62,19 +62,37 @@ export function PatientProfilePage({ edit = false }: { edit?: boolean }) {
   );
 }
 
+type PatientTab =
+  'Overview' | 'Medical history' | 'Appointments' | 'Chart' | 'Treatments' | 'Notes' | 'Billing';
+const tabSlugs: Record<PatientTab, string> = {
+  Overview: 'overview',
+  'Medical history': 'history',
+  Appointments: 'appointments',
+  Chart: 'chart',
+  Treatments: 'treatments',
+  Notes: 'notes',
+  Billing: 'billing',
+};
+function tabFromSlug(slug: string | null): PatientTab {
+  if (slug === 'scan') return 'Chart';
+  const match = (Object.keys(tabSlugs) as PatientTab[]).find((key) => tabSlugs[key] === slug);
+  return match ?? 'Overview';
+}
+
 function PatientOverview({ patient }: { patient: Patient }) {
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState<
-    'Overview' | 'Medical history' | 'Appointments' | 'Chart' | 'Treatments' | 'Notes' | 'Billing'
-  >(() =>
-    params.get('tab') === 'scan' || params.get('tab') === 'chart'
-      ? 'Chart'
-      : params.get('tab') === 'billing'
-        ? 'Billing'
-        : params.get('tab') === 'notes'
-          ? 'Notes'
-          : 'Overview',
-  );
+  // The tab lives in the URL, so the back button and shared links keep it.
+  const [params, setParams] = useSearchParams();
+  const tab = tabFromSlug(params.get('tab'));
+  const setTab = (next: PatientTab) =>
+    setParams(
+      (current) => {
+        const updated = new URLSearchParams(current);
+        if (next === 'Overview') updated.delete('tab');
+        else updated.set('tab', tabSlugs[next]);
+        return updated;
+      },
+      { replace: false },
+    );
   const session = useQuery({
     queryKey: STAFF_SESSION_KEY,
     queryFn: ({ signal }) => loadSession(signal),

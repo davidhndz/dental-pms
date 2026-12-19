@@ -101,25 +101,19 @@ internal static class ClaimEndpoints
     private static async Task<IResult> AcceptAsync(Guid id, HttpContext context, PmsDbContext database, ClaimService claims,
         TimeProvider clock, CancellationToken token)
     {
-        var claim = await database.InsuranceClaims.Include(item => item.Lines).SingleOrDefaultAsync(item => item.Id == id, token);
-        if (claim is null) return Results.NotFound();
-        if (claim.Status != ClaimStatus.NeedsReview)
-            return ApiProblem.Result(context, 409, "Only a claim in review can be accepted.", "INVALID_CLAIM_STATE");
-        await claims.CloseAsync(claim, ApiProblem.ActorId(context), clock.GetUtcNow(), token);
-        return Results.NoContent();
+        if (!await database.InsuranceClaims.AnyAsync(item => item.Id == id, token)) return Results.NotFound();
+        return await claims.AcceptAsync(id, ApiProblem.ActorId(context), token)
+            ? Results.NoContent()
+            : ApiProblem.Result(context, 409, "Only a claim in review can be accepted.", "INVALID_CLAIM_STATE");
     }
 
-    private static async Task<IResult> VoidAsync(Guid id, HttpContext context, PmsDbContext database, CancellationToken token)
+    private static async Task<IResult> VoidAsync(Guid id, HttpContext context, PmsDbContext database, ClaimService claims,
+        CancellationToken token)
     {
-        var claim = await database.InsuranceClaims.SingleOrDefaultAsync(item => item.Id == id, token);
-        if (claim is null) return Results.NotFound();
-        if (claim.Status is not (ClaimStatus.Draft or ClaimStatus.Approved))
-            return ApiProblem.Result(context, 409, "Only a draft or a predetermination can be voided.", "INVALID_CLAIM_STATE");
-        claim.Status = ClaimStatus.Void;
-        await database.SaveChangesAsync(token);
-        // Lines of a voided claim no longer count as billed, so the charge can go on a new claim.
-        await database.ClaimLines.Where(line => line.ClaimId == id).ExecuteDeleteAsync(token);
-        return Results.NoContent();
+        if (!await database.InsuranceClaims.AnyAsync(item => item.Id == id, token)) return Results.NotFound();
+        return await claims.VoidAsync(id, token)
+            ? Results.NoContent()
+            : ApiProblem.Result(context, 409, "Only a draft or a predetermination can be voided.", "INVALID_CLAIM_STATE");
     }
 
     private static async Task<IResult> PredetermineAsync(Guid id, PredeterminationRequest request, HttpContext context,

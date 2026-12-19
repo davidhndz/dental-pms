@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { z } from 'zod';
-import { getJson, post, writeJson } from '../../lib/http';
+import { getJson, post, put, writeJson } from '../../lib/http';
 
 const claim = z.object({
   id: z.uuid(),
@@ -234,7 +234,6 @@ function ClaimCard({
   act: (run: () => Promise<string>) => void;
 }) {
   const [note, setNote] = useState(item.attachmentNote ?? '');
-  const empty = z.unknown();
   const ok = async (response: Response, message: string) => {
     if (!response.ok) throw new Error('That did not work. Reload and try again.');
     return message;
@@ -313,9 +312,7 @@ function ClaimCard({
               disabled={busy || note === (item.attachmentNote ?? '')}
               onClick={() =>
                 act(async () => {
-                  await writeJson(`/claims/${item.id}/attachment`, 'PUT', { note }, empty).catch(
-                    () => null,
-                  );
+                  await put(`/claims/${item.id}/attachment`, { note });
                   return `Attachment saved on ${item.number}.`;
                 })
               }

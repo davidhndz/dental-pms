@@ -17,7 +17,10 @@ public sealed record AppointmentResponse(
     IReadOnlyList<AppointmentTreatmentResponse> Treatments, ExamBlock? Exam = null, DateTimeOffset? ConfirmedAt = null,
     string? ConfirmedVia = null, AppointmentFlags? Flags = null, decimal Production = 0);
 
-/// <summary>What the front desk should notice on the calendar card. Alerts count medical alerts and allergies.</summary>
+/// <summary>
+/// What the front desk should notice on the calendar card. NewPatient marks the patient's first appointment (no earlier
+/// visit that was kept or still booked). Alerts count medical alerts and allergies.
+/// </summary>
 public sealed record AppointmentFlags(bool NewPatient, int Alerts, bool Owes, bool InsuranceProblem, bool IntakeWaiting);
 
 public sealed record ExamBlock(Guid ProviderId, string ProviderName, DateTimeOffset Start, DateTimeOffset End);

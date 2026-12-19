@@ -46,6 +46,7 @@ test("week view shows one provider's week and a drag to another day persists", a
   const appointment = (await created.json()) as { id: string; patientName: string };
 
   await page.goto(`/schedule?date=${date}&view=week`);
+  await page.locator(".filter-menu > summary").click();
   await page.locator(".schedule-filter select").first().selectOption({ label: "Dr. Morgan Ellis" });
   await expect(page.getByRole("region", { name: "Weekly calendar" })).toBeVisible();
   const event = page.locator(".fc-timegrid-event").filter({ hasText: appointment.patientName });

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 for (const [username, role] of [
   ['admin', 'Administrator'],
   ['frontdesk', 'Front desk'],
-  ['provider', 'Clinical provider'],
+  ['provider', 'Dentist'],
 ]) {
   test(`${role} can sign in and sign out`, async ({ page }) => {
     await page.goto('/');
@@ -11,7 +11,8 @@ for (const [username, role] of [
     await page.getByLabel('Username').fill(username);
     await page.getByLabel('Password').fill(process.env.PMS_DEMO_PASSWORD ?? 'DentalDemo!2026');
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByText(role, { exact: true }).last()).toBeVisible();
+    await page.locator('.user-menu > summary').click();
+    await expect(page.locator('.user-menu-panel .muted')).toContainText(role);
 
     await page.reload();
     await page.locator('.user-menu > summary').click();

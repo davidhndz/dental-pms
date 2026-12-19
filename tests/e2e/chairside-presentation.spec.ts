@@ -55,6 +55,8 @@ test("pin a finding on the 3D scan, present the options and book the same-day pr
   await page.getByRole("button", { name: "Add note" }).click();
   await expect(page.getByText("Click the scan to pin this note", { exact: false })).toBeVisible();
   const stage = page.locator(".scan-stage");
+  // Scroll the scan clear of the sticky patient header before clicking its centre.
+  await stage.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const box = (await stage.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page.getByText("Pinned where you clicked", { exact: false })).toBeVisible();

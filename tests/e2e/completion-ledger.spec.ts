@@ -59,19 +59,21 @@ test("complete a restoration, update the dental chart and record a partial payme
   const date = new Date(`${settings.today}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + 22 - date.getUTCDay());
   const day = date.toISOString().slice(0, 10);
-  const timezoneOffset = new Intl.DateTimeFormat("en-US", {
-    timeZone: settings.timezone,
-    timeZoneName: "longOffset",
-  })
-    .formatToParts(new Date(`${day}T21:00:00Z`))
-    .find((part) => part.type === "timeZoneName")?.value;
-  const offset = timezoneOffset?.slice(3) || "+00:00";
+  // Take the first open time that week rather than a fixed one, so demo bookings never collide with it.
+  const providerId = settings.providers.find((provider: { name: string }) => provider.name === "Dr. Morgan Ellis").id;
+  const appointmentTypeId = settings.appointmentTypes.find((type: { name: string }) => type.name === "Exam").id;
+  const search = await page.request.get(
+    `/api/v1/availability/next?patientId=${patient.id}&appointmentTypeId=${appointmentTypeId}&providerId=${providerId}` +
+      `&from=${encodeURIComponent(`${day}T00:00:00Z`)}&days=14&limit=1`,
+  );
+  expect(search.ok(), await search.text()).toBeTruthy();
+  const [slot] = (await search.json()).slots;
   const appointment = await post(page, "/appointments", {
     patientId: patient.id,
-    providerId: settings.providers.find((provider: { name: string }) => provider.name === "Dr. Morgan Ellis").id,
-    operatoryId: settings.operatories.find((room: { name: string }) => room.name === "Operatory 1").id,
-    appointmentTypeId: settings.appointmentTypes.find((type: { name: string }) => type.name === "Exam").id,
-    scheduledStart: `${day}T15:30:00${offset}`,
+    providerId,
+    operatoryId: slot.operatoryId,
+    appointmentTypeId,
+    scheduledStart: slot.start,
     treatmentItemIds: [treatment.id],
   });
   await post(page, `/appointments/${appointment.id}/check-in`, { expectedVersion: appointment.version });

@@ -28,7 +28,8 @@ internal static class AppointmentQueries
                    appointment.ConfirmedAt, appointment.ConfirmedVia,
                    new AppointmentFlags(
                        !database.Appointments.Any(earlier => earlier.PatientId == appointment.PatientId &&
-                           earlier.Status == AppointmentStatus.CheckedOut && earlier.ScheduledStart < appointment.ScheduledStart),
+                           earlier.Status != AppointmentStatus.Cancelled && earlier.Status != AppointmentStatus.NoShow &&
+                           earlier.ScheduledStart < appointment.ScheduledStart),
                        database.MedicalHistory.Count(item => item.PatientId == appointment.PatientId && item.Active &&
                            (item.Type == Patients.MedicalHistoryType.Alert || item.Type == Patients.MedicalHistoryType.Allergy) &&
                            !database.MedicalHistory.Any(next => next.SupersedesId == item.Id)),

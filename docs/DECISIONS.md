@@ -183,3 +183,9 @@
 - An approved card and its ledger payment are saved together, so a payment can't exist without its ledger row or the other way round. The desk request carries the same request ID as every other ledger post, so a retry returns the first answer.
 - Pay links store only a hash of the token, like visit links, and can be paid once.
 - Patient financing is not built: it involves a lending partner and credit decisions, which the original plan ruled out without your approval.
+
+## UI overhaul
+
+- Confirming an appliance order (and the chairside accept that uses it) no longer rejects the plan just because the global scheduling revision moved. Running printers change print jobs every few seconds, so that check made orders fail again and again on a busy practice. The chosen print slot and fitting time are still re-checked under the scheduling lock, and a real clash still returns STALE_PROPOSAL with nothing saved.
+- Find a time spreads each day's choices at least an hour apart (or the visit length, if longer), so three choices are useful rather than 9:00, 9:15 and 9:30.
+- The "New" badge on the calendar marks a patient's first appointment: no earlier visit that was kept or is still booked.

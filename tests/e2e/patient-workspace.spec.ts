@@ -44,7 +44,9 @@ test("front desk registers and finds a patient while clinical alert details stay
   await expect(page.getByRole("heading", { name: "Staff sign in" })).toBeVisible();
   await signIn(page, "provider");
   await page.getByRole("link", { name: "Ana García" }).click();
-  await expect(page.getByText("Synthetic allergy alert. Review the patient's reported history.")).toBeVisible();
+  await expect(
+    page.getByRole("complementary", { name: "Clinical alerts" }).getByText("Synthetic allergy alert. Review the patient's reported history."),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Medical history", exact: true }).click();
   await page.getByRole("button", { name: "Add history item" }).click();
   await expect(page.getByLabel("Category").getByRole("option", { name: "Alert" })).toHaveCount(1);

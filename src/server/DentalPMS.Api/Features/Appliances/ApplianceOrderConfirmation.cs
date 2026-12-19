@@ -30,7 +30,9 @@ internal sealed class ApplianceOrderConfirmation(
         if (stored.Job is null || plan.Production is null || plan.Delivery.Count == 0)
             return ApiProblem.Invalid(context, "This plan has no feasible schedule to confirm.");
 
-        if (plan.Revision != await SchedulingRevision.ReadAsync(database, token)) return Stale(context);
+        // No blanket check against the scheduling revision: the demo's printers change print jobs every few seconds,
+        // which would make every order stale. The chosen print slot and fitting time are re-checked below under the
+        // scheduling lock, and a real clash still returns STALE_PROPOSAL with nothing saved.
         if (plan.Risk is not null && !request.AcceptRisk)
             return ApiProblem.Invalid(context, "Confirm the warning on this plan to continue.");
 

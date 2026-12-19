@@ -22,13 +22,9 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 - [x] Calendar client (`ccc0d05`), Settings colour and goal fields, To book Book button opens the form in place
 - [x] Visual tidy-up started: denser headings and padding, sticky patient header (not yet checked in the browser)
 - [x] Backend: 162/163 on the full run; the replan test fails only under full-suite load and passes alone
-- [ ] **Next: fix the browser tests (10 of 20 fail on the demo):**
-  - scheduling.spec (2) and calendar-week.spec (2): the "Book appointment" button is now "Book" in the new toolbar
-  - staff-session.spec (3): the role text now sits in the closed user menu; open the menu first
-  - patient-workspace.spec: the allergy text now shows twice (summary bar and alert banner); scope the locator
-  - completion-ledger.spec: fixed booking time clashes with demo data (409); pick an open time
-  - appliance-order.spec: "Availability changed while you were reviewing" from the live printer planner (seen before)
-- [ ] Then: browser check of the calendar at 1440 and 1024 px, then S39
+- [x] All 20 browser tests pass on a fresh demo; calendar checked at 1440 and 1024 px
+- [x] Order confirmation no longer fails whenever the demo printers move (see DECISIONS.md)
+- [ ] Next: S39 perio charting
 
 ## Phase 2: finishing the core PMS
 

@@ -161,6 +161,27 @@ public sealed class ApplianceOrderTests(PmsTestHost host) : IClassFixture<PmsTes
     }
 
     [Fact]
+    public async Task Confirm_SucceedsWhenUnrelatedProductionWorkChangedAfterPlanning()
+    {
+        await SeedAsync();
+        using var provider = await host.SignInAsAsync("provider");
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var patient = Id(7, 11);
+        var item = await ProposeAsync(provider, patient, Id(10, 7));
+        var scan = await UploadAsync(desk, patient, "guard.stl", Stl);
+        var plan = await PlanAsync(desk, item, scan);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            // Stands in for the printers moving on: anything touching print jobs advances the revision.
+            var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+            await database.Database.ExecuteSqlRawAsync("UPDATE scheduling_revision SET revision = revision + 1 WHERE id = 1");
+        }
+
+        using var confirmed = await PostAsync(desk, $"/api/v1/appliance-orders/{plan.GetProperty("id").GetGuid()}/confirm", new { });
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+    }
+
+    [Fact]
     public async Task Confirm_RollsBackEverythingWhenTheFittingIsTakenAfterPlanning_AndReplanningMovesTheFitting()
     {
         await SeedAsync();

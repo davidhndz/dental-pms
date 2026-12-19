@@ -597,7 +597,8 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
           </div>
           <details className="filter-menu">
             <summary className="secondary-button">
-              <SlidersHorizontal size={16} aria-hidden="true" /> Filters
+              <SlidersHorizontal size={16} aria-hidden="true" />{' '}
+              <span className="toolbar-label">Filters</span>
               {(providerId || operatoryId) && (
                 <span className="filter-dot" aria-label="Filters on" />
               )}
@@ -654,13 +655,14 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
             </div>
           </details>
           <button className="secondary-button" onClick={() => setSide('block')}>
-            <Ban size={16} aria-hidden="true" /> Block time
+            <Ban size={16} aria-hidden="true" /> <span className="toolbar-label">Block time</span>
           </button>
           <button className="secondary-button" onClick={() => findTime({})}>
-            <Search size={16} aria-hidden="true" /> Find a time
+            <Search size={16} aria-hidden="true" />{' '}
+            <span className="toolbar-label">Find a time</span>
           </button>
           <button className="primary-button" onClick={() => newAppointment()}>
-            <CalendarPlus size={18} aria-hidden="true" /> Book
+            <CalendarPlus size={18} aria-hidden="true" /> Book appointment
           </button>
         </div>
       </div>
@@ -820,7 +822,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
                           className="flag flag-alert"
                           title={`${item.flags.alerts} medical alert(s)`}
                         >
-                          ⚕
+                          !
                         </span>
                       )}
                       {item.flags?.owes && (

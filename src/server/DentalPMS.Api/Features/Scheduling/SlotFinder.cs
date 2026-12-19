@@ -62,6 +62,9 @@ internal sealed class SlotFinder(PmsDbContext database, TimeProvider clock)
             var date = firstDay.AddDays(offset);
             if (search.DaysOfWeek is { Count: > 0 } wanted && !wanted.Contains(date.DayOfWeek)) continue;
             var today = 0;
+            // With a per-day cap, spread the day's choices out (at least an hour apart) instead of 9:00, 9:15, 9:30.
+            var nextAllowed = int.MinValue;
+            var spacing = search.PerDay is null ? 0 : Math.Max(60, (int)duration.TotalMinutes);
             foreach (var interval in practiceHours.Where(item => item.DayOfWeek == date.DayOfWeek).OrderBy(item => item.LocalStart))
             {
                 var opening = interval.LocalStart.Hour * 60 + interval.LocalStart.Minute;
@@ -72,12 +75,14 @@ internal sealed class SlotFinder(PmsDbContext database, TimeProvider clock)
                     minute + duration.TotalMinutes <= closing && slots.Count < search.Limit && today < (search.PerDay ?? int.MaxValue);
                     minute += StepMinutes)
                 {
+                    if (minute < nextAllowed) continue;
                     var time = TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(minute));
                     var slot = TrySlot(date, time, duration, zone, earliest, practiceHours, providerHours, providers, rooms, patient, busy);
                     if (slot is not null)
                     {
                         slots.Add(slot);
                         today++;
+                        nextAllowed = minute + spacing;
                     }
                 }
             }

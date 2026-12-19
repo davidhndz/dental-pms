@@ -33,7 +33,13 @@ public sealed class CalendarTests(PmsTestHost host) : IClassFixture<PmsTestHost>
             Assert.True(end.TimeOfDay <= TimeSpan.FromHours(17), $"{end} ends after 5 PM");
         }
 
-        Assert.All(result.Slots.GroupBy(slot => TimeZoneInfo.ConvertTime(slot.Start, zone).Date), day => Assert.True(day.Count() <= 2));
+        Assert.All(result.Slots.GroupBy(slot => TimeZoneInfo.ConvertTime(slot.Start, zone).Date), day =>
+        {
+            Assert.True(day.Count() <= 2);
+            var starts = day.Select(slot => slot.Start).Order().ToList();
+            for (var index = 1; index < starts.Count; index++)
+                Assert.True(starts[index] - starts[index - 1] >= TimeSpan.FromHours(1), "a day's choices should be spread out");
+        });
         using var bad = await desk.GetAsync($"/api/v1/availability/next?patientId={Id(7, 6)}&appointmentTypeId={Id(9, 1)}&weekdays=9");
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
     }

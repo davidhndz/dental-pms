@@ -36,6 +36,8 @@ public sealed class PatientScan
     public long SizeBytes { get; init; }
     public required string Sha256 { get; init; }
     public required byte[] Content { get; init; }
+    /// <summary>True when Content is gzip; SizeBytes and Sha256 always describe the original file.</summary>
+    public bool Compressed { get; init; }
 
     /// <summary>Which jaw the scan shows, when the uploader says: "upper" or "lower". Optional.</summary>
     public string? Arch { get; init; }
@@ -47,4 +49,25 @@ public sealed class PatientScan
     public byte[]? ToothMap { get; init; }
     public Guid UploadedById { get; init; }
     public DateTimeOffset UploadedAt { get; init; }
+}
+
+/// <summary>Scans are stored gzip-compressed when that saves real space (OBJ, PLY and ASCII STL shrink a lot).</summary>
+public static class ScanStorage
+{
+    public static (byte[] Content, bool Compressed) Pack(byte[] original)
+    {
+        using var buffer = new MemoryStream();
+        using (var gzip = new System.IO.Compression.GZipStream(buffer, System.IO.Compression.CompressionLevel.Optimal, leaveOpen: true))
+            gzip.Write(original);
+        return buffer.Length < original.Length * 0.9 ? (buffer.ToArray(), true) : (original, false);
+    }
+
+    public static byte[] Unpack(byte[] content, bool compressed)
+    {
+        if (!compressed) return content;
+        using var input = new System.IO.Compression.GZipStream(new MemoryStream(content), System.IO.Compression.CompressionMode.Decompress);
+        using var output = new MemoryStream();
+        input.CopyTo(output);
+        return output.ToArray();
+    }
 }

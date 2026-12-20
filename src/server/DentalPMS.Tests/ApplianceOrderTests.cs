@@ -409,6 +409,39 @@ public sealed class ApplianceOrderTests(PmsTestHost host) : IClassFixture<PmsTes
         return (await item.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
+    [Fact]
+    public async Task Scans_AreStoredCompressed_AndDownloadTheSameEitherWay()
+    {
+        await SeedAsync();
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var patient = Id(7, 12);
+        var text = new System.Text.StringBuilder("solid ascii\n");
+        for (var facet = 0; facet < 400; facet++)
+            text.Append($"facet normal 0 0 1\n outer loop\n  vertex {facet} 0 0\n  vertex {facet} 1 0\n  vertex {facet} 0 1\n endloop\nendfacet\n");
+        var original = System.Text.Encoding.ASCII.GetBytes(text.Append("endsolid ascii\n").ToString());
+        var id = await UploadAsync(desk, patient, "ascii.stl", original);
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var stored = await scope.ServiceProvider.GetRequiredService<PmsDbContext>().PatientScans.AsNoTracking().SingleAsync(item => item.Id == id);
+            Assert.True(stored.Compressed);
+            Assert.True(stored.Content.Length < original.Length / 3);
+            Assert.Equal(original.Length, stored.SizeBytes);
+        }
+
+        // The test client doesn't unpack gzip, so the plain request must come back already unpacked.
+        Assert.Equal(original, await desk.GetByteArrayAsync($"/api/v1/scans/{id}"));
+        using var gzipRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/scans/{id}");
+        gzipRequest.Headers.AcceptEncoding.ParseAdd("gzip");
+        using var gzipped = await desk.SendAsync(gzipRequest);
+        Assert.Equal("gzip", Assert.Single(gzipped.Content.Headers.ContentEncoding));
+        await using var unpacked = new System.IO.Compression.GZipStream(await gzipped.Content.ReadAsStreamAsync(),
+            System.IO.Compression.CompressionMode.Decompress);
+        using var copy = new MemoryStream();
+        await unpacked.CopyToAsync(copy);
+        Assert.Equal(original, copy.ToArray());
+    }
+
     private static async Task<Guid> UploadAsync(HttpClient client, Guid patient, string name, byte[] content)
     {
         using var response = await SendUploadAsync(client, patient, name, content);

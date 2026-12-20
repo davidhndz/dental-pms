@@ -55,6 +55,7 @@ internal static class ApplianceMapping
             entity.Property(item => item.Content).HasColumnName("content");
             entity.Property(item => item.Arch).HasColumnName("arch").HasMaxLength(8);
             entity.Property(item => item.ToothMap).HasColumnName("tooth_map");
+            entity.Property(item => item.Compressed).HasColumnName("compressed");
             entity.Property(item => item.UploadedById).HasColumnName("uploaded_by_id");
             entity.Property(item => item.UploadedAt).HasColumnName("uploaded_at");
             entity.HasIndex(item => item.PatientId);

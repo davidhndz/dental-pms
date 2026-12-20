@@ -83,6 +83,7 @@ internal static class ApplianceEndpoints
         if (content.Length == 0 || format is null)
             return ApiProblem.Invalid(context, "Upload a valid .stl, .ply or .obj scan file.");
 
+        var (stored, compressed) = ScanStorage.Pack(content);
         var scan = new PatientScan
         {
             Id = Guid.NewGuid(),
@@ -91,7 +92,8 @@ internal static class ApplianceEndpoints
             Format = format,
             SizeBytes = content.Length,
             Sha256 = Convert.ToHexStringLower(SHA256.HashData(content)),
-            Content = content,
+            Content = stored,
+            Compressed = compressed,
             Arch = arch,
             UploadedById = ApiProblem.ActorId(context),
             UploadedAt = clock.GetUtcNow()
@@ -110,10 +112,19 @@ internal static class ApplianceEndpoints
         return Results.Ok(scans);
     }
 
-    private static async Task<IResult> DownloadScanAsync(Guid id, PmsDbContext database, CancellationToken token)
+    private static async Task<IResult> DownloadScanAsync(Guid id, HttpContext context, PmsDbContext database, CancellationToken token)
     {
         var scan = await database.PatientScans.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, token);
-        return scan is null ? Results.NotFound() : Results.File(scan.Content, "application/octet-stream", scan.FileName);
+        if (scan is null) return Results.NotFound();
+        context.Response.Headers.Vary = "Accept-Encoding";
+        // A browser that takes gzip gets the stored bytes as they are and unpacks them itself.
+        if (scan.Compressed && context.Request.Headers.AcceptEncoding.ToString().Contains("gzip", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.Headers.ContentEncoding = "gzip";
+            return Results.File(scan.Content, "application/octet-stream", scan.FileName);
+        }
+
+        return Results.File(ScanStorage.Unpack(scan.Content, scan.Compressed), "application/octet-stream", scan.FileName);
     }
 
     /// <summary>One byte per triangle: the Universal tooth number, or 0 for gum. Not found when the scan has no labels.</summary>

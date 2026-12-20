@@ -464,8 +464,10 @@ internal static class ProductionShowcaseSeed
             var scan = library!.Pick(arch, pick);
             if (scan is null) continue;
             var hash = Convert.ToHexString(SHA256.HashData(scan.Content)).ToLowerInvariant();
+            var (stored, compressed) = ScanStorage.Pack(scan.Content);
             await database.PatientScans.Where(item => item.Id == id).ExecuteUpdateAsync(setters => setters
-                .SetProperty(item => item.Content, scan.Content)
+                .SetProperty(item => item.Content, stored)
+                .SetProperty(item => item.Compressed, compressed)
                 .SetProperty(item => item.Format, scan.Format)
                 .SetProperty(item => item.FileName, $"{name}-{scan.Arch}.{scan.Format}")
                 .SetProperty(item => item.Arch, scan.Arch)

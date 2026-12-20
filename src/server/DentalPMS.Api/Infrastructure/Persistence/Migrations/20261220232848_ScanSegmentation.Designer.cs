@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PmsDbContext))]
-    [Migration("20261220230050_ScanSegmentation")]
+    [Migration("20261220232848_ScanSegmentation")]
     partial class ScanSegmentation
     {
         /// <inheritdoc />
@@ -4449,15 +4449,15 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("DentalPMS.Api.Features.Segmentation.ScanSegmentationResult", b =>
                 {
-                    b.Property<Guid>("ScanId")
+                    b.Property<Guid>("SubjectId")
                         .HasColumnType("uuid")
-                        .HasColumnName("scan_id");
+                        .HasColumnName("subject_id");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("CreatedById")
+                    b.Property<Guid?>("CreatedById")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_id");
 
@@ -4475,6 +4475,10 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("model");
 
+                    b.Property<byte[]>("ReferenceToothMap")
+                        .HasColumnType("bytea")
+                        .HasColumnName("reference_tooth_map");
+
                     b.Property<double>("Seconds")
                         .HasColumnType("double precision")
                         .HasColumnName("seconds");
@@ -4488,7 +4492,7 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("bytea")
                         .HasColumnName("tooth_map");
 
-                    b.HasKey("ScanId");
+                    b.HasKey("SubjectId");
 
                     b.ToTable("scan_segmentation", (string)null);
                 });
@@ -6218,15 +6222,6 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ResourceId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("DentalPMS.Api.Features.Segmentation.ScanSegmentationResult", b =>
-                {
-                    b.HasOne("DentalPMS.Api.Features.Appliances.PatientScan", null)
-                        .WithOne()
-                        .HasForeignKey("DentalPMS.Api.Features.Segmentation.ScanSegmentationResult", "ScanId")
-                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

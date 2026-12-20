@@ -26,18 +26,18 @@ internal static class ScanInboxDemo
         // Filed on its own: exact name and birth date.
         var (file1, format1, map1, arch1) = Content(library, 101, "upper");
         await ScanInboxEndpoints.ReceiveCoreAsync(database, now.AddHours(-26), "ScanOS", "scanos-demo-1", "Chair 2 scanner",
-            $"{priya.LastName}, {priya.FirstName}", priya.BirthDate, arch1, $"scan-1.{format1}", format1, file1, map1, now.AddHours(-26), desk, token);
+            $"{priya.LastName}, {priya.FirstName}", priya.BirthDate, arch1, Name("scan-1", library, 101, "upper", format1), format1, file1, map1, now.AddHours(-26), desk, token);
         // Waiting: a typo in the surname.
         var (file2, format2, map2, arch2) = Content(library, 102, "lower");
         await ScanInboxEndpoints.ReceiveCoreAsync(database, now.AddHours(-3), "ScanOS", "scanos-demo-2", "Chair 1 scanner",
-            $"{jordan.FirstName} {jordan.LastName[..^1]}", jordan.BirthDate, arch2, $"scan-2.{format2}", format2, file2, map2, now.AddHours(-3), desk, token);
+            $"{jordan.FirstName} {jordan.LastName[..^1]}", jordan.BirthDate, arch2, Name("scan-2", library, 102, "lower", format2), format2, file2, map2, now.AddHours(-3), desk, token);
         // Waiting: no birth date typed.
         var (file3, format3, map3, arch3) = Content(library, 103, "upper");
         await ScanInboxEndpoints.ReceiveCoreAsync(database, now.AddHours(-2), "ScanOS", "scanos-demo-3", "Chair 1 scanner",
-            $"{marcus.FirstName} {marcus.LastName}", null, arch3, $"scan-3.{format3}", format3, file3, map3, now.AddHours(-2), desk, token);
+            $"{marcus.FirstName} {marcus.LastName}", null, arch3, Name("scan-3", library, 103, "upper", format3), format3, file3, map3, now.AddHours(-2), desk, token);
         // Waiting: the first scan sent again under a new id.
         await ScanInboxEndpoints.ReceiveCoreAsync(database, now.AddHours(-1), "ScanOS", "scanos-demo-4", "Chair 2 scanner",
-            $"{priya.LastName}, {priya.FirstName}", priya.BirthDate, arch1, $"scan-4.{format1}", format1, file1, map1, now.AddHours(-1), desk, token);
+            $"{priya.LastName}, {priya.FirstName}", priya.BirthDate, arch1, Name("scan-4", library, 101, "upper", format1), format1, file1, map1, now.AddHours(-1), desk, token);
     }
 
     /// <summary>One more scan, as if a scanner just sent it, for a random patient with a random kind of match.</summary>
@@ -57,9 +57,10 @@ internal static class ScanInboxDemo
         };
         var library = ShowcaseScanLibrary.Open(libraryRoot);
         var arch = random.Next(2) == 0 ? "upper" : "lower";
-        var (content, format, map, picked) = Content(library, random.Next(20, 140), arch, unique: now.ToUnixTimeMilliseconds().ToString());
+        var pick = random.Next(20, 140);
+        var (content, format, map, picked) = Content(library, pick, arch, unique: now.ToUnixTimeMilliseconds().ToString());
         var item = await ScanInboxEndpoints.ReceiveCoreAsync(database, now, "ScanOS", $"scanos-sim-{Guid.NewGuid():N}", "Chair 1 scanner",
-            name, birth, picked, $"scan.{format}", format, content, map, now, actor, token);
+            name, birth, picked, Name("scan", library, pick, arch, format), format, content, map, now, actor, token);
         return item.Id;
     }
 
@@ -67,7 +68,12 @@ internal static class ScanInboxDemo
         string? unique = null)
     {
         if (library?.Pick(arch, pick) is { } scan) return (scan.Content, scan.Format, scan.ToothMap, scan.Arch);
+
         var text = $"solid demo{pick}{unique}\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 10 0 0\nvertex 0 10 0\nendloop\nendfacet\nendsolid\n";
         return (Encoding.ASCII.GetBytes(text), "stl", null, arch);
     }
+
+    /// <summary>Keeps the Teeth3DS id in the file name, so the segmentation service can tell whether the model trained on it.</summary>
+    private static string Name(string stem, ShowcaseScanLibrary? library, int pick, string arch, string format) =>
+        library?.Pick(arch, pick)?.Source is { } source ? $"{stem}-teeth3ds-{source}.{format}" : $"{stem}.{format}";
 }

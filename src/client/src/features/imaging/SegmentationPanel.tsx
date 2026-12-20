@@ -44,7 +44,10 @@ export default function SegmentationPanel({
     mutationFn: () => runSegmentation(scan.id),
     onSuccess: (result) => {
       queryClient.setQueryData(imagingKeys.segmentation(scan.id), result);
-      void queryClient.invalidateQueries({ queryKey: imagingKeys.aiTeeth(scan.id) });
+      // A scan without labels now picks teeth by the model's.
+      void queryClient.invalidateQueries({ queryKey: imagingKeys.scans(scan.id) });
+      void queryClient.invalidateQueries({ queryKey: ['scans'] });
+      void queryClient.invalidateQueries({ queryKey: imagingKeys.teeth(scan.id) });
       onView('ai');
     },
   });
@@ -86,22 +89,20 @@ export default function SegmentationPanel({
           {run.error instanceof ApiError ? run.error.message : 'Segmentation failed.'}
         </p>
       )}
-      {result && (
-        <Result result={result} hasExpert={!!scan.hasToothMap} view={view} onView={onView} />
-      )}
+      {result && <Result result={result} view={view} onView={onView} />}
     </section>
   );
 }
 
-function Result({
+export function Result({
   result,
-  hasExpert,
   view,
   onView,
+  inbox = false,
 }: {
   result: Segmentation;
-  hasExpert: boolean;
   view: LabelView;
+  inbox?: boolean;
   onView: (view: LabelView) => void;
 }) {
   const score = result.score;
@@ -114,8 +115,15 @@ function Result({
   );
   return (
     <>
+      {result.labelsOnRecord && !inbox && (
+        <p className="muted">
+          The teeth on this scan were labelled by the AI model
+          {result.hasReference ? '' : ' (no expert labels to compare with)'}. Clicking a tooth, the
+          chart and notes use these labels.
+        </p>
+      )}
       <div className="segmented-control" role="group" aria-label="Tooth labels shown">
-        {hasExpert && (
+        {result.hasReference && (
           <button type="button" aria-pressed={view === 'expert'} onClick={() => onView('expert')}>
             Expert labels
           </button>
@@ -123,9 +131,11 @@ function Result({
         <button type="button" aria-pressed={view === 'ai'} onClick={() => onView('ai')}>
           AI labels
         </button>
-        <button type="button" aria-pressed={view === null} onClick={() => onView(null)}>
-          Chart colours
-        </button>
+        {!inbox && (
+          <button type="button" aria-pressed={view === null} onClick={() => onView(null)}>
+            Chart colours
+          </button>
+        )}
       </div>
       <dl className="segmentation-stats">
         <div>
@@ -161,7 +171,9 @@ function Result({
           .
         </p>
       )}
-      {!score && <p className="muted">No expert labels on this scan to compare with.</p>}
+      {!score && !result.labelsOnRecord && (
+        <p className="muted">No expert labels on this scan to compare with.</p>
+      )}
       <p className="segmentation-note muted">
         {result.heldOut === true
           ? 'This scan is in Teeth3DS’s test set: the model never saw it in training.'

@@ -77,6 +77,9 @@ builder.Services.AddHttpClient<DentalPMS.Api.Features.Segmentation.SegmenterClie
     if (builder.Configuration["Segmenter:Url"] is { Length: > 0 } url) client.BaseAddress = new Uri(url);
     client.Timeout = TimeSpan.FromSeconds(90);
 });
+builder.Services.AddScoped<DentalPMS.Api.Features.Segmentation.SegmentationService>();
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Segmenter:Url"]))
+    builder.Services.AddHostedService<DentalPMS.Api.Features.Segmentation.InboxSegmentationWorker>();
 builder.Services.AddScoped<DentalPMS.Api.Features.Agents.DisruptionAgent>();
 builder.Services.AddScoped<DentalPMS.Api.Features.Agents.MessageAgent>();
 if (builder.Configuration.GetValue<bool>("Agents:Enabled")) builder.Services.AddHostedService<DentalPMS.Api.Features.Agents.AgentWorker>();

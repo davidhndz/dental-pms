@@ -6,7 +6,7 @@ import {
   imagingKeys,
   scanBytes,
   scanToothMap,
-  aiToothMap,
+  toothMapAt,
   type Vector3Tuple,
 } from './imaging-api';
 import { conditionColor, type ConditionName } from './scan-math';
@@ -42,8 +42,8 @@ export type ScanViewerProps = {
   tints?: ReadonlyMap<number, string>;
   /** Turns the camera to this tooth each time a new object is passed, on a labelled scan. */
   focusTooth?: { tooth: number } | null;
-  /** Which tooth labels to show: the expert's (default) or the AI model's. */
-  teethSource?: 'expert' | 'ai';
+  /** Show these tooth labels instead of the record's, such as the AI model's or the expert reference. */
+  teethUrl?: string | null;
   /** Each tooth in its own colour, for comparing labellings. */
   colorByTooth?: boolean;
   /** Called once the tooth map is applied, with whether clicks now choose whole teeth. */
@@ -71,7 +71,7 @@ export default function ScanViewer({
   tints = NO_TINTS,
   focusTooth = null,
   onMapped,
-  teethSource = 'expert',
+  teethUrl = null,
   colorByTooth = false,
   marking = false,
   focusId = null,
@@ -106,10 +106,11 @@ export default function ScanViewer({
     gcTime: 5 * 60_000,
   });
 
-  const ai = teethSource === 'ai';
+  const ai = !!teethUrl;
   const teeth = useQuery({
-    queryKey: ai ? imagingKeys.aiTeeth(scanId) : imagingKeys.teeth(scanId),
-    queryFn: ({ signal }) => (ai ? aiToothMap(scanId, signal) : scanToothMap(scanId, signal)),
+    queryKey: teethUrl ? imagingKeys.teethAt(teethUrl) : imagingKeys.teeth(scanId),
+    queryFn: ({ signal }) =>
+      teethUrl ? toothMapAt(teethUrl, signal) : scanToothMap(scanId, signal),
     enabled: ai || hasToothMap,
     staleTime: Infinity,
     gcTime: 5 * 60_000,

@@ -315,7 +315,7 @@ internal static class ScanInboxEndpoints
     }
 
     private static async Task<IResult> FileAsync(Guid id, FileInboxRequest request, HttpContext context, PmsDbContext database,
-        TimeProvider clock, CancellationToken token)
+        TimeProvider clock, Segmentation.SegmentationService segmentation, CancellationToken token)
     {
         var item = await database.ScanInboxItems.SingleOrDefaultAsync(row => row.Id == id, token);
         if (item is null) return Results.NotFound();
@@ -336,6 +336,8 @@ internal static class ScanInboxEndpoints
             return ApiProblem.Stale(context);
         }
 
+        // Demo branch: AI tooth labels made while it waited go with it onto the patient's record.
+        await segmentation.ApplyToFiledScanAsync(id, token);
         return Results.Ok(await ProjectAsync(database, id, token));
     }
 

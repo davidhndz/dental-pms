@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DateTime } from 'luxon';
 import { lazy, Suspense, useState } from 'react';
+import { Result as SegmentationResult, type LabelView } from '../imaging/SegmentationPanel';
+import { getSegmentation, getSegmentationStatus, imagingKeys } from '../imaging/imaging-api';
 import { Link } from 'react-router';
 import { can, loadSession, STAFF_SESSION_KEY } from '../auth/staff-session';
 import { PatientPicker } from '../scheduling/AppointmentEditor';
@@ -132,6 +134,10 @@ export function ScanInboxPage() {
 
 function WaitingScan({ item, onDone }: { item: InboxItem; onDone: () => void }) {
   const [preview, setPreview] = useState(false);
+  // Demo branch: the model labels each new scan's teeth; the preview colours them once it has.
+  const [labels, setLabels] = useState<LabelView>('ai');
+  const segmentationResult = useInboxSegmentation(item.id);
+  const segmented = !!segmentationResult.data && labels !== null;
   const [other, setOther] = useState<{ id: string; name: string } | null>(null);
   const [choosing, setChoosing] = useState(false);
   const file = useMutation({
@@ -175,9 +181,18 @@ function WaitingScan({ item, onDone }: { item: InboxItem; onDone: () => void }) 
             sizeBytes={item.sizeBytes}
             markers={[]}
             className="inbox-viewer"
+            teethUrl={
+              segmented && labels === 'ai'
+                ? `/api/v1/scan-inbox/${item.id}/segmentation/teeth`
+                : segmented && labels === 'expert'
+                  ? `/api/v1/scan-inbox/${item.id}/segmentation/reference`
+                  : null
+            }
+            colorByTooth={segmented}
           />
         </Suspense>
       )}
+      <InboxSegmentation itemId={item.id} preview={preview} labels={labels} onLabels={setLabels} />
       {item.suggestions.length > 0 && (
         <ul className="record-list inbox-suggestions" aria-label="Suggested patients">
           {item.suggestions.map((suggestion) => (
@@ -249,5 +264,56 @@ function WaitingScan({ item, onDone }: { item: InboxItem; onDone: () => void }) 
         </p>
       )}
     </article>
+  );
+}
+
+/** Demo branch: polls for the model's labels until the background worker has made them. */
+function useInboxSegmentation(itemId: string) {
+  const status = useQuery({
+    queryKey: imagingKeys.segmentationStatus,
+    queryFn: ({ signal }) => getSegmentationStatus(signal),
+    staleTime: Infinity,
+  });
+  return useQuery({
+    queryKey: imagingKeys.segmentation(`inbox-${itemId}`),
+    queryFn: ({ signal }) => getSegmentation(itemId, signal, true),
+    enabled: status.data?.enabled ?? false,
+    refetchInterval: (query) => (query.state.data ? false : 3_000),
+  });
+}
+
+function InboxSegmentation({
+  itemId,
+  preview,
+  labels,
+  onLabels,
+}: {
+  itemId: string;
+  preview: boolean;
+  labels: LabelView;
+  onLabels: (view: LabelView) => void;
+}) {
+  const result = useInboxSegmentation(itemId);
+  if (!result.isFetched && !result.data) return null;
+  if (!result.data)
+    return (
+      <p className="muted inbox-ai" role="status">
+        AI is labelling the teeth on this scan…
+      </p>
+    );
+  if (!preview)
+    return (
+      <p className="muted inbox-ai">
+        Teeth labelled by AI in {result.data.seconds.toFixed(1)} s
+        {result.data.score
+          ? ` · ${Math.round(result.data.score.teethVsGumDice * 100)}% outline agreement`
+          : ''}
+        . Filing it puts the labelled scan on the patient's record.
+      </p>
+    );
+  return (
+    <section className="segmentation" aria-label="AI tooth segmentation">
+      <SegmentationResult result={result.data} view={labels} onView={onLabels} inbox />
+    </section>
   );
 }

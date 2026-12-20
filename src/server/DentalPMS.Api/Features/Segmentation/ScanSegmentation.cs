@@ -1,28 +1,37 @@
 using System.Net.Http.Headers;
 using System.Text.Json.Serialization;
 using DentalPMS.Api.Features.Appliances;
+using DentalPMS.Api.Features.ScanInbox;
 using DentalPMS.Api.Infrastructure.Persistence;
 using DentalPMS.Api.Shared;
 using Microsoft.EntityFrameworkCore;
 
 namespace DentalPMS.Api.Features.Segmentation;
 
-// Demo branch only: live tooth segmentation of a patient's scan by a machine-learning model (iMeshSegNet, trained on
-// Teeth3DS) running in the separate `segmenter` service. Off unless Segmenter:Url is set.
+// Demo branch only: tooth segmentation by a machine-learning model (iMeshSegNet, trained on Teeth3DS) running in the
+// separate `segmenter` service. Off unless Segmenter:Url is set.
+//
+// The flow: a scan arrives in the scan inbox without tooth labels, as a real scanner sends it. A background worker has
+// the model label every triangle. When the scan is filed to a patient (automatically or by a person), the labels go
+// with it, so clicking a tooth on the 3D scan lines up with the tooth chart, the X-rays and the notes. Demo scans also
+// carry the expert's labels from Teeth3DS; those are kept only as the reference the model is scored against.
 
-/// <summary>The model's labels for one scan, kept so a scan is only segmented once.</summary>
+/// <summary>The model's labels for one scan (an inbox item or a patient scan), so a scan is only segmented once.</summary>
 public sealed class ScanSegmentationResult
 {
-    public Guid ScanId { get; init; }
+    /// <summary>The inbox item or patient scan the labels belong to.</summary>
+    public Guid SubjectId { get; init; }
     /// <summary>Same layout as PatientScan.ToothMap: one byte per triangle in file order, a Universal number or 0 for gum.</summary>
     public required byte[] ToothMap { get; set; }
+    /// <summary>Expert labels of the same scan, when known (Teeth3DS demo scans), to score the model against.</summary>
+    public byte[]? ReferenceToothMap { get; set; }
     public required string Model { get; set; }
     public double Seconds { get; set; }
     public double InferenceSeconds { get; set; }
     public int SimplifiedTriangles { get; set; }
     /// <summary>True: a Teeth3DS test scan the model never trained on. False: training data. Null: not a Teeth3DS scan.</summary>
     public bool? HeldOut { get; set; }
-    public Guid CreatedById { get; set; }
+    public Guid? CreatedById { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 
@@ -108,14 +117,155 @@ public sealed class SegmenterClient(HttpClient http)
 
 public sealed class SegmenterException(string message) : Exception(message);
 
+/// <summary>Runs the model on a scan once, keeps the result, and puts the labels on a patient's scan.</summary>
+public sealed class SegmentationService(PmsDbContext database, SegmenterClient segmenter, TimeProvider clock)
+{
+    public async Task<ScanSegmentationResult> SegmentAsync(Guid subjectId, byte[] content, string format, string arch, string fileName,
+        byte[]? reference, Guid? actor, CancellationToken token)
+    {
+        var saved = await database.ScanSegmentations.SingleOrDefaultAsync(item => item.SubjectId == subjectId, token);
+        if (saved is not null) return saved;
+
+        var answer = await segmenter.SegmentAsync(content, format, arch, fileName, token);
+        if (reference is not null && reference.Length != answer.Fdi.Length)
+            throw new SegmenterException("The model read a different number of triangles than the viewer.");
+        var result = new ScanSegmentationResult
+        {
+            SubjectId = subjectId,
+            ToothMap = answer.Fdi.Select(ShowcaseScanLibrary.Universal).ToArray(),
+            ReferenceToothMap = reference,
+            Model = answer.Model,
+            Seconds = answer.Seconds,
+            InferenceSeconds = answer.InferenceSeconds,
+            SimplifiedTriangles = answer.SimplifiedTriangles,
+            HeldOut = answer.HeldOut,
+            CreatedById = actor,
+            CreatedAt = clock.GetUtcNow()
+        };
+        database.ScanSegmentations.Add(result);
+        try
+        {
+            await database.SaveChangesAsync(token);
+            return result;
+        }
+        catch (DbUpdateException)
+        {
+            // Segmented by someone else at the same moment; use theirs.
+            database.ChangeTracker.Clear();
+            return await database.ScanSegmentations.SingleAsync(item => item.SubjectId == subjectId, token);
+        }
+    }
+
+    /// <summary>
+    /// When an inbox scan with AI labels is on a patient's record, the patient's scan takes the AI labels (so a click
+    /// picks a tooth) and gets its own copy of the result, with the expert's labels kept only as the reference.
+    /// </summary>
+    public async Task ApplyToFiledScanAsync(Guid inboxItemId, CancellationToken token)
+    {
+        var item = await database.ScanInboxItems.AsNoTracking().Where(row => row.Id == inboxItemId)
+            .Select(row => new { row.FiledScanId }).SingleOrDefaultAsync(token);
+        if (item?.FiledScanId is not Guid scanId) return;
+        var result = await database.ScanSegmentations.AsNoTracking().SingleOrDefaultAsync(row => row.SubjectId == inboxItemId, token);
+        if (result is null || await database.ScanSegmentations.AnyAsync(row => row.SubjectId == scanId, token)) return;
+
+        database.ScanSegmentations.Add(new ScanSegmentationResult
+        {
+            SubjectId = scanId,
+            ToothMap = result.ToothMap,
+            ReferenceToothMap = result.ReferenceToothMap,
+            Model = result.Model,
+            Seconds = result.Seconds,
+            InferenceSeconds = result.InferenceSeconds,
+            SimplifiedTriangles = result.SimplifiedTriangles,
+            HeldOut = result.HeldOut,
+            CreatedById = result.CreatedById,
+            CreatedAt = result.CreatedAt
+        });
+        await database.SaveChangesAsync(token);
+        await database.PatientScans.Where(row => row.Id == scanId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.ToothMap, result.ToothMap), token);
+    }
+}
+
+/// <summary>Labels each new inbox scan in the background, one at a time, and passes the labels on once it is filed.</summary>
+internal sealed class InboxSegmentationWorker(IServiceScopeFactory scopes, ILogger<InboxSegmentationWorker> log) : BackgroundService
+{
+    private readonly HashSet<Guid> failed = [];
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                await RunOnceAsync(scope.ServiceProvider, stoppingToken);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                log.LogWarning(error, "Inbox segmentation failed; trying again shortly.");
+            }
+        }
+    }
+
+    internal async Task<bool> RunOnceAsync(IServiceProvider services, CancellationToken token)
+    {
+        var database = services.GetRequiredService<PmsDbContext>();
+        var segmentation = services.GetRequiredService<SegmentationService>();
+        var next = await database.ScanInboxItems.AsNoTracking()
+            .Where(item => item.Arch != null && item.Status != InboxStatus.Discarded &&
+                           !database.ScanSegmentations.Any(result => result.SubjectId == item.Id) && !failed.Contains(item.Id))
+            .OrderBy(item => item.ReceivedAt)
+            .Select(item => new { item.Id, item.Content, item.Compressed, item.Format, item.Arch, item.FileName, item.ToothMap })
+            .FirstOrDefaultAsync(token);
+        if (next is null)
+        {
+            // Filed after the labels were ready: pass them on.
+            var filed = await database.ScanInboxItems.AsNoTracking()
+                .Where(item => item.FiledScanId != null && database.ScanSegmentations.Any(result => result.SubjectId == item.Id) &&
+                               !database.ScanSegmentations.Any(result => result.SubjectId == item.FiledScanId))
+                .Select(item => item.Id).ToListAsync(token);
+            foreach (var id in filed) await segmentation.ApplyToFiledScanAsync(id, token);
+            return filed.Count > 0;
+        }
+
+        try
+        {
+            await segmentation.SegmentAsync(next.Id, ScanStorage.Unpack(next.Content, next.Compressed), next.Format, next.Arch!,
+                next.FileName, next.ToothMap, null, token);
+        }
+        catch (SegmenterException error)
+        {
+            // A scan the model can't read is left unlabelled rather than retried forever.
+            failed.Add(next.Id);
+            log.LogWarning(error, "Inbox scan {Id} could not be segmented.", next.Id);
+            return false;
+        }
+
+        await segmentation.ApplyToFiledScanAsync(next.Id, token);
+        return true;
+    }
+}
+
 internal static class SegmentationEndpoints
 {
     public static void MapScanSegmentation(this RouteGroupBuilder api)
     {
         var group = api.MapGroup("").RequireAuthorization("ManageAppointments");
         group.MapGet("/segmentation", (IConfiguration configuration) => Results.Ok(new { enabled = Enabled(configuration) }));
-        group.MapGet("/scans/{id:guid}/segmentation", GetAsync);
-        group.MapGet("/scans/{id:guid}/segmentation/teeth", TeethAsync);
+        group.MapGet("/scans/{id:guid}/segmentation", (Guid id, PmsDbContext database, CancellationToken token) =>
+            GetAsync(id, database, token));
+        group.MapGet("/scan-inbox/{id:guid}/segmentation", (Guid id, PmsDbContext database, CancellationToken token) =>
+            GetAsync(id, database, token));
+        group.MapGet("/scans/{id:guid}/segmentation/teeth", (Guid id, PmsDbContext database, CancellationToken token) =>
+            MapAsync(id, reference: false, database, token));
+        group.MapGet("/scan-inbox/{id:guid}/segmentation/teeth", (Guid id, PmsDbContext database, CancellationToken token) =>
+            MapAsync(id, reference: false, database, token));
+        group.MapGet("/scans/{id:guid}/segmentation/reference", (Guid id, PmsDbContext database, CancellationToken token) =>
+            MapAsync(id, reference: true, database, token));
+        group.MapGet("/scan-inbox/{id:guid}/segmentation/reference", (Guid id, PmsDbContext database, CancellationToken token) =>
+            MapAsync(id, reference: true, database, token));
         group.MapPost("/scans/{id:guid}/segmentation", RunAsync);
     }
 
@@ -123,22 +273,23 @@ internal static class SegmentationEndpoints
 
     private static async Task<IResult> GetAsync(Guid id, PmsDbContext database, CancellationToken token)
     {
-        var result = await database.ScanSegmentations.AsNoTracking().SingleOrDefaultAsync(item => item.ScanId == id, token);
+        var result = await database.ScanSegmentations.AsNoTracking().SingleOrDefaultAsync(item => item.SubjectId == id, token);
         if (result is null) return Results.NotFound();
-        var expert = await database.PatientScans.AsNoTracking().Where(item => item.Id == id).Select(item => item.ToothMap)
+        var onRecord = await database.PatientScans.AsNoTracking().Where(item => item.Id == id).Select(item => item.ToothMap)
             .SingleOrDefaultAsync(token);
-        return Results.Ok(Response(result, expert));
+        return Results.Ok(Response(result, onRecord));
     }
 
-    private static async Task<IResult> TeethAsync(Guid id, PmsDbContext database, CancellationToken token)
+    private static async Task<IResult> MapAsync(Guid id, bool reference, PmsDbContext database, CancellationToken token)
     {
-        var map = await database.ScanSegmentations.AsNoTracking().Where(item => item.ScanId == id).Select(item => item.ToothMap)
-            .SingleOrDefaultAsync(token);
+        var map = await database.ScanSegmentations.AsNoTracking().Where(item => item.SubjectId == id)
+            .Select(item => reference ? item.ReferenceToothMap : item.ToothMap).SingleOrDefaultAsync(token);
         return map is null ? Results.NotFound() : Results.File(map, "application/octet-stream");
     }
 
+    /// <summary>Segments a scan already on a patient's record (one that didn't come through the inbox).</summary>
     private static async Task<IResult> RunAsync(Guid id, HttpContext context, PmsDbContext database, IConfiguration configuration,
-        SegmenterClient segmenter, TimeProvider clock, ILoggerFactory logs, CancellationToken token)
+        SegmentationService segmentation, ILoggerFactory logs, CancellationToken token)
     {
         if (!Enabled(configuration))
             return ApiProblem.Invalid(context, "Tooth segmentation is not set up on this server.");
@@ -147,15 +298,11 @@ internal static class SegmentationEndpoints
         if (scan.Arch is not ("upper" or "lower"))
             return ApiProblem.Invalid(context, "Say whether the scan is the upper or lower jaw before segmenting it.");
 
-        // A scan is segmented once; pressing the button again shows the saved result.
-        var saved = await database.ScanSegmentations.SingleOrDefaultAsync(item => item.ScanId == id, token);
-        if (saved is not null) return Results.Ok(Response(saved, scan.ToothMap));
-
-        SegmenterClient.Answer answer;
+        ScanSegmentationResult result;
         try
         {
-            answer = await segmenter.SegmentAsync(ScanStorage.Unpack(scan.Content, scan.Compressed), scan.Format, scan.Arch,
-                scan.FileName, token);
+            result = await segmentation.SegmentAsync(id, ScanStorage.Unpack(scan.Content, scan.Compressed), scan.Format, scan.Arch,
+                scan.FileName, scan.ToothMap, ApiProblem.ActorId(context), token);
         }
         catch (Exception error) when (error is SegmenterException or HttpRequestException or TaskCanceledException && !token.IsCancellationRequested)
         {
@@ -164,39 +311,21 @@ internal static class SegmentationEndpoints
                 detail: "Try again in a moment.", extensions: new Dictionary<string, object?> { ["code"] = "SEGMENTER_UNAVAILABLE" });
         }
 
-        if (scan.ToothMap is not null && scan.ToothMap.Length != answer.Fdi.Length)
-            return ApiProblem.Invalid(context, "The model read a different number of triangles than the viewer; the result was not saved.");
-
-        var result = new ScanSegmentationResult
+        // A scan with no labels takes the model's, so clicks on it pick teeth from now on.
+        var onRecord = scan.ToothMap;
+        if (onRecord is null)
         {
-            ScanId = id,
-            ToothMap = answer.Fdi.Select(ShowcaseScanLibrary.Universal).ToArray(),
-            Model = answer.Model,
-            Seconds = answer.Seconds,
-            InferenceSeconds = answer.InferenceSeconds,
-            SimplifiedTriangles = answer.SimplifiedTriangles,
-            HeldOut = answer.HeldOut,
-            CreatedById = ApiProblem.ActorId(context),
-            CreatedAt = clock.GetUtcNow()
-        };
-        database.ScanSegmentations.Add(result);
-        try
-        {
-            await database.SaveChangesAsync(token);
-        }
-        catch (DbUpdateException)
-        {
-            // Someone else segmented the same scan at the same moment; show theirs.
-            database.ChangeTracker.Clear();
-            result = await database.ScanSegmentations.AsNoTracking().SingleAsync(item => item.ScanId == id, token);
+            await database.PatientScans.Where(item => item.Id == id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.ToothMap, result.ToothMap), token);
+            onRecord = result.ToothMap;
         }
 
-        return Results.Ok(Response(result, scan.ToothMap));
+        return Results.Ok(Response(result, onRecord));
     }
 
-    private static object Response(ScanSegmentationResult result, byte[]? expert) => new
+    private static object Response(ScanSegmentationResult result, byte[]? onRecord) => new
     {
-        result.ScanId,
+        ScanId = result.SubjectId,
         result.Model,
         result.Seconds,
         result.InferenceSeconds,
@@ -204,7 +333,10 @@ internal static class SegmentationEndpoints
         Triangles = result.ToothMap.Length,
         result.HeldOut,
         result.CreatedAt,
-        Score = expert is null ? null : SegmentationScoring.Score(expert, result.ToothMap)
+        HasReference = result.ReferenceToothMap is not null,
+        // The labels the record uses for clicks, the chart and notes are the model's.
+        LabelsOnRecord = onRecord is not null && onRecord.AsSpan().SequenceEqual(result.ToothMap),
+        Score = result.ReferenceToothMap is null ? null : SegmentationScoring.Score(result.ReferenceToothMap, result.ToothMap)
     };
 }
 
@@ -214,9 +346,10 @@ internal static class SegmentationMapping
         builder.Entity<ScanSegmentationResult>(entity =>
         {
             entity.ToTable("scan_segmentation");
-            entity.HasKey(item => item.ScanId);
-            entity.Property(item => item.ScanId).HasColumnName("scan_id").ValueGeneratedNever();
+            entity.HasKey(item => item.SubjectId);
+            entity.Property(item => item.SubjectId).HasColumnName("subject_id").ValueGeneratedNever();
             entity.Property(item => item.ToothMap).HasColumnName("tooth_map");
+            entity.Property(item => item.ReferenceToothMap).HasColumnName("reference_tooth_map");
             entity.Property(item => item.Model).HasColumnName("model").HasMaxLength(120);
             entity.Property(item => item.Seconds).HasColumnName("seconds");
             entity.Property(item => item.InferenceSeconds).HasColumnName("inference_seconds");
@@ -224,7 +357,5 @@ internal static class SegmentationMapping
             entity.Property(item => item.HeldOut).HasColumnName("held_out");
             entity.Property(item => item.CreatedById).HasColumnName("created_by_id");
             entity.Property(item => item.CreatedAt).HasColumnName("created_at");
-            entity.HasOne<PatientScan>().WithOne().HasForeignKey<ScanSegmentationResult>(item => item.ScanId)
-                .OnDelete(DeleteBehavior.Cascade);
         });
 }

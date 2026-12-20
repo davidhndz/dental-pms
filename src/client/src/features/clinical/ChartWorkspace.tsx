@@ -246,7 +246,13 @@ export function ChartWorkspace({
                 sizeBytes={scan.sizeBytes}
                 markers={viewerMarkers}
                 hasToothMap={!!scan.hasToothMap}
-                teethSource={labelView === 'ai' ? 'ai' : 'expert'}
+                teethUrl={
+                  labelView === 'ai'
+                    ? `/api/v1/scans/${scan.id}/segmentation/teeth`
+                    : labelView === 'expert'
+                      ? `/api/v1/scans/${scan.id}/segmentation/reference`
+                      : null
+                }
                 colorByTooth={labelView !== null}
                 highlightTooth={tooth ?? null}
                 tints={tints}

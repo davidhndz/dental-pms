@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getScanInboxSummary, scanInboxKeys } from '../features/scan-inbox/scan-inbox-api';
 import {
   CalendarDays,
   ChevronsLeft,
@@ -15,6 +16,7 @@ import {
   UserRound,
   Users,
   type LucideIcon,
+  ScanLine,
 } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
@@ -53,6 +55,12 @@ export function StaffShell({ session }: { session: StaffSession }) {
     enabled: canSchedule,
     refetchInterval: 60_000,
   });
+  const scans = useQuery({
+    queryKey: scanInboxKeys.summary,
+    queryFn: ({ signal }) => getScanInboxSummary(signal),
+    enabled: canSchedule,
+    refetchInterval: 60_000,
+  });
   const logout = useMutation({
     mutationFn: signOut,
     onSuccess: async () => {
@@ -74,6 +82,13 @@ export function StaffShell({ session }: { session: StaffSession }) {
       label: 'Messages',
       icon: MessageSquare,
       badge: inbox.data?.unreadTotal,
+      show: canSchedule,
+    },
+    {
+      to: '/scan-inbox',
+      label: 'Scan inbox',
+      icon: ScanLine,
+      badge: scans.data?.waiting,
       show: canSchedule,
     },
     { to: '/billing', label: 'Billing', icon: Receipt, show: can(session, 'RecordPayments') },
@@ -110,7 +125,10 @@ export function StaffShell({ session }: { session: StaffSession }) {
                 <Icon size={18} aria-hidden="true" />
                 <span className="nav-label">{label}</span>
                 {!!badge && (
-                  <span className="nav-badge" aria-label={`${badge} unread`}>
+                  <span
+                    className="nav-badge"
+                    aria-label={label === 'Scan inbox' ? `${badge} waiting` : `${badge} unread`}
+                  >
                     {badge}
                   </span>
                 )}

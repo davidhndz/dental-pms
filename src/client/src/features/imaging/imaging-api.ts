@@ -49,8 +49,12 @@ export function uploadScan(patientId: string, file: File, arch: 'upper' | 'lower
 }
 
 /** The raw mesh file. Kept out of React Query's JSON path because it can be tens of megabytes. */
-export async function scanBytes(scanId: string, signal: AbortSignal): Promise<ArrayBuffer> {
-  const response = await fetch(`/api/v1/scans/${scanId}`, {
+export async function scanBytes(
+  scanId: string,
+  signal: AbortSignal,
+  url?: string,
+): Promise<ArrayBuffer> {
+  const response = await fetch(url ?? `/api/v1/scans/${scanId}`, {
     credentials: 'same-origin',
     cache: 'no-store',
     signal,

@@ -31,6 +31,11 @@ const PayPage = lazy(() =>
 const BillingPage = lazy(() =>
   import('../features/billing/BillingPage').then((module) => ({ default: module.BillingPage })),
 );
+const ScanInboxPage = lazy(() =>
+  import('../features/scan-inbox/ScanInboxPage').then((module) => ({
+    default: module.ScanInboxPage,
+  })),
+);
 const MessagesPage = lazy(() =>
   import('../features/messaging/MessagesPage').then((module) => ({ default: module.MessagesPage })),
 );
@@ -121,6 +126,7 @@ export function App() {
           <Route path="my-day" element={<Navigate to="/today" replace />} />
           <Route path="dashboard" element={<Navigate to="/today" replace />} />
           <Route path="messages" element={<MessagesPage />} />
+          <Route path="scan-inbox" element={<ScanInboxPage />} />
           <Route path="billing" element={<BillingPage />} />
           <Route path="claims" element={<Navigate to="/billing" replace />} />
           <Route path="patients" element={<PatientListPage />} />

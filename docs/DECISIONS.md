@@ -238,3 +238,10 @@
 - Demo films come from DenPAR, whose sheet lists each film's teeth in FDI numbering. Rows with baby teeth or typos (11 of 1,000) are skipped. For each of ten regions, the film covering most of the region's teeth and fewest missing teeth is picked, deterministically, and never reused for the second patient.
 - The scale of the demo films is set to about 0.035 mm per pixel, typical for a periapical sensor, and marked approximate in the notes.
 
+
+## S42 Scan inbox
+
+- **Auto-filing is strict:** an exact name and birth date, no second candidate scoring 60 or more, and no duplicate file. Anything less waits for a person, because a scan filed to the wrong patient is a clinical risk. A missed auto-file only costs a click.
+- **Match scores are shown in words** (strong, possible, weak), with the reason, never as a number.
+- **The file is checked for duplicates by SHA-256** against filed scans and other waiting scans. A scanner resend is caught earlier, by the scanner's own scan id.
+- **The scan inbox needs ManageAppointments.** The simulate button is for administrators only and exists only for the demo.

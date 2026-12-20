@@ -4951,3 +4951,31 @@ kbd {
 .xray-tooth-notes {
   margin-top: 0.75rem;
 }
+
+/* Scan inbox */
+.inbox-item {
+  margin-bottom: 12px;
+  padding: 14px 16px;
+}
+.inbox-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.inbox-reason {
+  margin: 6px 0 10px;
+  color: #7a4b00;
+}
+.inbox-suggestions li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.inbox-viewer {
+  margin-bottom: 10px;
+}
+.inbox-viewer .scan-stage {
+  height: 320px;
+}

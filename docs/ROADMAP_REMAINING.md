@@ -36,18 +36,9 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 
 ## X-rays tied to the chart and 3D scan (branch `sprint/xray-links`): done
 
-## S42 scan inbox (branch `sprint/s42-scan-inbox`): in progress
+## S42 scan inbox (branch `sprint/s42-scan-inbox`): done
 
-- Done and committed: server side. `Features/ScanInbox/ScanInbox.cs` covers the matcher, the simulated ScanOS push (`POST /scan-inbox/scanos`), auto-filing, file and discard, and preview. Scans get a visit link (`PatientScan.AppointmentId`). Covered by `ScanInboxTests`.
-- Also done: demo inbox items in the seed (`ScanInboxDemo.cs`): one auto-filed for Priya Shah, a surname typo for Jordan Ellison, Marcus Whitfield with no birth date, and a duplicate of Priya's scan. `POST /scan-inbox/simulate` (administrators) sends one more random scan.
-- Left (client):
-  - a Scan inbox page at `/scan-inbox`, with a sidebar item and a badge from `GET /scan-inbox/summary`;
-  - each waiting scan shows why it's waiting and the top suggestions with their visit, with File, choose another patient (patient search), and Discard;
-  - a 3D preview using `GET /scan-inbox/{id}/file`; `ScanViewer` fetches `/scans/{id}` today and needs a URL option;
-  - the last two weeks of filed and discarded scans, marked "Filed automatically" or with who filed them;
-  - a "Simulate a scan" button for administrators;
-  - then a browser test, docs, and a demo check.
-- Then: S43 design orders, then S44 the new tooth chart. The old S44–S46 are dropped.
+- Next: S43 design orders, then S44 the new tooth chart. The old S44–S46 are dropped.
 
 ## Phase 2: finishing the core PMS
 

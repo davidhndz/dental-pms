@@ -28,6 +28,8 @@ export type ScanViewerHandle = {
 export type ScanViewerProps = {
   ref?: Ref<ScanViewerHandle>;
   scanId: string;
+  /** Where to load the file from, when it isn't a filed scan (the scan inbox's preview). */
+  bytesUrl?: string;
   format: 'stl' | 'ply' | 'obj';
   sizeBytes: number;
   markers: ViewerMarker[];
@@ -55,6 +57,7 @@ const NO_TINTS: ReadonlyMap<number, string> = new Map();
 export default function ScanViewer({
   ref,
   scanId,
+  bytesUrl,
   format,
   sizeBytes,
   markers,
@@ -91,7 +94,7 @@ export default function ScanViewer({
 
   const bytes = useQuery({
     queryKey: imagingKeys.bytes(scanId),
-    queryFn: ({ signal }) => scanBytes(scanId, signal),
+    queryFn: ({ signal }) => scanBytes(scanId, signal, bytesUrl),
     staleTime: Infinity,
     gcTime: 5 * 60_000,
   });

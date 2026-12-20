@@ -501,3 +501,12 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 - Tooth buttons on each X-ray open that tooth on the chart and 3D scan. Staff who can't read the chart (hygienists, assistants) see the selected tooth's X-rays beside the 3D scan.
 - Checks: chart, image, note draft, showcase and presentation backend tests (51/51), 24/24 browser tests (a new one adds a tooth note on an X-ray and finds it on the chart), client typecheck, lint and 42 unit tests.
 
+
+## S42 Scan inbox
+
+- **Receiving scans:** a simulated ScanOS scanner sends scans with the name and birth date typed on the scanner (`POST /scan-inbox/scanos`). A resend under the same scan id is the same scan.
+- **Filed automatically** when the name and birth date match exactly, only one patient fits, and the file isn't a copy. The scan is linked to the patient's visit nearest the scan time.
+- **Waiting for a person**, with a plain reason, in these cases: a typo, more than one possible patient, no birth date, a birth date that doesn't match, or a duplicate file. The **Scan inbox** page shows the reason, the top three suggested patients with their visit, a 3D preview, and buttons to file to a suggestion, file to another patient, or discard.
+- **Record:** the last two weeks of filed and discarded scans, showing "automatically" or who filed them. The sidebar has a badge counting waiting scans.
+- **Demo:** four scans are seeded (one auto-filed, three waiting). Administrators have a **Simulate a scan** button.
+- **Checks:** `ScanInboxTests` (the matcher, plus the receive, auto-file, duplicate, file and discard flow), demo and scan tests (10/10); client typecheck, lint and 42 unit tests; the `scan-inbox.spec.ts` browser test.

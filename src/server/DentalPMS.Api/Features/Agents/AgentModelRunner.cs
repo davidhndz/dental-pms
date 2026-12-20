@@ -45,7 +45,7 @@ internal sealed class AgentModelRunner(IAgentModel model, PmsDbContext database,
     {
         if (!Enabled) return new(null, Rules, null, null);
         var now = clock.GetUtcNow();
-        var cap = Math.Clamp(configuration.GetValue<int?>("Agent:MaxRunsPerDay") ?? 50, 0, 10000);
+        var cap = Math.Clamp(configuration.GetValue<int?>("Agent:MaxRunsPerDay") ?? 100, 0, 10000);
         if (await database.AgentRuns.CountAsync(run => run.StartedAt >= now.AddDays(-1), token) >= cap)
             return new(null, Rules, null, "The daily limit for model runs was reached.");
 

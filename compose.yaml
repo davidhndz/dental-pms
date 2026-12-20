@@ -56,7 +56,7 @@ services:
       # Presentations use Sonnet; the text-reading and failed-print agents use Haiku, a fraction of the cost.
       Agent__Model: ${PMS_AGENT_MODEL:-claude-sonnet-5-5}
       Agents__Model: ${PMS_AGENTS_MODEL:-claude-haiku-5-5}
-      Agent__MaxRunsPerDay: ${PMS_AGENT_MAX_RUNS:-50}
+      Agent__MaxRunsPerDay: ${PMS_AGENT_MAX_RUNS:-100}
       ANTHROPIC_API_KEY: ${PMS_ANTHROPIC_API_KEY:-}
       # Patient texts and emails go through a simulated sender: nothing leaves the app. Reminders go out two days ahead.
       Messaging__Reminders__Enabled: ${PMS_REMINDERS:-true}

@@ -207,3 +207,13 @@
 - A chart note can cite the image it was read from (`image_id` on the finding, which must belong to the same patient). The chart's tooth panel lists the X-rays that show the selected tooth.
 - Demo: Owen Takahashi and Jordan Ellison get synthetic placeholder radiographs drawn at seed time. Files in `scan-library/xrays/` (PNG or JPEG; names containing pan, bw or pa set the type) replace Owen's placeholders when present. They stay out of git like the scans; check each dataset's licence first.
 - DICOM import and an AI second opinion are still approval items.
+
+## S40 pre-filled notes
+
+- "Fill from visit" asks the server for a SOAP draft; nothing is saved until the provider saves the draft, and signing works as before. The draft is put into the editor without losing typed text: empty sections take it, others keep their text with the draft below, and filling twice doesn't repeat it.
+- What goes in: medical alerts (Subjective); examined teeth, chart notes, the finalized perio exam and images from the visit window (Objective); current conditions (Assessment); procedures completed at the appointment with CDT codes, appliances delivered at it with their material, treatment still planned, and the next booked visit (Plan).
+- The visit window runs from 4 hours before arrival (or the scheduled start) to 12 hours after checkout (or the scheduled end), so things charted just before or after the visit still count. Procedures and appliances use the appointment link itself.
+- Templates add starting text per section, first in each section. The appointment type's template is chosen automatically; the provider can pick another or none. Each section stays within the note's 4,000-character limit, with a visible "shortened" marker if a long visit is cut.
+- Templates are kept by dentists, hygienists and administrators (Settings → Note templates); assistants and other clinical staff can use them. Names are unique.
+- Surfaces use the chart shorthand (Mesial + Occlusal = MO). The next visit's date is the practice's local date.
+- Ambient AI note drafting is separate and needs approval.

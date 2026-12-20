@@ -63,6 +63,11 @@ public sealed class NoteDraftTests(PmsTestHost host) : IClassFixture<PmsTestHost
         using (var stale = await PmsTestHost.SendVerifiedAsync(hygienist, HttpMethod.Put, path, change))
             Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
 
+        using var admin = await host.SignInAsAsync("admin");
+        using var desk = await host.SignInAsAsync("frontdesk");
+        using (var deskList = await desk.GetAsync("/api/v1/note-templates"))
+            Assert.Equal(HttpStatusCode.Forbidden, deskList.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/v1/note-templates")).StatusCode);
         var list = await assistant.GetFromJsonAsync<JsonElement>("/api/v1/note-templates");
         Assert.Contains(list.EnumerateArray(), item => item.GetProperty("name").GetString() == "Sealants (child)" &&
                                                        item.GetProperty("appointmentType").GetString() == "Hygiene");

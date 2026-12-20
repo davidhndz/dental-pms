@@ -42,13 +42,15 @@ internal static class NoteDraftEndpoints
 
     public static void MapNoteDrafts(this RouteGroupBuilder api)
     {
-        var group = api.MapGroup("").RequireAuthorization("ClinicalRecords").WithTags("Visit notes");
-        group.MapGet("/note-templates", ListAsync);
-        group.MapPost("/note-templates", (NoteTemplateRequest request, HttpContext context, PmsDbContext database,
+        // Templates are read by clinical staff and kept in Settings by administrators, who are not clinical users.
+        var templates = api.MapGroup("").RequireAuthorization().WithTags("Visit notes");
+        templates.MapGet("/note-templates", ListAsync);
+        templates.MapPost("/note-templates", (NoteTemplateRequest request, HttpContext context, PmsDbContext database,
             TimeProvider clock, CancellationToken token) => SaveAsync(null, request, context, database, clock, token));
-        group.MapPut("/note-templates/{id:guid}", (Guid id, NoteTemplateRequest request, HttpContext context, PmsDbContext database,
+        templates.MapPut("/note-templates/{id:guid}", (Guid id, NoteTemplateRequest request, HttpContext context, PmsDbContext database,
             TimeProvider clock, CancellationToken token) => SaveAsync(id, request, context, database, clock, token));
-        group.MapGet("/appointments/{id:guid}/clinical-note/draft", DraftAsync);
+        api.MapGroup("").RequireAuthorization("ClinicalRecords").WithTags("Visit notes")
+            .MapGet("/appointments/{id:guid}/clinical-note/draft", DraftAsync);
     }
 
     private static IQueryable<NoteTemplateResponse> Project(PmsDbContext database, IQueryable<NoteTemplate> templates) =>
@@ -60,8 +62,10 @@ internal static class NoteDraftEndpoints
             new VisitNoteContent(template.Subjective, template.Objective, template.Assessment, template.Plan), template.Active,
             template.Version);
 
-    private static async Task<IResult> ListAsync(PmsDbContext database, CancellationToken token) =>
-        Results.Ok(await Project(database, database.NoteTemplates.AsNoTracking()).ToListAsync(token));
+    private static async Task<IResult> ListAsync(HttpContext context, PmsDbContext database, CancellationToken token) =>
+        ClinicalAccess.CanRead(context) || context.User.IsInRole(StaffRoles.Administrator)
+            ? Results.Ok(await Project(database, database.NoteTemplates.AsNoTracking()).ToListAsync(token))
+            : ApiProblem.Result(context, 403, "Note templates are for clinical staff and administrators.", "ACCESS_DENIED");
 
     /// <summary>Dentists, hygienists and administrators keep the practice's templates; assistants use them.</summary>
     private static bool CanManage(HttpContext context) =>
@@ -267,9 +271,15 @@ internal static class NoteDraftEndpoints
             sources.Add($"{planned.Count} planned procedure{Plural(planned.Count)}");
         }
 
-        planLines.Add(next is null
-            ? "No next visit booked."
-            : $"Next visit: {next.Name} on {next.ScheduledStart:yyyy-MM-dd}.");
+        if (next is null) planLines.Add("No next visit booked.");
+        else
+        {
+            // The date as the practice sees it, not in UTC, so an evening visit isn't shown a day late.
+            var zoneId = await database.Practice.Select(item => item.Timezone).FirstOrDefaultAsync(token);
+            var zone = zoneId is not null && TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var found) ? found : TimeZoneInfo.Utc;
+            var local = TimeZoneInfo.ConvertTime(next.ScheduledStart, zone);
+            planLines.Add($"Next visit: {next.Name} on {local.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture)}.");
+        }
 
         var content = new VisitNoteContent(
             Merge(template?.Subjective, subjective),

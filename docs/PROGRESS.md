@@ -479,3 +479,8 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 - X-rays tab on the patient: full-mouth series, image list, upload with type, teeth and date. Viewer with brightness, contrast, invert, zoom, pinned notes and a ruler in millimetres.
 - Chart: the selected tooth lists its X-rays, and a note can be started from an image, marked "from an X-ray".
 - Checks: image and chart backend tests (8/8), 22/22 browser tests on a fresh demo, client typecheck, lint and 38 unit tests.
+
+## S40 pre-filled notes
+
+- Fill from visit on the visit note: a template plus what the visit recorded, ready to edit and sign. Note templates in Settings, one seeded per demo appointment type.
+- Checks: note draft and visit note tests, the full backend suite, 22/22 browser tests on a fresh demo (the visit note test now uses Fill from visit), client typecheck, lint and 39 unit tests.

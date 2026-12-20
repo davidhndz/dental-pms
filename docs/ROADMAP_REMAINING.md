@@ -30,7 +30,9 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 
 ## S39b X-rays and photos (branch `sprint/s39b-xrays`): done
 
-- Next: S40 pre-filled notes
+## S40 pre-filled notes (branch `sprint/s40-note-drafts`): done
+
+- Next: S41 outside labs, reports and close the day
 
 ## Phase 2: finishing the core PMS
 
@@ -38,7 +40,7 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 | --- | --- | --- |
 | ~~**S39 Perio charting**~~ (done) | Gum measurements at six points per tooth, entered mostly by keyboard. Also bleeding, recession, mobility and furcation, compared with the last exam. | Voice perio charting is separate |
 | ~~**S39b X-rays and photos**~~ (done) | Upload bitewings, periapicals, panoramics and intraoral photos, each tagged with type, teeth and date taken. A full-mouth series view. A viewer with zoom, brightness, contrast, invert and a ruler; notes and measurements stored apart from the image. Picking a tooth on the chart or 3D scan shows its X-rays, and a finding can point to the image it came from. Demo: one open dataset image, shown as a showcase patient's X-ray. | DICOM from real sensors; simulated AI second opinion |
-| **S40 Pre-filled notes** | Note templates, and a draft note pre-filled from the visit's findings, procedures and materials. | Ambient AI note drafting |
+| ~~**S40 Pre-filled notes**~~ (done) | Note templates, and a draft note pre-filled from the visit's findings, procedures and materials. | Ambient AI note drafting |
 | **S41 Outside labs, reports, close the day** | Outside-lab cases in the same planner and risk view as in-house printing. Reports where each number opens the list of patients behind it and the action to take. A close-the-day screen that shows only what needs attention. Scan compression on upload. | None |
 
 ## Phase 3: SprintRay workflow

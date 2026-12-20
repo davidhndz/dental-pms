@@ -76,6 +76,9 @@ test("dashboard follows the staff handoff from registration, signing and treatme
   await openVisit();
   await visit.getByRole("button", { name: "Start visit" }).click();
   await visit.getByRole("link", { name: "Open visit note" }).click();
+  await page.getByRole("button", { name: "Fill from visit" }).click();
+  await expect(page.getByLabel("Subjective", { exact: true })).toHaveValue(/Medical history reviewed/);
+  await expect(page.getByLabel("Plan", { exact: true })).toHaveValue(/Next visit|No next visit booked/);
   await page.getByLabel("Subjective", { exact: true }).fill("Synthetic visit history");
   await page.getByLabel("Objective", { exact: true }).fill("Synthetic exam observations");
   await page.getByLabel("Assessment", { exact: true }).fill("Synthetic assessment");

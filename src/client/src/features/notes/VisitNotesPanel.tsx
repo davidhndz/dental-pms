@@ -6,9 +6,13 @@ import { usePatientAppointments } from '../scheduling/PatientAppointments';
 import { displayAppointmentDate } from '../scheduling/schedule-time';
 import {
   appendAddendum,
+  getNoteDraft,
   getVisitNote,
+  listNoteTemplates,
   listVisitNotes,
+  mergeDraft,
   noteKeys,
+  templateKeys,
   saveDraft,
   signVisitNote,
   type Soap,
@@ -242,6 +246,14 @@ function DraftNote({
   return (
     <form className="sub-form" onSubmit={submit}>
       <h3>{saved ? 'SOAP draft' : 'New SOAP note'}</h3>
+      <FillFromVisit
+        appointmentId={appointmentId}
+        disabled={pending}
+        onFill={(draft) => {
+          setContent((current) => mergeDraft(current, draft));
+          setConfirm(false);
+        }}
+      />
       {fields.map(([key, label]) => (
         <div className="field" key={key}>
           <label htmlFor={`note-${key}`}>{label}</label>
@@ -318,6 +330,72 @@ function DraftNote({
         </div>
       )}
     </form>
+  );
+}
+
+/**
+ * Pre-fills the note from what the visit recorded (alerts, findings, perio, X-rays, procedures, appliances, next
+ * visit), starting with the chosen template. Nothing is saved until the provider saves the draft.
+ */
+function FillFromVisit({
+  appointmentId,
+  disabled,
+  onFill,
+}: {
+  appointmentId: string;
+  disabled: boolean;
+  onFill: (content: Soap) => void;
+}) {
+  const [template, setTemplate] = useState('auto');
+  const templates = useQuery({
+    queryKey: templateKeys.all,
+    queryFn: ({ signal }) => listNoteTemplates(signal),
+  });
+  const fill = useMutation({
+    mutationFn: () => getNoteDraft(appointmentId, template),
+    onSuccess: (draft) => onFill(draft.content),
+  });
+  const used = fill.data;
+  return (
+    <div className="note-fill">
+      <label>
+        Template
+        <select
+          value={template}
+          onChange={(event) => setTemplate(event.target.value)}
+          disabled={disabled}
+        >
+          <option value="auto">For this appointment type</option>
+          <option value="none">No template</option>
+          {templates.data
+            ?.filter((item) => item.active)
+            .map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+        </select>
+      </label>
+      <button
+        type="button"
+        className="secondary-button"
+        disabled={disabled || fill.isPending}
+        onClick={() => fill.mutate()}
+      >
+        {fill.isPending ? 'Filling…' : 'Fill from visit'}
+      </button>
+      {used && (
+        <small className="muted" role="status">
+          Added {used.templateName ? `the ${used.templateName} template and ` : ''}
+          {used.sources.join(', ').toLowerCase() || 'the visit details'}. Review before saving.
+        </small>
+      )}
+      {fill.isError && (
+        <p className="error" role="alert">
+          {failure(fill.error, 'Unable to fill the note from the visit.')}
+        </p>
+      )}
+    </div>
   );
 }
 

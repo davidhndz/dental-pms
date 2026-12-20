@@ -34,7 +34,9 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 
 ## S41 outside labs, reports and close the day (branch `sprint/s41-labs-close`): done
 
-- Next: S42, the first Phase 3 sprint (SprintRay workflow)
+## X-rays tied to the chart and 3D scan (branch `sprint/xray-links`): done
+
+- Next: S42 scan inbox, then S43 design orders, then S44 the new tooth chart. The old S44–S46 are dropped.
 
 ## Phase 2: finishing the core PMS
 
@@ -51,9 +53,9 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 | --- | --- | --- |
 | **S42 Scan inbox** | Incoming scans from a simulated ScanOS feed. The system suggests the patient and appointment, and a person confirms any doubtful or duplicate match. | None |
 | **S43 Design orders** | Ordering a design from a treatment item, through AI Studio, SprintRay AI or Signature Design. Revisions and approvals stay on the case, so a changed design needs a new approval. | Showing the designed crown on the patient's scan |
-| **S44 Material traceability** | Lot numbers and material certificates on resin bottles and capsules, recorded on each delivered appliance, so you can answer "which patients got lot X". Midas capsule tracking. | None |
-| **S45 Smile Protection and remakes** | Turning on protection when an appliance is delivered. A remake opens the original case, design, material and protection status in one place, and books the next step. | None |
-| **S46 LabConnect and Print & Ship** | "Outside lab" becomes a real route, with an order, status tracking, and a cost and date comparison against printing in the office. Training linked to staff qualifications. A low-resin warning that suggests a reorder for someone to approve. | None |
+| **S44 Tooth chart redesign** | A chart that looks like the ones in dental offices: each tooth drawn with its crown and roots, shown from the cheek side and from the biting surface, with fillings, crowns, missing teeth, implants and root canals drawn on the tooth itself. | None |
+
+Dropped on 2026-12-19, by choice: material traceability (resin lots already exist), Smile Protection and remakes, LabConnect and Print & Ship (S41 covers outside labs).
 
 ## Waiting for approval (simulated or not built)
 

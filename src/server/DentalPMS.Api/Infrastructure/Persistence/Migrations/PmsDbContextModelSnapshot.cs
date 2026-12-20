@@ -4444,6 +4444,52 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DentalPMS.Api.Features.Segmentation.ScanSegmentationResult", b =>
+                {
+                    b.Property<Guid>("ScanId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scan_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<bool?>("HeldOut")
+                        .HasColumnType("boolean")
+                        .HasColumnName("held_out");
+
+                    b.Property<double>("InferenceSeconds")
+                        .HasColumnType("double precision")
+                        .HasColumnName("inference_seconds");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("model");
+
+                    b.Property<double>("Seconds")
+                        .HasColumnType("double precision")
+                        .HasColumnName("seconds");
+
+                    b.Property<int>("SimplifiedTriangles")
+                        .HasColumnType("integer")
+                        .HasColumnName("simplified_triangles");
+
+                    b.Property<byte[]>("ToothMap")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("tooth_map");
+
+                    b.HasKey("ScanId");
+
+                    b.ToTable("scan_segmentation", (string)null);
+                });
+
             modelBuilder.Entity("DentalPMS.Api.Features.Treatments.AppointmentTreatment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6169,6 +6215,15 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ResourceId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DentalPMS.Api.Features.Segmentation.ScanSegmentationResult", b =>
+                {
+                    b.HasOne("DentalPMS.Api.Features.Appliances.PatientScan", null)
+                        .WithOne()
+                        .HasForeignKey("DentalPMS.Api.Features.Segmentation.ScanSegmentationResult", "ScanId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

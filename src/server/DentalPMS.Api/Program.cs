@@ -71,6 +71,12 @@ builder.Services.AddScoped<DentalPMS.Api.Features.Agents.AgentModelRunner>();
 builder.Services.AddScoped<DentalPMS.Api.Features.Agents.AgentWording>();
 builder.Services.AddScoped<DentalPMS.Api.Features.Agents.MessageIntentReader>();
 builder.Services.AddScoped<DentalPMS.Api.Features.Agents.ProposalExecutor>();
+// Demo branch: tooth segmentation by the separate ML service, when Segmenter:Url is set.
+builder.Services.AddHttpClient<DentalPMS.Api.Features.Segmentation.SegmenterClient>(client =>
+{
+    if (builder.Configuration["Segmenter:Url"] is { Length: > 0 } url) client.BaseAddress = new Uri(url);
+    client.Timeout = TimeSpan.FromSeconds(90);
+});
 builder.Services.AddScoped<DentalPMS.Api.Features.Agents.DisruptionAgent>();
 builder.Services.AddScoped<DentalPMS.Api.Features.Agents.MessageAgent>();
 if (builder.Configuration.GetValue<bool>("Agents:Enabled")) builder.Services.AddHostedService<DentalPMS.Api.Features.Agents.AgentWorker>();
@@ -265,6 +271,7 @@ DentalPMS.Api.Features.Audit.AuditEndpoints.MapAuditEndpoints(api);
 DentalPMS.Api.Features.Workday.WorkdayEndpoints.MapWorkdayEndpoints(api);
 DentalPMS.Api.Features.Messaging.MessagingEndpoints.MapMessagingEndpoints(api);
 DentalPMS.Api.Features.Agents.ProposalEndpoints.MapAgentProposals(api);
+DentalPMS.Api.Features.Segmentation.SegmentationEndpoints.MapScanSegmentation(api);
 DentalPMS.Api.Features.Intake.VisitPageEndpoints.MapVisitPageEndpoints(api);
 DentalPMS.Api.Features.Claims.ClaimEndpoints.MapClaimEndpoints(api);
 DentalPMS.Api.Features.Payments.PaymentEndpoints.MapPaymentEndpoints(api);

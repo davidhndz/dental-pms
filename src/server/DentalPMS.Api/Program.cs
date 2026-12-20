@@ -123,6 +123,11 @@ builder.Services.AddProblemDetails(options =>
     {
         var extensions = context.ProblemDetails.Extensions;
         extensions.TryAdd("traceId", context.HttpContext.TraceIdentifier);
+        if (context.Exception is BadHttpRequestException)
+        {
+            context.ProblemDetails.Title = "The request couldn't be read.";
+            context.ProblemDetails.Detail = "Check that every field has a valid value of the right type.";
+        }
         extensions.TryAdd("code", context.ProblemDetails.Status switch
         {
             400 => "VALIDATION_ERROR",
@@ -167,7 +172,13 @@ if (migrateOnly)
     return;
 }
 
-app.UseExceptionHandler();
+// A body that can't be read (bad JSON, an unknown choice) is the caller's mistake: answer with its 400, not a 500,
+// and keep it out of the error log.
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = exception => exception is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError,
+    SuppressDiagnosticsCallback = context => context.Exception is BadHttpRequestException
+});
 app.UseStatusCodePages();
 app.UseDefaultFiles();
 app.UseStaticFiles();

@@ -217,3 +217,7 @@
 - Templates are kept by dentists, hygienists and administrators (Settings → Note templates); assistants and other clinical staff can use them. Names are unique.
 - Surfaces use the chart shorthand (Mesial + Occlusal = MO). The next visit's date is the practice's local date.
 - Ambient AI note drafting is separate and needs approval.
+
+## Unreadable request bodies
+
+- A body that can't be read (broken JSON, an unknown choice such as a surface name the API doesn't know) now returns 400 VALIDATION_ERROR with "The request couldn't be read." instead of a 500, and it's no longer written to the error log as a server failure. Every other exception is still a 500.

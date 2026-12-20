@@ -40,7 +40,14 @@ All data is synthetic.
    wash-and-cure. As `admin`, the demo strip can fail a print (one-click **Reprint**), run low on resin, or finish a
    design. **Schedule waiting cases** plans everything waiting against its fitting date and shows the plan before
    anything is booked.
-7. **Getting paid.** As `frontdesk` or `billing`, open a patient's **Billing**: a family ledger with insurance and
+7. **Agents that propose, people approve.** As `frontdesk`, open **Messages**: a patient asked by text to move a
+   visit to Tuesday afternoon, and right after the text is a suggested change with matching openings and a reply.
+   Pick one and press **Apply**: the visit moves and the text is sent. As `manager`, **Production** shows a recovery
+   plan for a failed crown print: where the reprint goes, when it's ready, and, since that's after the fitting, the
+   nearest fitting times with a text to the patient. **Today** lists both. Code picks every time; the model (or the
+   practice's rules when no API key is set) only reads the text and words the reply, and nothing happens until a
+   person applies it.
+8. **Getting paid.** As `frontdesk` or `billing`, open a patient's **Billing**: a family ledger with insurance and
    patient portions, card payments that can't double-charge, and claims that move from sent to paid. As `manager`,
    **Close the day** lists only what needs attention.
 
@@ -61,6 +68,7 @@ app and labelled as such:
 | Clearinghouse and eligibility | Claims move through sent, received and paid on a schedule |
 | Card processing | Accepts only published test card numbers |
 | Texting and email | Messages appear in the app; nothing leaves it unless you configure ntfy or Resend |
+| Claude for the agents | Without `PMS_ANTHROPIC_API_KEY`, keyword rules read patients' texts and templates word the replies; with a key, Claude does both, checked against the same rules |
 
 Everything else is real: the database, business rules, permissions, audit trail, scheduling constraints and planner.
 
@@ -114,9 +122,9 @@ them, the app uses its built-in placeholders and everything still works. To add 
 
 | Suite | Count | Run |
 | --- | --- | --- |
-| Backend (xUnit, real PostgreSQL in Testcontainers) | 180 | `cd src/server && dotnet test` |
-| Client (Vitest, typecheck, ESLint) | 44 | `cd src/client && npm ci && npm run typecheck && npm run lint && npm run test` |
-| Browser (Playwright, Chromium, against a fresh Docker demo) | 26 | `cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test` |
+| Backend (xUnit, real PostgreSQL in Testcontainers) | 208 | `cd src/server && dotnet test` |
+| Client (Vitest, typecheck, ESLint) | 47 | `cd src/client && npm ci && npm run typecheck && npm run lint && npm run test` |
+| Browser (Playwright, Chromium, against a fresh Docker demo) | 28 | `cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test` |
 
 The browser tests start their own Compose project on port 18080 (`PMS_E2E_PORT` to change it).
 `.github/workflows/ci.yml` runs all three.

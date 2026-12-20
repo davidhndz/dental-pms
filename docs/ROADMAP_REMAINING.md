@@ -61,6 +61,8 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 | **S43 Design orders** | Ordering a design from a treatment item, through AI Studio, SprintRay AI or Signature Design. Revisions and approvals stay on the case, so a changed design needs a new approval. | Showing the designed crown on the patient's scan |
 | ~~**S44 Tooth chart redesign**~~ (done) | A chart that looks like the ones in dental offices: realistic teeth rendered from Open Dental's tooth models (AGPL), each with its crown and roots, shown from the cheek side and from the biting surface, with fillings, crowns, missing teeth, implants and root canals drawn on the tooth itself. | None |
 
+**S45 Agents (done, 2026-12-20):** a disruption agent that drafts a recovery plan for each failed print, and a scheduling agent that turns patients' texts into suggested schedule changes. Both propose; staff apply with one click. Real calls (phone) and automatic application of small changes are not built.
+
 Dropped on 2026-12-19, by choice: material traceability (resin lots already exist), Smile Protection and remakes, LabConnect and Print & Ship (S41 covers outside labs).
 
 ## Waiting for approval (simulated or not built)
@@ -69,7 +71,6 @@ Dropped on 2026-12-19, by choice: material traceability (resin lots already exis
 - Real clearinghouse (claims and eligibility are simulated today).
 - Real payment test account, for example a provider's test mode (payments are simulated today).
 - Patient financing through a lending partner (not built).
-- Disruption agent for failed prints.
 - Voice perio charting.
 - Ambient AI note drafting.
 - Automatic tooth segmentation for scans without labels.

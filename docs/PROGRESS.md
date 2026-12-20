@@ -547,3 +547,14 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
   - client: typecheck, lint and 46 unit tests, including the new `tooth-drawing.test.ts`;
   - browser: the chart, X-ray, perio and presentation tests, 5 of 5;
   - checked by eye on the demo.
+
+## S45 Agents
+
+- **Disruption agent:** for each failed print in the last week with treatment still accepted, it previews a reprint with the production optimizer. If the reprint is ready at least 30 minutes before the fitting, the plan is just the reprint. If not, it offers the nearest fittings after the reprint (same provider) with a text to the patient, and a "keep the fitting" option. If no printer can take it, it suggests the outside lab. Provider, office manager and admin get a notification.
+- **Scheduling agent:** reads each patient text that isn't C, STOP or START. Reschedule requests get up to three openings that match the days and times asked for (or the nearest ones, said plainly), never before the patient's appliance is ready. Cancellations offer the cancel plus the nearest opening instead. Running late offers to keep the visit, or a later time today when 15 minutes or more.
+- **Screens:** suggestion cards on Messages (after the patient's text), Production (above the board) and Today (Needs you). Each shows who drafted it, the patient's words, the reason, the options and the editable reply, with Apply and Dismiss.
+- **Demo:** a text from Theo Brooks asking for Tuesday afternoon, and Owen Takahashi's failed crown print, each with a suggestion at start-up. The demo strip's **Fail a print** and Messages' **Simulate reply** make new ones live.
+- **Checks:**
+  - backend: 28 new agent tests (text reading, reply check, model fallback with a fake model, message-to-applied-change, stale and permission checks, failed print before and after the fitting);
+  - client: typecheck, lint and 47 unit tests;
+  - browser: `agents.spec.ts`, 2 of 2 on a fresh demo.

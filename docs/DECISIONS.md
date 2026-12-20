@@ -260,3 +260,14 @@
 - **Pictures plus masks, not 3D in the browser.** Each tooth is rendered once into strips: the tooth, the crown alone, and one mask per surface. The browser only layers images and colours, so the chart stays a light, flat chart. What to draw is still decided by unit-tested code (`tooth-drawing.ts`).
 - **Colours follow common charting practice.** Red is planned and blue is existing. Orange is used for problems such as decay, so they don't look like planned work.
 - **The chart's treatment list now includes each procedure's code and surfaces.** That lets a planned filling be drawn on the right surfaces.
+
+## S45 Agents that propose, people approve
+
+- **The agent proposes, the server decides.** Code picks every time and printer: the production optimizer previews a reprint without saving, and the slot finder finds fittings and openings. The model only does two narrow jobs: read what a patient's text asks for, as fixed values (intent, days, time of day, hours, minutes late), and word the staff reason and the patient reply. With no API key, keyword rules and templates do both.
+- **Nothing happens until a person applies it.** A proposal holds one to three options, each a list of typed steps (move, cancel, reprint, note) plus a reply. Applying runs each step through the same service a person uses (booking, visit status, reprint, messaging), so permissions, locks, booking rules and the audit log are unchanged. Applying needs the schedule permission.
+- **Proposals go stale on their own.** Each records the version of every visit and print it read. Applying checks them first and refuses with a clear message if anything changed; applying one suggestion closes the patient's others that read the same records. Suggestions also expire after 24 hours (`Agents:ProposalHours`).
+- **Order of steps:** schedule changes first, the text last, and only if every step worked. A failed step stops the rest and is recorded with what was already done.
+- **Replies are held to the plan.** `ReplyGuard` allows only the one day and time the option holds, and no prices, links, pressure words or unknown placeholders. A model reply that breaks a rule is discarded and the template is used; staff edits are checked the same way. Replies use `{first_name}`, filled in on sending, so the model never sees names.
+- **Privacy:** the model sees the text with names, phone numbers and emails removed, the next visit's type and time, and computed times. It never sees the calendar or other patients.
+- **Handled once:** `agent_trigger` records each failed print and patient text an agent has looked at. Questions, confirmations and unclear texts are left to the front desk, as before. Patients who replied STOP get no suggestion.
+- **Background work:** a worker runs both agents when a print fails or a text arrives, and every 20 seconds (`Agents:Enabled`, on in Docker). `POST /api/v1/agent/run` (admin) runs them at once for tests.

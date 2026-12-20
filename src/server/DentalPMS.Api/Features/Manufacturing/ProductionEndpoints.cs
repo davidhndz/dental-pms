@@ -367,6 +367,10 @@ internal static class ProductionEndpoints
 
         var actor = ApiProblem.ActorId(context);
         var now = clock.GetUtcNow();
+        if (request.Changes is { Length: > 500 }) return ApiProblem.Invalid(context, "Keep the change request under 500 characters.");
+        if (await Designs.DesignOrderEndpoints.DecideAsync(requirement, request.Approve, request.Revision, request.Changes, database, actor, now,
+                context, token) is { } problem)
+            return problem;
         if (request.Approve)
         {
             requirement.Design = DesignStatus.Approved;
@@ -474,4 +478,4 @@ internal sealed record RequirementRequest(Guid TreatmentItemId, Guid? DeliveryAp
 internal sealed record QueueRequest(Guid RequirementId, JobEstimates? Estimates);
 internal sealed record EstimateRequest(Guid Version, JobEstimates? Estimates);
 
-internal sealed record DesignDecision(Guid Version, bool Approve);
+internal sealed record DesignDecision(Guid Version, bool Approve, int? Revision = null, string? Changes = null);

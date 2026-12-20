@@ -142,20 +142,9 @@ internal sealed class PrinterSimulation(PmsDbContext database, TimeProvider cloc
     /// <summary>The make-believe design tool: designs are "ready" after a few simulated minutes.</summary>
     private async Task<int> AdvanceDesignsAsync(DateTimeOffset now, bool? force, CancellationToken token)
     {
-        var due = await database.FabricationRequirements.Where(item => item.Design == DesignStatus.Designing).ToListAsync(token);
-        var count = 0;
-        foreach (var requirement in due)
-        {
-            var minutes = (now - (requirement.DesignStartedAt ?? now)).TotalMinutes * control.Speed;
-            if (force != true && minutes < DesignMinutes) continue;
-            requirement.Design = DesignStatus.Review;
-            requirement.MarkChanged(null, now);
-            _designs.Add(requirement.Id);
-            count++;
-            if (force == true) break;
-        }
-
-        return count;
+        var ready = await Designs.DesignOrderEndpoints.AdvanceAsync(database, now, control.Speed, force == true, token);
+        _designs.AddRange(ready);
+        return ready.Count;
     }
 
     /// <summary>Demo controls: make something happen on a printer on demand.</summary>

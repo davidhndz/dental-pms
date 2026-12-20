@@ -217,6 +217,83 @@ public sealed class PrinterSimulationTests(PmsTestHost host) : IClassFixture<Pms
             .AsNoTracking().SingleAsync(row => row.Id == requirementId)).Design);
     }
 
+    [Fact]
+    public async Task DesignOrders_KeepEveryRevision_AndAnyNewDesignNeedsItsOwnApproval()
+    {
+        var jobId = await OrderAsync(Id(7, 8), Id(10, 14));
+        Guid requirementId;
+        await using (var scope = host.Services.CreateAsyncScope())
+            requirementId = (await scope.ServiceProvider.GetRequiredService<PmsDbContext>().PrintJobs.AsNoTracking()
+                .SingleAsync(row => row.Id == jobId)).FabricationRequirementId;
+        using var desk = await host.SignInAsAsync("frontdesk");
+        using var provider = await host.SignInAsAsync("provider");
+        var url = $"/api/v1/requirements/{requirementId}/designs";
+
+        var first = await desk.GetFromJsonAsync<JsonElement>(url);
+        Assert.Equal("AiStudio", first.GetProperty("revisions")[0].GetProperty("service").GetString());
+        Assert.Equal(3, first.GetProperty("services").GetArrayLength());
+
+        // Switch to Signature Design while the first design is still being made.
+        var switched = await Send(desk, url, new { version = first.GetProperty("version").GetGuid(), service = "SignatureDesign", instructions = "Light contacts" });
+        Assert.Equal("Replaced", switched.GetProperty("revisions")[1].GetProperty("status").GetString());
+        Assert.Equal(2, switched.GetProperty("revisions")[0].GetProperty("number").GetInt32());
+
+        await DesignReadyAsync();
+        var ready = await desk.GetFromJsonAsync<JsonElement>(url);
+        Assert.Equal("Ready", ready.GetProperty("revisions")[0].GetProperty("status").GetString());
+        Assert.False(string.IsNullOrEmpty(ready.GetProperty("revisions")[0].GetProperty("summary").GetString()));
+
+        // Send it back with a note: revision 3 carries the request.
+        var decide = $"/api/v1/production/requirements/{requirementId}/design";
+        await Send(provider, decide, new { version = ready.GetProperty("version").GetGuid(), approve = false, revision = 2, changes = "Open the distal contact" });
+        await DesignReadyAsync();
+        var third = await desk.GetFromJsonAsync<JsonElement>(url);
+        Assert.Contains("Open the distal contact", third.GetProperty("revisions")[0].GetProperty("summary").GetString());
+        Assert.Equal("ChangesRequested", third.GetProperty("revisions")[1].GetProperty("status").GetString());
+
+        // Approving the revision the dentist saw earlier is refused; approving the current one works.
+        using (var stale = await PmsTestHost.SendVerifiedAsync(provider, HttpMethod.Post, decide,
+                   new { version = third.GetProperty("version").GetGuid(), approve = true, revision = 2 }))
+            Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        await Send(provider, decide, new { version = third.GetProperty("version").GetGuid(), approve = true, revision = 3 });
+        var approved = await desk.GetFromJsonAsync<JsonElement>(url);
+        Assert.Equal("Approved", approved.GetProperty("design").GetString());
+
+        // A new design after approval withdraws the approval.
+        var changed = await Send(desk, url, new { version = approved.GetProperty("version").GetGuid(), service = "AiStudio", instructions = (string?)null });
+        Assert.Equal("Designing", changed.GetProperty("design").GetString());
+        Assert.Equal("Replaced", changed.GetProperty("revisions")[1].GetProperty("status").GetString());
+
+        // Once printing has started, the design can't change.
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+            (await database.PrintJobs.SingleAsync(row => row.Id == jobId)).Status = PrintJobStatus.Printing;
+            await database.SaveChangesAsync();
+        }
+
+        using var blocked = await PmsTestHost.SendVerifiedAsync(desk, HttpMethod.Post, url,
+            new { version = changed.GetProperty("version").GetGuid(), service = "AiStudio" });
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+    }
+
+    private async Task DesignReadyAsync()
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+        var clock = new TestClock();
+        Assert.Null(await new PrinterSimulation(database, clock, new SimulatorControl { Enabled = true },
+            new Notifier(database, clock, [], NullLogger<Notifier>.Instance)).InjectAsync("design-ready", null, CancellationToken.None));
+    }
+
+    private static async Task<JsonElement> Send(HttpClient client, string url, object body)
+    {
+        using var response = await PmsTestHost.SendVerifiedAsync(client, HttpMethod.Post, url, body);
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.True(response.IsSuccessStatusCode, text);
+        return text.Length == 0 ? default : JsonDocument.Parse(text).RootElement.Clone();
+    }
+
     private sealed class Capture : INotificationChannel
     {
         public List<Notice> Sent { get; } = [];

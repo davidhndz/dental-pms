@@ -60,6 +60,7 @@ public static class DemoSeed
 
         await PracticeDemoSeed.ApplyAsync(database, clock, cancellationToken);
         await RecallDemoSeed.ApplyTypesAsync(database, clock.GetUtcNow(), cancellationToken);
+        await NoteTemplateDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
         if (seedSchedule)
         {
             await SchedulingDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);

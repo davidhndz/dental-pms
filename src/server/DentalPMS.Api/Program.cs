@@ -220,6 +220,7 @@ api.MapChartFlagEndpoints();
 api.MapVisitNoteEndpoints();
 api.MapPerioEndpoints();
 DentalPMS.Api.Features.Imaging.ClinicalImageEndpoints.MapClinicalImages(api);
+DentalPMS.Api.Features.Clinical.NoteDraftEndpoints.MapNoteDrafts(api);
 api.MapTreatmentEndpoints();
 api.MapProcedureCompletion();
 api.MapLedgerEndpoints();

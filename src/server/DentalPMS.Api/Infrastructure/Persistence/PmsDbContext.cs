@@ -51,6 +51,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
 
     public DbSet<VisitNote> VisitNotes => Set<VisitNote>();
     public DbSet<PerioExam> PerioExams => Set<PerioExam>();
+    public DbSet<NoteTemplate> NoteTemplates => Set<NoteTemplate>();
     public DbSet<Features.Imaging.ClinicalImage> ClinicalImages => Set<Features.Imaging.ClinicalImage>();
     public DbSet<Features.Imaging.ImageAnnotation> ImageAnnotations => Set<Features.Imaging.ImageAnnotation>();
     public DbSet<VisitNoteAddendum> VisitNoteAddenda => Set<VisitNoteAddendum>();
@@ -125,6 +126,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         builder.MapVisitNotes();
         builder.MapPerio();
         Features.Imaging.ClinicalImageMapping.MapClinicalImages(builder);
+        builder.MapNoteTemplates();
         builder.MapTreatmentPlans();
         builder.MapCompletedProcedures();
         builder.MapLedger();

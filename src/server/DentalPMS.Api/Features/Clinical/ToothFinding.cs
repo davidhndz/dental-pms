@@ -16,6 +16,9 @@ public sealed class ToothFinding
     public DateTimeOffset RecordedAt { get; init; }
     public Guid? SupersedesId { get; init; }
     public bool Resolved { get; init; }
+
+    /// <summary>The X-ray or photo the finding was read from, when there is one.</summary>
+    public Guid? ImageId { get; init; }
 }
 
 /// <summary>The conditions a doctor can flag on a tooth. The practice chooses which show as quick flags.</summary>

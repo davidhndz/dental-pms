@@ -172,6 +172,12 @@ internal static class ChartEndpoints
             }
         }
 
+        if (request.ImageId is Guid imageId &&
+            !await database.ClinicalImages.AnyAsync(image => image.Id == imageId && image.PatientId == id, cancellationToken))
+        {
+            return ApiProblem.Invalid(context, "That image does not belong to this patient.");
+        }
+
         var finding = new ToothFinding
         {
             Id = Guid.NewGuid(),
@@ -183,7 +189,8 @@ internal static class ChartEndpoints
             AuthorId = ApiProblem.ActorId(context),
             RecordedAt = clock.GetUtcNow(),
             SupersedesId = findingId,
-            Resolved = request.Resolved
+            Resolved = request.Resolved,
+            ImageId = request.ImageId
         };
         database.ToothFindings.Add(finding);
         await database.SaveChangesAsync(cancellationToken);
@@ -196,7 +203,7 @@ internal static class ChartEndpoints
     {
         return findings.Select(item => new FindingResponse(item.Id, item.ToothNumber, item.Condition, item.Surfaces, item.Note,
             item.Author.Name, item.RecordedAt, item.SupersedesId, item.Resolved,
-            !item.Resolved && !database.ToothFindings.Any(revision => revision.SupersedesId == item.Id)));
+            !item.Resolved && !database.ToothFindings.Any(revision => revision.SupersedesId == item.Id), item.ImageId));
     }
 
     private static IResult Denied(HttpContext context)
@@ -210,7 +217,8 @@ internal static class ChartEndpoints
     }
 
     private sealed record ExaminationRequest(int[]? ToothNumbers);
-    private sealed record FindingRequest(int ToothNumber, ToothCondition? Condition, ToothSurface[]? Surfaces, string? Note, bool Resolved);
+    private sealed record FindingRequest(int ToothNumber, ToothCondition? Condition, ToothSurface[]? Surfaces, string? Note, bool Resolved,
+        Guid? ImageId = null);
     private sealed record FindingResponse(Guid Id, int ToothNumber, ToothCondition? Condition, ToothSurface[] Surfaces,
-        string? Note, string Author, DateTimeOffset RecordedAt, Guid? SupersedesId, bool Resolved, bool Current);
+        string? Note, string Author, DateTimeOffset RecordedAt, Guid? SupersedesId, bool Resolved, bool Current, Guid? ImageId = null);
 }

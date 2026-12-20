@@ -27,7 +27,9 @@ public sealed class ManufacturingTests(PmsTestHost host) : IClassFixture<PmsTest
         using var admin = await host.SignInAsAsync("admin", clock);
         using var desk = await host.SignInAsAsync("frontdesk", clock);
         var setup = await admin.GetFromJsonAsync<JsonElement>($"{Production}/setup");
-        var printer = setup.GetProperty("printers")[0].GetProperty("id").GetGuid();
+        // The demo night guard prints on the Pro 2 class printer, the first one that takes its resin.
+        var printer = setup.GetProperty("printers").EnumerateArray().First(item =>
+            item.GetProperty("compatibilityTags").EnumerateArray().Any(tag => tag.GetString() == "night-guard-resin")).GetProperty("id").GetGuid();
         var station = setup.GetProperty("stations")[0].GetProperty("id").GetGuid();
         var staff = setup.GetProperty("staff").EnumerateArray().Single(item =>
             item.GetProperty("name").GetString() == "Practice Administrator").GetProperty("id").GetGuid();
@@ -79,7 +81,7 @@ public sealed class ManufacturingTests(PmsTestHost host) : IClassFixture<PmsTest
             treatmentItemId = requirement.GetProperty("treatmentItemId").GetGuid(),
             deliveryAppointmentId = deliveryId,
             requiredBy = At(10, 5),
-            compatibilityTag = "demo-model",
+            compatibilityTag = "night-guard-resin",
             version = Version(requirement)
         }))
         {

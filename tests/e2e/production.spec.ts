@@ -10,7 +10,7 @@ test("admin opens printer setup and schedules the demo print with operator estim
 
   await page.getByRole("button", { name: "Equipment and staff" }).click();
   await expect(page.getByRole("heading", { name: "Printers", exact: true })).toBeVisible();
-  await expect(page.locator('input[value="Demo printer 2"]')).toBeVisible();
+  await expect(page.locator('input[value="Pro 2 class production printer"]')).toBeVisible();
   await page.getByRole("button", { name: "Board", exact: true }).click();
   await page.getByRole("button", { name: "List", exact: true }).click();
 
@@ -26,7 +26,7 @@ test("admin opens printer setup and schedules the demo print with operator estim
   next.setUTCDate(next.getUTCDate() + 10);
   while (next.getUTCDay() !== 1) next.setUTCDate(next.getUTCDate() + 1);
   await card.getByLabel("Setup start", { exact: false }).fill(`${next.toISOString().slice(0, 10)}T09:00`);
-  await card.getByRole("combobox", { name: "Printer", exact: true }).selectOption({ label: "Demo printer 1" });
+  await card.getByRole("combobox", { name: "Printer", exact: true }).selectOption({ label: "Pro 2 class production printer" });
   await card.getByRole("combobox", { name: "Station", exact: true }).selectOption({ label: "Demo finishing station" });
   for (const task of ["Setup staff", "Unload staff", "Post Process staff"]) {
     await card.getByRole("combobox", { name: task, exact: true }).selectOption({ label: "Practice Administrator" });
@@ -34,7 +34,7 @@ test("admin opens printer setup and schedules the demo print with operator estim
   await card.getByRole("spinbutton", { name: "Print minutes", exact: true }).fill("55");
   await card.getByRole("button", { name: "Save production plan" }).click();
   await expect(card.getByRole("heading", { name: "Attempt 1 · Scheduled" })).toBeVisible();
-  await expect(card.locator(".production-attempt p").filter({ hasText: "Demo printer 1" })).toBeVisible();
+  await expect(card.locator(".production-attempt p").filter({ hasText: "Pro 2 class production printer" })).toBeVisible();
 
   // The planned print appears on the printer calendar for that week.
   await page.getByRole("button", { name: "Week", exact: true }).click();
@@ -61,7 +61,7 @@ test("staff review optimizer recommendations and explicitly apply a feasible pla
   const created = await page.request.post(`${base}/requirements`, { headers, data: {
     treatmentItemId: rows[0].requirement.treatmentItemId,
     requiredBy: new Date(Date.now() + 5 * 86_400_000).toISOString(),
-    compatibilityTag: "demo-model",
+    compatibilityTag: "night-guard-resin",
   } });
   expect(created.ok()).toBeTruthy();
   const requirement = await created.json();
@@ -78,9 +78,11 @@ test("staff review optimizer recommendations and explicitly apply a feasible pla
   const proposal = page.getByLabel("Proposed schedule");
   await expect(proposal).toContainText("starts");
   await proposal.getByRole("button", { name: /^Schedule \d+$/ }).click();
-  await expect(page.getByLabel("Schedule waiting cases")).toHaveCount(0);
-  const jobs = await (await page.request.get(`${base}/jobs`)).json();
-  expect(jobs.find(({ job }) => job.fabricationRequirementId === requirement.id).job.status).toBe("Scheduled");
+  // Other demo cases may still be waiting afterwards, so check this case's job rather than the panel.
+  await expect.poll(async () => {
+    const jobs = await (await page.request.get(`${base}/jobs`)).json();
+    return jobs.find(({ job }) => job.fabricationRequirementId === requirement.id).job.status;
+  }).toBe("Scheduled");
 });
 
 test("admin removes an unused printer only after entering their password", async ({ page }) => {

@@ -34,7 +34,7 @@ public sealed class RecommendationTests(PmsTestHost host) : IClassFixture<PmsTes
         {
             treatmentItemId = treatment,
             requiredBy = DateTimeOffset.UtcNow.AddDays(6).ToString("O"),
-            compatibilityTag = "demo-model"
+            compatibilityTag = "night-guard-resin"
         });
         await Approve(admin, second);
         await PostOk(admin, "jobs", new

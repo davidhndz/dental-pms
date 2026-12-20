@@ -10,24 +10,14 @@ internal static class ProductionDemoSeed
 {
     public static async Task ApplyAsync(PmsDbContext database, DateTimeOffset now, CancellationToken token)
     {
-        var firstPrinter = DemoSeed.DemoId(25, 1);
-        if (!await database.Printers.AnyAsync(item => item.Id == firstPrinter, token))
+        // The printers themselves come from the appliance seed (the SprintRay-class printers); this adds a finishing
+        // station and the staff qualifications.
+        var station = DemoSeed.DemoId(26, 1);
+        if (!await database.PostProcessingStations.AnyAsync(item => item.Id == station, token))
         {
-            for (var index = 1; index <= 2; index++)
-            {
-                var resource = AddEquipmentResource(database, index, "Printer");
-                database.Printers.Add(new Printer
-                {
-                    Id = DemoSeed.DemoId(25, index),
-                    ResourceId = resource,
-                    Name = $"Demo printer {index}",
-                    CompatibilityTags = ["demo-model"]
-                });
-            }
-
             database.PostProcessingStations.Add(new PostProcessingStation
             {
-                Id = DemoSeed.DemoId(26, 1),
+                Id = station,
                 ResourceId = AddEquipmentResource(database, 3, "PostProcessingStation"),
                 Name = "Demo finishing station"
             });
@@ -99,7 +89,7 @@ internal static class ProductionDemoSeed
             Id = requirementId,
             TreatmentItemId = treatment.Id,
             DeliveryAppointmentId = visit.Id,
-            CompatibilityTag = "demo-model",
+            CompatibilityTag = "night-guard-resin",
             RequiredBy = visit.ScheduledStart
         };
         requirement.Initialize(staffId, now);

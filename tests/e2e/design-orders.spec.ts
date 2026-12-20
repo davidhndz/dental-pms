@@ -11,6 +11,7 @@ test("dentist sends a crown design back, then approves the new revision", async 
   const crown = page.locator(".case-row").filter({ hasText: "design is ready" }).first();
   // A rerun finds the crown already approved; this test needs a fresh demo for its first half.
   test.skip(!(await crown.isVisible()), "No design waiting for review (demo already used).");
+  const caseTitle = (await crown.locator(".case-title").innerText()).trim();
   await crown.locator(".case-title").click();
   const design = page.getByRole("region", { name: "Design and plan" });
   await expect(design).toContainText("Revision 1 is ready for review");
@@ -41,7 +42,8 @@ test("dentist sends a crown design back, then approves the new revision", async 
   await admin.context().close();
   await page.reload();
   await page.getByRole("button", { name: "List", exact: true }).click();
-  await page.locator(".case-row").filter({ hasText: "design is ready" }).first().locator(".case-title").click();
+  // Reopen the same case: other tests may have their own designs ready by now.
+  await page.locator(".case-title", { hasText: caseTitle }).first().click();
   await expect(design).toContainText("Revision 2 is ready for review");
   await expect(design).toContainText("Changed as asked: Open the distal contact");
   await design.getByRole("button", { name: "Approve revision 2" }).click();

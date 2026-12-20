@@ -53,7 +53,9 @@ services:
       # Chairside presentation wording. "template" needs nothing; "anthropic" uses Claude when a key is set in a local
       # .env as PMS_ANTHROPIC_API_KEY (never commit it). Without a key the standard wording is used.
       Agent__Provider: ${PMS_AGENT:-template}
+      # Presentations use Sonnet; the text-reading and failed-print agents use Haiku, a fraction of the cost.
       Agent__Model: ${PMS_AGENT_MODEL:-claude-sonnet-5-5}
+      Agents__Model: ${PMS_AGENTS_MODEL:-claude-haiku-5-5}
       Agent__MaxRunsPerDay: ${PMS_AGENT_MAX_RUNS:-50}
       ANTHROPIC_API_KEY: ${PMS_ANTHROPIC_API_KEY:-}
       # Patient texts and emails go through a simulated sender: nothing leaves the app. Reminders go out two days ahead.

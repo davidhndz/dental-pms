@@ -103,7 +103,11 @@ internal sealed class ClaudeAgentModel(IConfiguration configuration) : IAgentMod
 {
     public string Name => $"anthropic:{Model}";
 
-    private string Model => configuration["Agent:Model"] is { Length: > 0 } model ? model : ClaudePresentationWriter.DefaultModel;
+    /// <summary>Reading texts and wording short replies are simple jobs, so they use the fast, low-cost model;
+    /// presentations keep their own setting (Agent:Model).</summary>
+    public const string DefaultModel = "claude-haiku-5-5";
+
+    private string Model => configuration["Agents:Model"] is { Length: > 0 } model ? model : DefaultModel;
 
     public async Task<AgentModelAnswer> AskAsync(AgentPrompt prompt, CancellationToken token)
     {

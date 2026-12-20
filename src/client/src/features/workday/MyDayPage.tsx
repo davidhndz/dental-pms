@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { CalendarDays, CircleCheck, Search, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { getMyDay } from './workday-api';
 import { can, loadSession, STAFF_SESSION_KEY } from '../auth/staff-session';
@@ -63,7 +64,14 @@ export function MyDayPage() {
       <div className="my-day-grid">
         <section className="surface" aria-labelledby="todo-heading">
           <h2 id="todo-heading">Needs you</h2>
-          {data.tasks.length === 0 && <p className="muted">Nothing waiting. Nice.</p>}
+          {data.tasks.length === 0 && (
+            <EmptyPanel
+              icon={CircleCheck}
+              title="All caught up"
+              detail="Nothing needs you right now. New tasks appear here as the day goes on."
+              tone="good"
+            />
+          )}
           <ul className="task-list">
             {data.tasks.map((task, index) => (
               <li key={`${task.kind}-${index}`} className={`task task-${task.kind}`}>
@@ -77,7 +85,21 @@ export function MyDayPage() {
         </section>
         <section className="surface" aria-labelledby="visits-heading">
           <h2 id="visits-heading">Today</h2>
-          {data.visits.length === 0 && <p className="muted">No visits today.</p>}
+          {data.visits.length === 0 && (
+            <EmptyPanel
+              icon={CalendarDays}
+              title="No visits today"
+              detail={
+                data.treating
+                  ? 'You have no patients booked today. Your next visits show on the schedule.'
+                  : 'Nobody is booked today. Open the schedule to look ahead or book a patient.'
+              }
+              actions={[
+                { to: '/schedule', label: 'Open schedule', icon: CalendarDays },
+                { to: '/patients', label: 'Find a patient', icon: Search },
+              ]}
+            />
+          )}
           <ol className="day-list">
             {data.visits.map((visit) => (
               <li key={visit.id} className={`day-visit status-${visit.status}`}>
@@ -101,5 +123,42 @@ export function MyDayPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+/** A friendly empty panel: an icon, one line on what this space is for, and where to go next. */
+function EmptyPanel({
+  icon: Icon,
+  title,
+  detail,
+  tone,
+  actions = [],
+}: {
+  icon: LucideIcon;
+  title: string;
+  detail: string;
+  tone?: 'good';
+  actions?: { to: string; label: string; icon: LucideIcon }[];
+}) {
+  return (
+    <div className={`today-empty${tone ? ` ${tone}` : ''}`}>
+      <span className="today-empty-icon" aria-hidden="true">
+        <Icon size={22} strokeWidth={1.8} />
+      </span>
+      <div>
+        <strong>{title}</strong>
+        <p>{detail}</p>
+        {actions.length > 0 && (
+          <div className="today-empty-actions">
+            {actions.map(({ to, label, icon: ActionIcon }) => (
+              <Link key={to} to={to} className="secondary-button">
+                <ActionIcon size={15} aria-hidden="true" />
+                {label}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

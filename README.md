@@ -1,83 +1,137 @@
-# Dental PMS
+# Dental PMS with in-office 3D printing
 
-A staff-facing dental practice management prototype for one practice. The release candidate includes the patient and visit workflow, manufacturing scheduling and delivery risk, and an operator-approved production optimizer.
+A staff-facing dental practice management system for one practice, built so that SprintRay's chairside printing
+workflow lives inside the PMS rather than beside it. Chairs, people and printers share one schedule, so a same-day
+crown is only promised when a printer, an operator and a finishing station can actually make it.
 
-## Run the demo
+**Live demo:** _link to be added_ · Sign in with any account below; the password is `DentalDemo!2026`.
+All data is synthetic.
 
-From the repository root with Docker Desktop or Docker Engine and Compose v2 running:
+| Username | Role | Good for |
+| --- | --- | --- |
+| `frontdesk` | Front desk | Schedule, check-in, scan inbox, payments |
+| `provider` | Dentist (Dr. Morgan Ellis) | Chart, X-rays, 3D scans, presentation, design review, notes |
+| `hygienist` | Hygienist | Perio charting, X-rays |
+| `manager` | Office manager | Close the day, reports, audit log |
+| `billing` | Billing coordinator | Claims and accounts |
+| `admin` | Administrator | Settings, staff, printers, demo controls |
+
+## A five-minute tour
+
+1. **The day at a glance.** Sign in as `frontdesk`. **Today** shows the visits, who is waiting and the tasks for the
+   day. Open **Schedule**: appointments are coloured by type with patient flags, each provider column shows booked
+   production, and **Find a time** searches openings by weekday and time of day. The **To book** panel lists accepted
+   treatment, recall and ASAP patients, each with its own **Find a time**.
+2. **A scan arrives.** Open **Scan inbox**. A scan whose name and birth date matched exactly was filed by itself. The
+   others wait with the reason in plain words (a typo in the surname, no birth date, a duplicate file), suggested
+   patients and a 3D preview. File one with a click.
+3. **The chart, the scan and the X-rays are one record.** Sign in as `provider` and open **Patients → Owen
+   Takahashi → Chart**. The tooth chart shows his existing work, decay and planned treatment on each surface.
+   - Click a tooth on the 3D scan to select it on the chart.
+   - Open **X-rays** to see the full-mouth series with tooth numbers.
+   - A note on a tooth is the same note on the chart, the scan and the X-ray.
+4. **Present and accept in one step.** From the chart, pin a finding on the scan and present the options: printed
+   here today, outside lab, or later. Each option shows the insurance estimate and the patient's share. **Accept and
+   book** signs, books the visit and orders the print together.
+5. **Design review.** Open **Production** and the crown for Imani Brooks (tooth 30). The SprintRay AI design is waiting
+   for review: approve it, or send it back with a note and approve revision 2. An approval belongs to the exact
+   revision the dentist saw, and nothing prints from an unapproved design.
+6. **The printers.** Still on **Production**, the calendar shows each printer's jobs with setup, printing, unload and
+   wash-and-cure. As `admin`, the demo strip can fail a print (one-click **Reprint**), run low on resin, or finish a
+   design. **Schedule waiting cases** plans everything waiting against its fitting date and shows the plan before
+   anything is booked.
+7. **Getting paid.** As `frontdesk` or `billing`, open a patient's **Billing**: a family ledger with insurance and
+   patient portions, card payments that can't double-charge, and claims that move from sent to paid. As `manager`,
+   **Close the day** lists only what needs attention.
+
+Also there: perio charting by keyboard with comparison to the last exam (`hygienist`), visit notes pre-filled from
+what happened in the visit, outside lab cases with due dates, staff and patient messages, intake forms, recall, an
+audit log, and the cost of printing in the office against sending to a lab (**Economics**, `admin`).
+
+## What is real and what is simulated
+
+The brief asked for a working PMS without external integrations, so every outside system is simulated inside the
+app and labelled as such:
+
+| Simulated | How it behaves |
+| --- | --- |
+| Printers and finishing stations | Report progress and resin use, finish by themselves (10x speed by default), and can fail |
+| Design services (AI Studio, SprintRay AI, Signature Design) | Return a design after a delay; times and fees are illustrative, not SprintRay prices |
+| Scanner | **Simulate a scan** (admin) sends a new scan through the inbox |
+| Clearinghouse and eligibility | Claims move through sent, received and paid on a schedule |
+| Card processing | Accepts only published test card numbers |
+| Texting and email | Messages appear in the app; nothing leaves it unless you configure ntfy or Resend |
+
+Everything else is real: the database, business rules, permissions, audit trail, scheduling constraints and planner.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI["React client<br/>(TypeScript, Vite, TanStack Query)"] -->|JSON over HTTPS, CSRF| API["ASP.NET Core API (.NET 10)"]
+  API --> DB[("PostgreSQL 17")]
+  API --> SIM["Simulators<br/>printers, designs, claims, messages"]
+  API --> PLAN["Production planner<br/>and optimizer"]
+```
+
+- One container serves the API and the built client; PostgreSQL runs beside it.
+- **One schedule for everything.** Appointments, print jobs and staff tasks are rows in one reservation table with a
+  database overlap constraint. Two bookings can't hold the same chair, person or printer, whichever screen they come
+  from.
+- **Rules live on the server.** For example: one charge per completed procedure, approvals tied to a design
+  revision, request IDs so a double tap never pays twice, and version checks on every edit.
+- **The planner proposes; staff decide.** A plan is shown before it's applied, and it expires if anything it
+  depended on changes.
+- Design notes: [decisions](docs/DECISIONS.md), [architecture](docs/DENTAL_PMS_SAD.md),
+  [progress by sprint](docs/PROGRESS.md), and a [comparison with flagship systems](docs/PMS_REVIEW_FINAL.md).
+
+## Run it locally
+
+With Docker running, from the repository root:
 
 ```sh
 docker compose up --build
 ```
 
-Open [Dental PMS](http://localhost:8080). Compose binds the application to loopback and keeps PostgreSQL on its internal network. The one-shot migration service applies the database schema and seeds staff accounts before the app starts.
+Open <http://localhost:8080>. The first build and seed take a few minutes. Copy `.env.example` to `.env` to change
+the port or passwords. `docker compose down --volumes` resets the demo.
 
-| Username | Role |
+**Optional datasets.** The real 3D scans and X-rays are not in the repository because of their licences. Without
+them, the app uses its built-in placeholders and everything still works. To add them, see
+[scan-library/README.md](scan-library/README.md).
+
+**Optional settings** (in `.env`):
+
+| Setting | Effect |
 | --- | --- |
-| `admin` | Administrator |
-| `frontdesk` | Front desk |
-| `provider`, `provider2` | Clinical providers |
-| `hygienist` | Hygienist |
-| `assistant` | Dental assistant (reads the chart) |
-| `manager` | Office manager (audit log, reports) |
-| `billing` | Billing coordinator |
+| `PMS_SIM_SPEED` | Printer simulation speed (default 10) |
+| `PMS_SHOWCASE=false` | A small seed instead of about thirty patients in production |
+| `PMS_AUTOSTART=false` | Don't start the next print automatically |
+| `PMS_ANTHROPIC_API_KEY` | Let Claude word patient messages; without it, standard wording is used |
+| `PMS_NTFY_TOPIC`, `PMS_RESEND_*` | Send staff alerts to a phone or email (never with patient names) |
 
-The synthetic demo password is `DentalDemo!2026` for the seeded accounts. Copy `.env.example` to `.env` to change the local port or the seed settings before initial startup. Existing accounts retain their passwords if you change the seed configuration later. Use HTTPS and your own credentials for any nonlocal deployment.
+## Tests
 
-Sign in as `frontdesk` to register a patient or search for `garcia`. Open Ana García's profile to see the alert count. Sign in as `provider` to see the alert details and medical history. Sign in as `admin` to edit practice hours, provider availability, operatories, appointment types, staff accounts, and the procedure catalog.
+| Suite | Count | Run |
+| --- | --- | --- |
+| Backend (xUnit, real PostgreSQL in Testcontainers) | 180 | `cd src/server && dotnet test` |
+| Client (Vitest, typecheck, ESLint) | 44 | `cd src/client && npm ci && npm run typecheck && npm run lint && npm run test` |
+| Browser (Playwright, Chromium, against a fresh Docker demo) | 26 | `cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test` |
 
-In **Schedule**, switch the columns between providers and operatories, click a slot or choose **Book appointment**, and search for an active patient in the side drawer. Once a patient is chosen, click any open spot on the calendar to see the appointment as a dashed draft block; click elsewhere, drag or stretch the draft, or change the form to adjust it, and nothing is booked until you choose **Confirm appointment**. Drag a scheduled appointment to another time or column, or drag its bottom edge to change its length. Hatched areas are closed or unavailable. Switch to **Week** to see one provider or operatory across the week. In the drawer, choose a patient and appointment type, then **Find next available** to fill in a suggested time. To try the visit handoff, book with Dr. Morgan Ellis, check the patient in as `frontdesk`, and sign in as `provider` to start and complete the visit. Return to `frontdesk` to check out. The patient's profile shows their next booking and recent visits. Demo bookings, when first seeded, use the practice's configured hours on the current or next open weekday.
+The browser tests start their own Compose project on port 18080 (`PMS_E2E_PORT` to change it).
+`.github/workflows/ci.yml` runs all three.
 
-As `provider`, open a patient's **Dental chart**, mark tooth #30 examined, add a finding, and propose a procedure from that finding. In the patient's **Treatments** tab, record the patient's acceptance. Open the **Treatments** worklist to book the accepted item. Cancelling the appointment or marking it no show releases the treatment to that worklist.
+For client development, run `npm run dev` in `src/client`; Vite proxies `/api` to a backend on
+`http://localhost:5000`.
 
-Once a visit is in treatment, the assigned provider can choose **Record procedure** from the visit. If the service is billable, saving completion posts one charge at the recorded fee. Authorized front-desk staff can open **Billing** on the patient profile to record demo payments, make adjustments, or reverse a payment with a reason. A $250 charge and $100 payment result in a $150 balance.
+## Credits and licences
 
-Open **Visit note** from an encounter as its assigned provider. Save the SOAP draft and sign the version you reviewed. The patient’s **Notes** tab shows signed notes and their dated addenda. **Dashboard** shows appointments, patient flow, and accepted treatment awaiting booking. Sign in as `admin` to see production, net collections, and outstanding balances. Iris Wells has a synthetic completed visit with linked chart, note, treatment, and ledger records when a suitable demo slot is available.
+- **Tooth chart pictures:** rendered from Open Dental's tooth models as published in
+  [OpenPMS Dental](https://github.com/Marysville-Dental-Center/OpenPMS-Dental), under the GNU AGPL v3 or later. See
+  [NOTICE](src/client/public/teeth/NOTICE.md) and [the render tool](tools/tooth-chart/README.md).
+- **3D scans:** [Teeth3DS](https://crns-smartvision.github.io/teeth3ds/) (research licence, downloaded separately,
+  not redistributed).
+- **X-rays:** DenPAR, Rasnayaka et al., *Scientific Data* 12, 1615 (2025), doi:10.1038/s41597-025-05906-9, CC BY 4.0.
+- **Procedure codes:** CDT codes are used for demonstration only.
 
-Open **Production** to see every appliance the practice owes and where it is. The calendar shows each printer's jobs by day or week, with setup, printing, unload, and wash-and-cure steps and a line for the current time. Below it, cases are grouped by what needs attention, what still needs an order, what is in production, and what is ready for fitting. Choose a case to see its steps, scan, and fitting visit. Staff who own the next step get one button for it; when a print is done, **Printer cleared** unloads it, frees the printer and moves the next waiting job up (in the demo the next print also starts by itself; set `PMS_AUTOSTART=false` to turn that off), and a failed print has a one-click **Reprint**. **Schedule waiting cases** lets the system plan every waiting case and shows the result before anything is booked. The seeded demo fills Production with about thirty synthetic patients at every stage. Set `PMS_SHOWCASE=false` before first start for a small seed. As `admin`, use **Equipment and staff** to manage printers, finishing stations, qualifications, hours, and unavailable time. Manual requirement and job forms are under **Advanced** in a case. The demo records operator actions without sending commands to a printer. In the Docker demo the printers are simulated: running prints report progress and resin use, finish by themselves, and raise low-resin and expiry warnings, and an admin can change the speed (`PMS_SIM_SPEED`, default 10x), pause, or trigger a finished print, low resin, a failure or a ready design from the demo strip on Production. The **Materials** tab shows tanks, bottles and printer activity and lets staff refill or replace a vat. The case board is a Kanban (drag a card to its next column or press its button) with a **List** toggle. The bell in the header shows notifications for the signed-in person. For real phone or email alerts, set `PMS_NTFY_TOPIC` (a long random topic) or `PMS_RESEND_API_KEY`, `PMS_RESEND_FROM` and `PMS_RESEND_TO` before start; nothing leaves the app otherwise, and those messages never contain patient names. As `admin`, **Economics** shows what each appliance costs to make against a lab, with SprintRay's published prices where they exist and labelled estimates elsewhere.
-
-In **Production → Timeline**, choose a date to see printers, staff, and stations. The printer lane shows both continuous occupation and active printing. When an operator is busy at print completion, enter a later unload time in the job plan to hold the printer through that wait. Review delivery deadlines and risk reasons in the timeline, then return to the corresponding queue item to reschedule production.
-
-In **Production → Recommendations**, confirm the job’s input in the queue, then generate a plan. Compare the proposed printer and staff assignments, deadline slack, and printer time. Select **Confirm these assignments** and **Apply proposal** to schedule the recommended work. Proposals expire after ten minutes and need to be regenerated after a planning change. The optimizer schedules queued work across a seven-day window, checks setup starts in five-minute increments, and searches for up to five seconds. Results are best among the slots it evaluated. Printer occupation uses configured weekly hours at whole-minute resolution. A printer still occupied by an active or failed job is excluded until physical release.
-
-Liveness is available at `/health/live`, readiness at `/health/ready`, and the local demo OpenAPI document at `/openapi/v1.json`. `docker compose down` stops the demo and preserves the database and cookie keys in named volumes. To start a separate empty demo, pass a new Compose project name and a free port. `docker compose down --volumes` deletes the data and keys for the selected project. Use it only when intentionally resetting disposable demo data.
-
-## Architecture and limits
-
-The React client and ASP.NET Core API run in one application container backed by PostgreSQL. Clinical appointments and manufacturing tasks use the same reservation table with an overlap constraint. Actual printer occupancy is tracked independently so a failed attempt can hold a printer until physical release. Optimizer proposals require staff approval and expire when their planning revision changes.
-
-The demo uses synthetic records. Payments and printing are recorded by the application as simulated workflows. Server-side booking validation remains the final authority for every appointment. The optimizer searches a finite window and compares eligible options within a time budget. Hosted CI and tablet layouts have not been verified for this release candidate.
-
-## Verify locally
-
-Requires the .NET 10 SDK, Node.js 22.13 or newer within major 22, and Docker for the PostgreSQL integration tests.
-
-```sh
-cd src/server
-dotnet restore --locked-mode
-dotnet format --verify-no-changes --no-restore
-dotnet build -c Release --no-restore
-dotnet test -c Release --no-build
-```
-
-```sh
-cd src/client
-npm ci
-npm run lint
-npm run format:check
-npm run test
-npm run build
-```
-
-Browser tests start a disposable Compose project on port 18080, with a fresh database and separate volumes. Set `PMS_E2E_PORT` if that port is occupied.
-
-```sh
-cd tests/e2e
-npm ci
-npx playwright install chromium
-npx playwright test
-```
-
-For a local frontend development server, run `npm run dev` in `src/client`. Vite proxies API requests to a backend listening on `http://localhost:5000`. Set `ConnectionStrings__Pms` to a reachable development database and `Demo__LoopbackHttp=true` for local HTTP. Run `dotnet run --project src/server/DentalPMS.Api -- --migrate` from the repository root to apply migrations. Set `Demo__Password` for that process if you want synthetic staff seeded. Run the API without `--migrate` to serve requests.
-
-See [progress](docs/PROGRESS.md), [requirements](docs/DENTAL_PMS_LEAN_REQUIREMENTS.md), and the [implementation plan](docs/IMPLEMENTATION_PLAN.md) for the phase gates. S07 is the full P0 verification gate.
+This is a prototype with synthetic data, not a validated clinical system.

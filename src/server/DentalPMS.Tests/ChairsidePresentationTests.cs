@@ -372,6 +372,36 @@ public sealed class ChairsidePresentationTests(PmsTestHost host) : IClassFixture
 
     // ---- Helpers ----------------------------------------------------------------------------------------------------
 
+    [Fact]
+    public async Task ChoosingTheOutsideLab_CreatesALabCaseWaitingToBeSent()
+    {
+        await SeedAsync();
+        using var provider = await host.SignInAsAsync("provider");
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var patient = Id(7, 9);
+        var scan = await UploadAsync(desk, patient, "lower.stl", Stl);
+        var finding = await FindingAsync(provider, patient, 19, "Decay", ["Occlusal", "Distal"]);
+        var crown = await ProposeAsync(provider, patient, ChairsideCrown, 19, finding);
+        var presentation = await PrepareAsync(provider, patient, scan, crown);
+        presentation = await SendAsync(provider, $"/api/v1/presentations/{presentation.GetProperty("id").GetGuid()}/present",
+            new { version = Version(presentation) });
+        using var accepted = await PostAsync(desk, $"/api/v1/presentations/{presentation.GetProperty("id").GetGuid()}/accept", new
+        {
+            version = Version(presentation),
+            choices = new[] { new { treatmentItemId = crown, kind = "Lab", months = 0 } },
+            signatureName = "Synthetic Patient",
+            signature = Signature
+        });
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+
+        var cases = await desk.GetFromJsonAsync<JsonElement>($"/api/v1/lab-cases?patientId={patient}");
+        var labCase = Assert.Single(cases.EnumerateArray());
+        Assert.Equal("ToSend", labCase.GetProperty("status").GetString());
+        Assert.Equal(19, labCase.GetProperty("toothNumber").GetInt32());
+        Assert.Equal(crown, labCase.GetProperty("treatmentItemId").GetGuid());
+        Assert.Equal("Send to the lab", labCase.GetProperty("next").GetString());
+    }
+
     private static CoverageTerms Plan(decimal maximum, decimal used, decimal deductible, decimal met) =>
         new("Demo plan", maximum, used, deductible, met, 100, 80, 50);
 

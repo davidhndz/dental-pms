@@ -174,7 +174,11 @@ internal static class ProductionBoard
 
         var active = printers.Where(printer => printer.RemovedAt is null && printer.Active).ToArray();
         var utilisation = new { busy = active.Count(printer => occupied.ContainsKey(printer.Id)), total = active.Length };
-        return Results.Ok(new { now, cases, printers = lanes, utilisation });
+        // Outside-lab work answers the same question as printing: will it be here for the fitting?
+        var labCases = await Labs.LabCaseEndpoints.ProjectAsync(database, database.LabCases.AsNoTracking().Where(item =>
+            item.Status == Labs.LabCaseStatus.ToSend || item.Status == Labs.LabCaseStatus.Sent ||
+            item.Status == Labs.LabCaseStatus.Received), now, token);
+        return Results.Ok(new { now, cases, labCases, printers = lanes, utilisation });
     }
 
     internal static string StageOf(FabricationRequirement? requirement, PrintJob? job, bool fitted)

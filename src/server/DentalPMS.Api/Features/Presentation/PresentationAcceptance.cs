@@ -123,6 +123,10 @@ internal sealed class PresentationAcceptance(
                         QuotedFee = item.QuotedFee
                     });
                 }
+
+                // An outside-lab choice becomes a lab case waiting to be sent, so it shows on the Production page.
+                if (choice.Kind == OptionKinds.Lab)
+                    await Labs.LabCaseEndpoints.PlanForAcceptedAsync(database, item, presentation.PatientId, actor, now, token);
             }
 
             outcomes.Add(new PresentationChoice(choice.TreatmentItemId, choice.Kind!, choice.Months,

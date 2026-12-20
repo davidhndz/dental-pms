@@ -36,7 +36,11 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 
 ## X-rays tied to the chart and 3D scan (branch `sprint/xray-links`): done
 
-- Next: S42 scan inbox, then S43 design orders, then S44 the new tooth chart. The old S44–S46 are dropped.
+## S42 scan inbox (branch `sprint/s42-scan-inbox`): in progress
+
+- Done and committed: server side. `Features/ScanInbox/ScanInbox.cs` covers the matcher, the simulated ScanOS push (`POST /scan-inbox/scanos`), auto-filing, file and discard, and preview. Scans get a visit link (`PatientScan.AppointmentId`). Covered by `ScanInboxTests`.
+- Left: demo inbox items in the seed, plus a "Simulate a scan" button for administrators; the Scan inbox screen (with a sidebar badge and a 3D preview); a browser test; docs.
+- Then: S43 design orders, then S44 the new tooth chart. The old S44–S46 are dropped.
 
 ## Phase 2: finishing the core PMS
 

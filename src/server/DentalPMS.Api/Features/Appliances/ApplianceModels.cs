@@ -48,6 +48,8 @@ public sealed class PatientScan
     /// </summary>
     public byte[]? ToothMap { get; init; }
     public Guid UploadedById { get; init; }
+    /// <summary>The visit the scan was taken at, when known (set by the scan inbox).</summary>
+    public Guid? AppointmentId { get; init; }
     public DateTimeOffset UploadedAt { get; init; }
 }
 

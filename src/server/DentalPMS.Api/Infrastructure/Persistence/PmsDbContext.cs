@@ -55,6 +55,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<Features.Labs.OutsideLab> OutsideLabs => Set<Features.Labs.OutsideLab>();
     public DbSet<Features.Labs.LabCase> LabCases => Set<Features.Labs.LabCase>();
     public DbSet<Features.Reports.DayClose> DayCloses => Set<Features.Reports.DayClose>();
+    public DbSet<Features.ScanInbox.ScanInboxItem> ScanInboxItems => Set<Features.ScanInbox.ScanInboxItem>();
     public DbSet<Features.Imaging.ClinicalImage> ClinicalImages => Set<Features.Imaging.ClinicalImage>();
     public DbSet<Features.Imaging.ImageAnnotation> ImageAnnotations => Set<Features.Imaging.ImageAnnotation>();
     public DbSet<VisitNoteAddendum> VisitNoteAddenda => Set<VisitNoteAddendum>();
@@ -132,6 +133,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         builder.MapNoteTemplates();
         Features.Labs.LabMapping.MapLabs(builder);
         Features.Reports.DayCloseMapping.MapDayClose(builder);
+        Features.ScanInbox.ScanInboxMapping.MapScanInbox(builder);
         builder.MapTreatmentPlans();
         builder.MapCompletedProcedures();
         builder.MapLedger();

@@ -57,6 +57,7 @@ internal static class ApplianceMapping
             entity.Property(item => item.ToothMap).HasColumnName("tooth_map");
             entity.Property(item => item.Compressed).HasColumnName("compressed");
             entity.Property(item => item.UploadedById).HasColumnName("uploaded_by_id");
+            entity.Property(item => item.AppointmentId).HasColumnName("appointment_id");
             entity.Property(item => item.UploadedAt).HasColumnName("uploaded_at");
             entity.HasIndex(item => item.PatientId);
             entity.HasOne<Patient>().WithMany().HasForeignKey(item => item.PatientId).OnDelete(DeleteBehavior.Restrict);

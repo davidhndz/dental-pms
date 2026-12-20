@@ -390,9 +390,6 @@ export const setSimulator = (body: { speed?: number; paused?: boolean }) =>
 export const injectEvent = (kind: string, printerId?: string) =>
   post('/demo/simulator/events', { kind, printerId });
 
-export const decideDesign = (requirementId: string, version: string, approve: boolean) =>
-  productionPost(`requirements/${requirementId}/design`, { version, approve });
-
 const costSettings = z.object({
   staffHourly: z.number(),
   equipmentPrice: z.number(),

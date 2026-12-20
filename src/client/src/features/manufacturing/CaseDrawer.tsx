@@ -1,9 +1,19 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { DateTime } from 'luxon';
+import { useState } from 'react';
+import {
+  decideRevision,
+  designKeys,
+  getDesignCase,
+  orderDesign,
+  revisionStatusText,
+  type DesignServiceId,
+} from '../designs/design-api';
 import { toothLabel } from '../imaging/teeth';
 import { Link } from 'react-router';
 import { ApplianceOrderPanel } from '../orders/ApplianceOrderPanel';
 import type { TreatmentItem } from '../treatments/treatment-api';
 import {
-  decideDesign,
   type BoardCase,
   type JobRow,
   type ProductionSetup,
@@ -64,7 +74,9 @@ export function CaseDrawer({
         <span className={`stage-chip stage-${item.stage}`}>{stageText(item)}</span>
         {inProgress(item.stage) && <span className="muted"> {item.progress}% done</span>}
       </p>
-      {item.design && item.design !== 'None' && <DesignPanel item={item} run={run} />}
+      {item.design && item.design !== 'None' && item.requirementId && (
+        <DesignPanel item={item} run={run} />
+      )}
       {item.lastMove && (
         <p className="muted">
           {item.lastMove.reason}: now {whenLabel(item.lastMove.toStart, zone)}, was{' '}
@@ -164,43 +176,185 @@ export function CaseDrawer({
   );
 }
 
-/** The make-believe design and plan step. Nothing is really designed; the demo says so. */
+/**
+ * Design orders: which service designs it, every revision with what changed, and the approval for the revision the
+ * dentist actually looked at. All three services are simulated; nothing is really designed.
+ */
 function DesignPanel({ item, run }: { item: BoardCase; run: Submit }) {
+  const queryClient = useQueryClient();
+  const requirementId = item.requirementId!;
+  const design = useQuery({
+    queryKey: designKeys.case(requirementId),
+    queryFn: ({ signal }) => getDesignCase(requirementId, signal),
+  });
+  const [ordering, setOrdering] = useState(false);
+  const [service, setService] = useState<DesignServiceId>('AiStudio');
+  const [instructions, setInstructions] = useState('');
+  const [changes, setChanges] = useState('');
+  const [sendingBack, setSendingBack] = useState(false);
+  const act = (action: () => Promise<unknown>) =>
+    run(async () => {
+      await action();
+      setOrdering(false);
+      setSendingBack(false);
+      setChanges('');
+      setInstructions('');
+      await queryClient.invalidateQueries({ queryKey: designKeys.case(requirementId) });
+    });
+
+  if (design.isPending) return <p className="muted">Loading the design…</p>;
+  if (design.isError)
+    return (
+      <p className="error" role="alert">
+        Unable to load the design.
+      </p>
+    );
+  const current = design.data;
+  const latest = current.revisions[0];
   const label =
-    item.design === 'Designing'
-      ? 'The design tool is preparing a design…'
-      : item.design === 'Review'
-        ? 'The design is ready for your review.'
-        : 'Design approved.';
+    current.design === 'Designing'
+      ? `${latest?.serviceName ?? 'The design service'} is preparing revision ${latest?.number ?? 1}…`
+      : current.design === 'Review'
+        ? `Revision ${latest?.number} is ready for review.`
+        : `Revision ${latest?.number} approved${latest?.decidedBy ? ` by ${latest.decidedBy}` : ''}.`;
+
   return (
     <section className="design-panel" aria-label="Design and plan">
-      <div className="design-preview" aria-hidden="true">
-        <span>{item.design === 'Designing' ? '…' : 'Design preview'}</span>
-      </div>
       <p>
         <strong>{label}</strong> <span className="muted">Simulated design (demo)</span>
       </p>
-      {item.design === 'Review' && item.requirementId && item.requirementVersion && (
-        <div className="inline-actions">
+      {latest?.summary && current.design !== 'Designing' && (
+        <p className="design-summary">{latest.summary}</p>
+      )}
+
+      {current.design === 'Review' && latest && current.canDecide && (
+        <>
+          <div className="inline-actions">
+            <button
+              className="primary-button"
+              type="button"
+              onClick={() => act(() => decideRevision(current, latest.number, true))}
+            >
+              Approve revision {latest.number}
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => setSendingBack((value) => !value)}
+            >
+              Send back for changes
+            </button>
+          </div>
+          {sendingBack && (
+            <div className="sub-form">
+              <label htmlFor={`changes-${requirementId}`}>What should change?</label>
+              <textarea
+                id={`changes-${requirementId}`}
+                rows={2}
+                maxLength={500}
+                value={changes}
+                placeholder="For example: open the distal contact, thicken the lingual wall"
+                onChange={(event) => setChanges(event.target.value)}
+              />
+              <button
+                className="primary-button"
+                type="button"
+                disabled={!changes.trim()}
+                onClick={() => act(() => decideRevision(current, latest.number, false, changes))}
+              >
+                Send back
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {current.design === 'Review' && !current.canDecide && (
+        <p className="muted">A dentist or hygienist approves the design.</p>
+      )}
+
+      {current.canOrder ? (
+        <button
+          className="text-button"
+          type="button"
+          onClick={() => setOrdering((value) => !value)}
+        >
+          {current.design === 'Approved' ? 'Order a new design' : 'Change design service'}
+        </button>
+      ) : (
+        current.cannotOrderReason && <p className="muted">{current.cannotOrderReason}</p>
+      )}
+      {ordering && (
+        <div className="sub-form">
+          <fieldset className="design-services">
+            <legend>Design service</legend>
+            {current.services.map((option) => (
+              <label key={option.service} className="checkbox-row">
+                <input
+                  type="radio"
+                  name={`service-${requirementId}`}
+                  checked={service === option.service}
+                  onChange={() => setService(option.service)}
+                />
+                <span>
+                  <strong>{option.name}</strong>{' '}
+                  <span className="muted">
+                    {option.where} · {option.turnaround} ·{' '}
+                    {option.fee ? `$${option.fee} per unit` : 'no fee'}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <label htmlFor={`instructions-${requirementId}`}>
+            Instructions for the designer (optional)
+          </label>
+          <input
+            id={`instructions-${requirementId}`}
+            maxLength={500}
+            value={instructions}
+            onChange={(event) => setInstructions(event.target.value)}
+          />
+          {current.design === 'Approved' && (
+            <p className="muted">
+              The current approval is withdrawn; the new design needs its own approval.
+            </p>
+          )}
           <button
             className="primary-button"
             type="button"
-            onClick={() =>
-              run(() => decideDesign(item.requirementId!, item.requirementVersion!, true))
-            }
+            onClick={() => act(() => orderDesign(current, service, instructions))}
           >
-            Approve design
-          </button>
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={() =>
-              run(() => decideDesign(item.requirementId!, item.requirementVersion!, false))
-            }
-          >
-            Request changes
+            Order design
           </button>
         </div>
+      )}
+
+      {current.revisions.length > 0 && (
+        <details className="design-history">
+          <summary>Revisions ({current.revisions.length})</summary>
+          <ol reversed aria-label="Design revisions">
+            {current.revisions.map((revision) => (
+              <li key={revision.id}>
+                <strong>
+                  Revision {revision.number} · {revision.serviceName}
+                </strong>{' '}
+                <span className="muted">
+                  {revisionStatusText[revision.status]}
+                  {revision.decidedBy && revision.status !== 'Replaced'
+                    ? ` by ${revision.decidedBy}`
+                    : ''}{' '}
+                  · ordered {DateTime.fromISO(revision.orderedAt).toFormat('MMM d, h:mm a')}
+                  {revision.orderedBy ? ` by ${revision.orderedBy}` : ''}
+                  {revision.fee ? ` · $${revision.fee}` : ''}
+                </span>
+                {revision.changeRequest && <div>Asked to change: {revision.changeRequest}</div>}
+                {revision.instructions && (
+                  <div className="muted">Instructions: {revision.instructions}</div>
+                )}
+              </li>
+            ))}
+          </ol>
+        </details>
       )}
     </section>
   );

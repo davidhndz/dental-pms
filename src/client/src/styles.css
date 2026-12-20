@@ -4979,3 +4979,23 @@ kbd {
 .inbox-viewer .scan-stage {
   height: 320px;
 }
+
+/* Design orders */
+.design-summary {
+  margin: 4px 0 8px;
+  padding: 8px 10px;
+  background: #f3f7f4;
+  border-radius: 6px;
+}
+.design-services {
+  border: 0;
+  padding: 0;
+  margin: 0 0 8px;
+}
+.design-history ol {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+.design-history li {
+  margin-bottom: 6px;
+}

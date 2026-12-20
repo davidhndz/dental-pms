@@ -317,6 +317,18 @@ internal static class ProductionShowcaseSeed
             };
             requirement.Initialize(frontDesk, now.AddDays(-3));
             database.FabricationRequirements.Add(requirement);
+            if (spec is { State: State.Scheduled, Appliance: 15 })
+            {
+                // The chairside crown waits on a design from SprintRay AI that the dentist hasn't reviewed yet.
+                requirement.Design = DesignStatus.Review;
+                requirement.DesignStartedAt = now.AddHours(-1);
+                var revision = Features.Designs.DesignOrderEndpoints.NewRevision(requirement.Id, 1, Features.Designs.DesignService.SprintRayAi,
+                    "Match the shade of the neighbouring teeth", null, frontDesk, now.AddHours(-1));
+                revision.Status = Features.Designs.RevisionStatus.Ready;
+                revision.ReadyAt = now.AddMinutes(-50);
+                revision.Summary = Features.Designs.DesignServices.Describe(item.ProcedureName, item.ToothNumber, revision);
+                database.DesignRevisions.Add(revision);
+            }
             if (visit is not null)
             {
                 item.TryTransition(TreatmentStatus.Scheduled, frontDesk, now.AddDays(-2));

@@ -245,3 +245,11 @@
 - **Match scores are shown in words** (strong, possible, weak), with the reason, never as a number.
 - **The file is checked for duplicates by SHA-256** against filed scans and other waiting scans. A scanner resend is caught earlier, by the scanner's own scan id.
 - **The scan inbox needs ManageAppointments.** The simulate button is for administrators only and exists only for the demo.
+
+## S43 Design orders
+
+- **Revisions build on the existing design status.** They sit on top of the existing `FabricationRequirement.Design` status (Designing, Review, Approved), which already holds back printer setup, so the print gate didn't change.
+- **Approval names a revision number.** That way an approval can't land on a design the dentist never saw. The old request without a number still approves the newest revision, for older callers.
+- **Cases from before revisions existed** get a revision 1 that matches their state, the first time they're read.
+- **Service turnarounds and fees are illustrative.** They're not SprintRay prices, and they're labelled as simulated.
+- **Showing the designed crown on the patient's scan** still needs approval, and isn't built.

@@ -510,3 +510,19 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 - **Record:** the last two weeks of filed and discarded scans, showing "automatically" or who filed them. The sidebar has a badge counting waiting scans.
 - **Demo:** four scans are seeded (one auto-filed, three waiting). Administrators have a **Simulate a scan** button.
 - **Checks:** `ScanInboxTests` (the matcher, plus the receive, auto-file, duplicate, file and discard flow), demo and scan tests (10/10); client typecheck, lint and 42 unit tests; the `scan-inbox.spec.ts` browser test.
+
+## S43 Design orders
+
+- **Design services:** every design comes from AI Studio (in the office), SprintRay AI (cloud) or Signature Design (SprintRay designers). Each has a simulated turnaround and an illustrative fee per unit.
+- **Revisions:** each design is a numbered revision, recording who ordered it, the service, the instructions, the fee, and its result: being designed, ready, approved, sent back, or replaced.
+- **Sending back:** a design can be sent back with a written change request. That creates the next revision, and its finished description says what changed.
+- **Approval:**
+  - It belongs to one revision. If a newer revision has arrived since the dentist looked, approving the older one is refused.
+  - Ordering a new design or switching service replaces the earlier revision and withdraws any approval.
+  - Once printing has started the design can't change; that needs a reprint.
+- **Production board:** a card's design button now opens the case to review the design, instead of approving it unseen.
+- **Demo:** the showcase crown (tooth 30) starts with a SprintRay AI design ready for review. The demo "design ready" trigger now finishes every design in progress.
+- **Checks:**
+  - backend: production, printer, showcase, demo and planner tests, 48 of 48, including a new design order test;
+  - client: typecheck, lint and 42 unit tests;
+  - browser: the full suite on a fresh demo, 26 of 26, including the new `design-orders.spec.ts`.

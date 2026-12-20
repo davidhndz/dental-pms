@@ -11,7 +11,6 @@ import { PrinterCalendar, weekStart, type CalendarView } from './PrinterCalendar
 import { ReplanNow } from './ReplanNow';
 import { ScheduleWaiting } from './ScheduleWaiting';
 import {
-  decideDesign,
   loadBoard,
   productionKey,
   productionPost,
@@ -137,10 +136,8 @@ export function ProductionBoard({
           }),
         );
     },
-    approveDesign: (item: BoardCase) => {
-      if (item.requirementId && item.requirementVersion)
-        run(() => decideDesign(item.requirementId!, item.requirementVersion!, true));
-    },
+    // A design is approved only after looking at it, so this opens the case with the design and its approval.
+    approveDesign: (item: BoardCase) => select(item.id),
     reprint: (item: BoardCase) => {
       if (item.jobId && item.jobVersion) run(() => reprintJob(item.jobId!, item.jobVersion!));
     },

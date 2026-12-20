@@ -62,7 +62,7 @@ export function moveFor(item: BoardCase): Move | null {
         stageColumn(item) === 'fitted' || stageColumn(item) === 'failed'
           ? 'order'
           : (stageColumn(item) as ColumnKey),
-      label: 'Approve design',
+      label: 'Review design',
     };
   }
 

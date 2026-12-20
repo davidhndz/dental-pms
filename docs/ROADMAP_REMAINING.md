@@ -38,11 +38,9 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 
 ## S42 scan inbox (branch `sprint/s42-scan-inbox`): done
 
-## S43 design orders (branch `sprint/s43-design-orders`): in progress
+## S43 design orders (branch `sprint/s43-design-orders`): done
 
-- Done and committed: server side. `Features/Designs/DesignOrders.cs` covers the three simulated services, numbered revisions, `GET/POST /requirements/{id}/designs`, and approval tied to a revision through `POST /production/requirements/{id}/design` with `revision` and `changes`. A new design after approval withdraws the approval, and is blocked once printing has started. The demo design-ready trigger now finishes every design in progress. Covered by `PrinterSimulationTests.DesignOrders_*`.
-- Left (client): rewrite `DesignPanel` in `features/manufacturing/CaseDrawer.tsx` to show the service picker (turnaround and fee), the revision history, approve, send back with a note, and order a new design. Then a browser test, the full Playwright run, docs, and a demo check.
-- Then: S44 the new tooth chart. The old S44–S46 are dropped.
+- Next: S44 the new tooth chart. The old S44–S46 are dropped.
 
 ## Phase 2: finishing the core PMS
 

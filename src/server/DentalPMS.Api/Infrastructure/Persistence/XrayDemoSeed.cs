@@ -55,9 +55,9 @@ internal static class XrayDemoSeed
                 if (number == 106)
                 {
                     Add(database, patient, uploader, ClinicalImageKind.Periapical, [18, 19, 20], taken, "placeholder-pa-19.png",
-                        SyntheticXray.Periapical(number, filled: true), 0.04m, "Synthetic placeholder image.");
+                        SyntheticXray.Periapical(number, filled: true, upper: false), 0.04m, "Synthetic placeholder image.");
                     Add(database, patient, uploader, ClinicalImageKind.Periapical, [7, 8, 9, 10], taken, "placeholder-pa-anterior.png",
-                        SyntheticXray.Periapical(number + 3, filled: false), 0.04m, "Synthetic placeholder image.");
+                        SyntheticXray.Periapical(number + 3, filled: false, upper: true), 0.04m, "Synthetic placeholder image.");
                 }
             }
         }
@@ -148,12 +148,13 @@ internal static class SyntheticXray
         return Png.Encode(width, height, Vignette(pixels, width, height));
     }
 
-    public static byte[] Periapical(int seed, bool filled)
+    public static byte[] Periapical(int seed, bool filled, bool upper)
     {
         const int width = 600, height = 800;
         var pixels = Background(width, height, seed);
         for (var index = 0; index < 3; index++)
-            DrawTooth(pixels, width, height, 110 + index * 190, 160, 70, upper: false, rootLength: 480, filled: filled && index == 1);
+            DrawTooth(pixels, width, height, 110 + index * 190, upper ? 640 : 160, upper ? 55 : 70, upper, rootLength: 480,
+                filled: filled && index == 1);
         return Png.Encode(width, height, Vignette(pixels, width, height));
     }
 
@@ -176,7 +177,7 @@ internal static class SyntheticXray
             for (var column = left; column < right; column++)
             {
                 var dx = column - x;
-                var along = (y - crownY) * -direction; // 0 at the biting edge, positive toward the root
+                var along = (y - crownY) * direction; // 0 at the biting edge, positive toward the root
                 if (along < -2 || along > crownHeight + rootLength) continue;
                 double shade;
                 if (along <= crownHeight)

@@ -24,3 +24,9 @@ scan-library/teeth3ds/data_part_1/lower/<id>/<id>_lower.obj
 
 Teeth3DS is published for research by its authors (https://crns-smartvision.github.io/teeth3ds). Check its terms
 before showing it outside a private demo, and never commit the scans.
+
+## X-rays
+
+PNG or JPEG files in `xrays/` (up to 12, 20 MB each) become Owen Takahashi's X-rays instead of the synthetic placeholders.
+A file name containing `pan` makes it a panoramic, `bw` or `bitewing` a bitewing, and `pa` or `periapical` a periapical;
+otherwise the first file is treated as the panoramic. Reset the demo's database for new files to be picked up.

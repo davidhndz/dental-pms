@@ -473,3 +473,9 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 - Perio tab on the patient: history of exams with 4 mm+ and 5 mm+ site counts and bleeding percentage; a keyboard-driven chart with six sites per tooth, bleeding, suppuration, recession, mobility and furcation; autosave; finalize.
 - Comparison with the last finalized exam per site and in the summary. Demo: Owen Takahashi and Jordan Ellison have an exam from six months ago.
 - Checks: 165/165 backend tests, 21/21 browser tests on a fresh demo, client typecheck, lint and 35 unit tests.
+
+## S39b X-rays and photos
+
+- X-rays tab on the patient: full-mouth series, image list, upload with type, teeth and date. Viewer with brightness, contrast, invert, zoom, pinned notes and a ruler in millimetres.
+- Chart: the selected tooth lists its X-rays, and a note can be started from an image, marked "from an X-ray".
+- Checks: image and chart backend tests (8/8), 22/22 browser tests on a fresh demo, client typecheck, lint and 38 unit tests.

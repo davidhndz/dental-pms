@@ -56,6 +56,11 @@ export async function put(path: string, body: object): Promise<void> {
   await sendMutation(path, 'PUT', body);
 }
 
+/** A DELETE with no response body. Throws the server's problem as an ApiError when it fails. */
+export async function remove(path: string): Promise<void> {
+  await sendMutation(path, 'DELETE');
+}
+
 export async function writeJson<Output>(
   path: string,
   method: 'POST' | 'PUT',
@@ -85,7 +90,7 @@ export function resetCsrfToken() {
 
 async function sendMutation(
   path: string,
-  method: 'POST' | 'PUT',
+  method: 'POST' | 'PUT' | 'DELETE',
   body?: object,
   retry = true,
 ): Promise<Response> {

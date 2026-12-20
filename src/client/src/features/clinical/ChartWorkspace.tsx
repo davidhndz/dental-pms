@@ -28,6 +28,8 @@ import {
 } from './chart-api';
 import { Odontogram, type ToothState } from './Odontogram';
 import { ToothNoteForm, type NotePin } from './ToothNoteForm';
+import { XrayPanel } from '../imaging/XrayPanel';
+import type { ClinicalImage } from '../imaging/image-api';
 
 const ScanViewer = lazy(() => import('../imaging/ScanViewer'));
 
@@ -410,6 +412,7 @@ function ToothDetail({
   onShowPin: (id: string) => void;
   propose: (source: ChartTreatment) => void;
 }) {
+  const [cite, setCite] = useState<ClinicalImage | null>(null);
   const examinedAt = chart.examined.find((item) => item.number === tooth)?.examinedAt;
   const pinByFinding = new Map(markers.map((marker) => [marker.findingId, marker.id]));
 
@@ -422,7 +425,13 @@ function ToothDetail({
         </div>
         {active && !editor && (
           <div className="inline-actions">
-            <button className="primary-button" onClick={() => setEditor('new')}>
+            <button
+              className="primary-button"
+              onClick={() => {
+                setCite(null);
+                setEditor('new');
+              }}
+            >
               <MapPin size={16} aria-hidden="true" /> Add note
             </button>
             <button className="secondary-button" onClick={onExam} disabled={examining}>
@@ -453,14 +462,22 @@ function ToothDetail({
                 : 'Click the scan to pin this note, or save it to the chart only.'}
             </p>
           )}
+          {editor === 'new' && cite && (
+            <p className="muted" role="status">
+              From the {cite.kind.toLowerCase()} taken {new Date(cite.takenAt).toLocaleDateString()}
+              .
+            </p>
+          )}
           <ToothNoteForm
-            key={editor === 'new' ? 'new' : editor.id}
+            key={editor === 'new' ? `new-${cite?.id ?? ''}` : editor.id}
             patientId={patientId}
             tooth={tooth}
             flags={flags}
             finding={editor === 'new' ? undefined : editor}
             pinFor={pinFor}
+            imageId={editor === 'new' ? cite?.id : undefined}
             onDone={(saved) => {
+              setCite(null);
               if (saved) onSaved(saved.markerId);
               else setEditor(null);
             }}
@@ -493,6 +510,7 @@ function ToothDetail({
                   {item.note && <p className="record-text">{item.note}</p>}
                   <p className="record-reference">
                     {item.author} · {new Date(item.recordedAt).toLocaleString()}
+                    {item.imageId && ' · from an X-ray'}
                   </p>
                   {(pin || (item.current && active && !editor)) && (
                     <div className="inline-actions">
@@ -524,6 +542,21 @@ function ToothDetail({
           </ul>
         </>
       )}
+      <XrayPanel
+        key={tooth}
+        patientId={patientId}
+        tooth={tooth}
+        active={active}
+        canMark
+        onCite={
+          active
+            ? (image) => {
+                setCite(image);
+                setEditor('new');
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

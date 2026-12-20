@@ -38,9 +38,12 @@ export function ToothNoteForm({
   flags,
   finding,
   pinFor,
+  imageId,
   onDone,
 }: {
   patientId: string;
+  /** The X-ray or photo this note was read from, when started from the image viewer. */
+  imageId?: string;
   tooth: number;
   flags: readonly ToothCondition[];
   finding?: Finding;
@@ -94,6 +97,7 @@ export function ToothNoteForm({
           surfaces: resolved && finding ? finding.surfaces : whole ? [] : surfaces,
           note: note.trim() || null,
           resolved,
+          ...(imageId && !finding ? { imageId } : {}),
         },
         finding?.id,
       );

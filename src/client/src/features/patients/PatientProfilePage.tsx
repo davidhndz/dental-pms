@@ -1,4 +1,5 @@
 import { PerioPanel } from '../perio/PerioChart';
+import { XrayPanel } from '../imaging/XrayPanel';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
@@ -69,6 +70,7 @@ type PatientTab =
   | 'Appointments'
   | 'Chart'
   | 'Perio'
+  | 'X-rays'
   | 'Treatments'
   | 'Notes'
   | 'Billing';
@@ -78,6 +80,7 @@ const tabSlugs: Record<PatientTab, string> = {
   Appointments: 'appointments',
   Chart: 'chart',
   Perio: 'perio',
+  'X-rays': 'xrays',
   Treatments: 'treatments',
   Notes: 'notes',
   Billing: 'billing',
@@ -200,6 +203,7 @@ function PatientOverview({ patient }: { patient: Patient }) {
             'Appointments',
             'Chart',
             'Perio',
+            'X-rays',
             'Treatments',
             'Notes',
             'Billing',
@@ -209,6 +213,7 @@ function PatientOverview({ patient }: { patient: Patient }) {
           .filter((label) => label !== 'Appointments' || canSchedule)
           .filter((label) => !['Chart', 'Treatments'].includes(label) || canSchedule || canChart)
           .filter((label) => label !== 'Perio' || canChart)
+          .filter((label) => label !== 'X-rays' || canSchedule || canChart)
           .filter((label) => label !== 'Billing' || billing)
           .map((label) => (
             <button
@@ -239,6 +244,8 @@ function PatientOverview({ patient }: { patient: Patient }) {
             setTab('Treatments');
           }}
         />
+      ) : tab === 'X-rays' && (canSchedule || canChart) ? (
+        <XrayPanel patientId={patient.id} active={patient.active} canMark={canChart} />
       ) : tab === 'Perio' && canChart ? (
         <PerioPanel
           patientId={patient.id}

@@ -197,3 +197,13 @@
 - A new exam carries over missing teeth from the last finalized one and compares against it: each site shows the old depth, red when 2 mm or more worse. The summary only shows changes once the new exam covers at least 90% of the sites the last one did, so a half-charted mouth doesn't read as an improvement.
 - Keyboard entry follows the usual probing path (upper facial, upper lingual, lower lingual, lower facial) and skips missing teeth. B and S mark bleeding and suppuration on the site just entered. The chart saves itself shortly after typing stops.
 - Voice perio charting is separate and needs approval.
+
+## S39b X-rays and photos
+
+- 2D images (bitewing, periapical, panoramic, photo, other) are stored like scans: the bytes in the database, checked as PNG or JPEG by their first bytes, at most 20 MB. The file never changes; type, teeth, date taken, notes and pixel size can be corrected. Files are served with a long private cache, since the bytes are immutable.
+- Notes and measurements are saved separately from the image, in coordinates from 0 to 1, so they stay put at any zoom. Only their author can remove one; others add their own rather than edit someone else's reading. Adding them needs clinical access; uploading and tagging is open to the front desk too (claims and referrals).
+- Measurements show millimetres when the image's pixel size is known, otherwise pixels. Brightness, contrast, invert and zoom only change the display.
+- The full-mouth series is a simplified 9-slot layout (panoramic, three upper periapicals, two bitewings, three lower periapicals), filled with the newest image per slot from the latest 30-day set; every image is also in the list below it. The slot comes from the image's type and tagged teeth.
+- A chart note can cite the image it was read from (`image_id` on the finding, which must belong to the same patient). The chart's tooth panel lists the X-rays that show the selected tooth.
+- Demo: Owen Takahashi and Jordan Ellison get synthetic placeholder radiographs drawn at seed time. Files in `scan-library/xrays/` (PNG or JPEG; names containing pan, bw or pa set the type) replace Owen's placeholders when present. They stay out of git like the scans; check each dataset's licence first.
+- DICOM import and an AI second opinion are still approval items.

@@ -1,0 +1,104 @@
+<!doctype html><html><body style="margin:0;background:#888">
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+
+const PX = 8;                 // pixels per mm (2x of the 4 px/mm shown)
+const FW = 12, FH = 28.5, OW = 12, OH = 13;
+const TEETH = [...Array(32)].map((_, i) => String(i + 1)).concat('ABCDEFGHIJKLMNOPQRST'.split(''));
+const model = (id) => {
+  const n = Number(id);
+  if (n) {
+    const right = n <= 8 ? n : n <= 16 ? 17 - n : n <= 24 ? 49 - n : n;
+    return { file: [23, 24, 25, 26].includes(n) ? 'tooth25' : 'tooth' + (n <= 16 ? right : right), mirror: n >= 9 && n <= 24, upper: n <= 16 };
+  }
+  const map = { A: 'A', J: 'A', B: 'B', I: 'B', C: 'C', H: 'C', D: 'D', G: 'D', E: 'E', F: 'E', P: 'P', O: 'P', Q: 'P', N: 'P', R: 'R', M: 'R', S: 'S', L: 'S', T: 'T', K: 'T' };
+  return { file: 'tooth' + map[id], mirror: 'FGHIJKLMNO'.includes(id), upper: 'ABCDEFGHIJ'.includes(id) };
+};
+// right-side permanent file numbers for mirrored teeth
+function fileFor(id) {
+  const n = Number(id);
+  if (!n) return model(id);
+  const m = model(id);
+  if (n >= 9 && n <= 16) m.file = 'tooth' + (17 - n);
+  if (n >= 17 && n <= 24) m.file = [23, 24].includes(n) ? 'tooth25' : 'tooth' + (49 - n);
+  return m;
+}
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+const loader = new OBJLoader();
+const cache = {};
+async function load(file) {
+  if (!cache[file]) cache[file] = await loader.loadAsync(`./models/${file}.obj`);
+  return cache[file];
+}
+const ENAMEL = new THREE.MeshPhongMaterial({ color: new THREE.Color('rgb(250,250,240)'), specular: 0x666666, shininess: 40, side: THREE.DoubleSide });
+const CEMENTUM = new THREE.MeshPhongMaterial({ color: new THREE.Color('rgb(238,226,190)'), specular: 0x1a1a1a, shininess: 15, side: THREE.DoubleSide });
+const IMPLANT = new THREE.MeshPhongMaterial({ color: 0xa9b2ba, specular: 0x888888, shininess: 60, side: THREE.DoubleSide });
+const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+const WHITE = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+const SURF = { M: ['M', 'MF'], D: ['D', 'DF'], F: ['B', 'F', 'V'], L: ['L'], O: ['O', 'I', 'IF'] };
+const group = (name) => name.replace(/^cube1_/, '');
+const isRoot = (g) => g === 'Cementum' || g === 'Canals' || g === 'Buildup';
+
+function scene(obj, mode, layer) {
+  const s = new THREE.Scene();
+  s.add(new THREE.AmbientLight(0xffffff, 1.15));
+  const light = new THREE.DirectionalLight(0xffffff, 2.1); light.position.set(-0.5, 0.2, 1); s.add(light);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(0.6, -0.4, 0.6); s.add(fill);
+  const o = obj.clone(true);
+  o.traverse((m) => {
+    if (!m.isMesh) return;
+    const names = Array.isArray(m.material) ? m.material.map((x) => x.name) : [m.material.name];
+    const pick = (g) => {
+      if (layer === 'base') return isRoot(g) ? CEMENTUM : g === 'Implant' ? IMPLANT : ENAMEL;
+      if (layer === 'crownbase') return isRoot(g) ? HIDE : ENAMEL;
+      if (layer === 'crown') return isRoot(g) || g === 'default' ? HIDE : WHITE;
+      return SURF[layer].includes(g) ? WHITE : HIDE;
+    };
+    // OBJLoader puts groups in geometry groups with material names = usemtl; use the mesh name / groups
+    if (m.geometry.groups.length && Array.isArray(m.material)) {
+      m.material = m.material.map((mat, i) => pick(group(mat.name || '')));
+    } else {
+      m.material = pick(group(m.name));
+    }
+  });
+  s.add(o);
+  return { s, o };
+}
+
+async function draw(id, view, layer) {
+  const info = fileFor(id);
+  const obj = await load(layer === 'implant' ? 'implant' : info.file);
+  const { s, o } = scene(obj, view, layer === 'implant' ? 'base' : layer);
+  if (info.mirror) o.scale.x = -1;
+  let cam;
+  if (view === 'facial') {
+    if (layer === 'implant' && info.upper) o.scale.y = -1;
+    const [y0, y1] = info.upper ? [-11, 17.5] : [-17.5, 11];
+    cam = new THREE.OrthographicCamera(-FW / 2, FW / 2, y1, y0, -100, 100);
+    renderer.setSize(FW * PX, FH * PX);
+  } else {
+    const deg = info.upper ? -110 : (/^(6|7|8|9|10|11|22|23|24|25|26|27|C|D|E|F|G|H|M|N|O|P|Q|R)$/.test(id) ? 110 : 120);
+    o.rotation.x = deg * Math.PI / 180;
+    cam = new THREE.OrthographicCamera(-OW / 2, OW / 2, OH / 2, -OH / 2, -100, 100);
+    renderer.setSize(OW * PX, OH * PX);
+  }
+  cam.position.z = 50; cam.lookAt(0, 0, 0); cam.position.z = 50;
+  renderer.setClearColor(0x000000, 0);
+  renderer.render(s, cam);
+  return renderer.domElement;
+}
+
+window.renderSprite = async (view, layer, ids = TEETH) => {
+  const w = (view === 'facial' ? FW : OW) * PX, h = (view === 'facial' ? FH : OH) * PX;
+  const sheet = document.createElement('canvas'); sheet.width = w * ids.length; sheet.height = h;
+  const ctx = sheet.getContext('2d');
+  for (let i = 0; i < ids.length; i++) ctx.drawImage(await draw(ids[i], view, layer), i * w, 0);
+  return sheet.toDataURL('image/png');
+};
+window.groupsOf = async (file) => { const o = await load(file); const r = []; o.traverse((m) => { if (m.isMesh) r.push([m.name, Array.isArray(m.material) ? m.material.map((x) => x.name) : m.material.name]); }); return r; };
+window.ready = true;
+</script></body></html>

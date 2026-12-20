@@ -256,6 +256,7 @@
 
 ## S44 Tooth chart redesign
 
-- **Shapes are code, not image files.** The tooth shapes are hand-drawn SVG paths (`tooth-drawing.ts`). There are no image assets, so they scale cleanly, carry no licence question, and the logic that decides what to draw can be unit tested.
+- **Rendered pictures, under the AGPL.** The first version drew teeth as hand-made SVG shapes; they looked too geometric. The chart now uses pictures rendered from Open Dental's tooth models, taken from OpenPMS Dental (AGPL v3 or later). The rendered pictures are committed and credited under the AGPL (`src/client/public/teeth/NOTICE.md`), with the tool that made them in `tools/tooth-chart/`. This was chosen over keeping the models out of git because it is simpler; the trade-off is that the tooth pictures, and so the project they ship in, carry AGPL obligations if this code is ever reused commercially.
+- **Pictures plus masks, not 3D in the browser.** Each tooth is rendered once into strips: the tooth, the crown alone, and one mask per surface. The browser only layers images and colours, so the chart stays a light, flat chart. What to draw is still decided by unit-tested code (`tooth-drawing.ts`).
 - **Colours follow common charting practice.** Red is planned and blue is existing. Orange is used for problems such as decay, so they don't look like planned work.
 - **The chart's treatment list now includes each procedure's code and surfaces.** That lets a planned filling be drawn on the right surfaces.

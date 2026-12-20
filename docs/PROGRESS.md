@@ -529,13 +529,14 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 
 ## S44 Tooth chart redesign
 
-- **Drawn teeth:** every tooth is drawn from the cheek side with its crown and roots. Upper molars have three roots, lower molars two, and upper first premolars two. Canines have a long root and primary teeth shorter ones. Upper teeth point their roots up and lower teeth down, with the five-surface diagram of the biting surface between the arches. Mesial always faces the middle of the chart.
+- **Realistic teeth (replaces the first hand-drawn version):** each tooth is a picture rendered from Open Dental's tooth models (via OpenPMS Dental, AGPL v3), shown from the cheek side with its roots and from the biting surface, as in Open Dental and Dentrix. Upper teeth point their roots up, lower teeth down, with the biting views between the arches. Baby teeth have their own models. The pictures and the tool that renders them are in `src/client/public/teeth/` (with `NOTICE.md`) and `tools/tooth-chart/`.
+- **Colour on the right surface:** each tooth also has a mask per surface (mesial, distal, facial, lingual, biting) and for the crown, so a filling or decay is coloured exactly on the surfaces charted, keeping the tooth's shading. Root canal lines follow the original chart's canal paths.
 - **What's drawn on the tooth:**
   - fillings and decay on their surfaces, in both views;
   - crowns covering the crown;
   - root canals as lines down each root;
-  - implants as a threaded post with a crown;
-  - missing teeth faded and crossed out, and planned extractions crossed in red;
+  - implants as the rendered implant with a crown;
+  - missing teeth as a faint outline, and planned extractions crossed in red;
   - fractures as a zigzag, and wear as a line across the cusps;
   - watch and note markers.
 - **Colours:** orange for problems, blue for existing work (including completed procedures), and red hatching for planned treatment. Planned work is drawn from its CDT code, or its name as a fallback. Decay stays visible on top of a planned crown. A legend sits under the chart.

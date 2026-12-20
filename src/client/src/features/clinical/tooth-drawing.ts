@@ -1,11 +1,9 @@
-import { isAnterior, isPrimary, isUpper, toothName } from '../imaging/teeth';
+import { isAnterior } from '../imaging/teeth';
 import type { Chart, ToothCondition, ToothSurface } from './chart-api';
 
 /**
- * Pure helpers for the drawn tooth chart: the shape of each tooth (crown and roots) and what to draw on it.
- * Shapes are drawn for a lower tooth (crown on top, roots down) in a 40 x 90 box; upper teeth are mirrored.
+ * Pure helpers for the tooth chart: what to draw on each tooth, from its findings and its treatment.
  */
-export type ToothKind = 'molar' | 'premolar' | 'canine' | 'incisor';
 export type Tone = 'problem' | 'existing' | 'planned' | 'watch';
 export type MarkKind =
   | 'surfaces'
@@ -20,107 +18,6 @@ export type MarkKind =
   | 'watch'
   | 'note';
 export type Mark = { kind: MarkKind; surfaces: ToothSurface[]; tone: Tone; label: string };
-
-export const CERVIX = 38;
-export const BOX = { width: 40, height: 90 };
-
-export function toothKind(tooth: number): ToothKind {
-  const name = toothName(tooth);
-  if (name.includes('premolar')) return 'premolar';
-  if (name.includes('molar')) return 'molar';
-  if (name.includes('canine')) return 'canine';
-  return 'incisor';
-}
-
-const crowns: Record<ToothKind, string> = {
-  molar: 'M5 38 L4 16 Q4 7 10 7 Q13 3 16 6 Q20 2 24 6 Q27 3 30 7 Q36 7 36 16 L35 38 Z',
-  premolar: 'M9 38 L8 16 Q8 7 14 7 Q20 1 26 7 Q32 7 32 16 L31 38 Z',
-  canine: 'M10 38 L9 19 Q10 9 20 3 Q30 9 31 19 L30 38 Z',
-  incisor: 'M12 38 L11 11 Q11 6 16 6 L24 6 Q29 6 29 11 L28 38 Z',
-};
-
-export function crownPath(tooth: number) {
-  return crowns[toothKind(tooth)];
-}
-
-type Root = { cx: number; width: number; length: number };
-
-/** The roots: three for upper molars, two for lower molars and upper first premolars, one otherwise. */
-export function roots(tooth: number): Root[] {
-  const kind = toothKind(tooth);
-  const short = isPrimary(tooth) ? 0.7 : 1;
-  const third = [1, 16, 17, 32].includes(tooth) ? 0.85 : 1;
-  const scale = (list: Root[]) =>
-    list.map((root) => ({ ...root, length: root.length * short * third }));
-  if (kind === 'molar')
-    return scale(
-      isUpper(tooth)
-        ? [
-            { cx: 11, width: 8, length: 40 },
-            { cx: 20, width: 8, length: 44 },
-            { cx: 29, width: 8, length: 40 },
-          ]
-        : [
-            { cx: 13, width: 10, length: 44 },
-            { cx: 27, width: 10, length: 42 },
-          ],
-    );
-  if (kind === 'premolar')
-    return scale(
-      tooth === 5 || tooth === 12
-        ? [
-            { cx: 15, width: 8, length: 44 },
-            { cx: 25, width: 8, length: 44 },
-          ]
-        : [{ cx: 20, width: 12, length: 46 }],
-    );
-  if (kind === 'canine') return scale([{ cx: 20, width: 13, length: 49 }]);
-  return scale([{ cx: 20, width: 10, length: 45 }]);
-}
-
-export function rootPath({ cx, width, length }: Root) {
-  const left = cx - width / 2;
-  const right = cx + width / 2;
-  const tip = CERVIX + length;
-  return `M${left} ${CERVIX} Q${left} ${CERVIX + length * 0.75} ${cx} ${tip} Q${right} ${CERVIX + length * 0.75} ${right} ${CERVIX} Z`;
-}
-
-export function canalPath({ cx, length }: Root) {
-  return `M${cx} ${CERVIX - 6} L${cx} ${CERVIX + length - 4}`;
-}
-
-/** Which side of the drawing is mesial: towards the middle of the mouth, the centre of the chart. */
-export function mesialOnRight(tooth: number) {
-  // Patient right is drawn on the chart's left, so its mesial side faces right.
-  if (isPrimary(tooth)) return (tooth >= 101 && tooth <= 105) || (tooth >= 116 && tooth <= 120);
-  return (tooth >= 1 && tooth <= 8) || (tooth >= 25 && tooth <= 32);
-}
-
-/** The five-surface diagram's regions, in a 30 x 30 box. Facial is towards the outside of the chart. */
-export function surfaceRegions(
-  tooth: number,
-): Record<'center' | 'mesial' | 'distal' | 'facial' | 'lingual', string> {
-  const top = 'M0 0 L30 0 L21 9 L9 9 Z';
-  const bottom = 'M0 30 L9 21 L21 21 L30 30 Z';
-  const left = 'M0 0 L9 9 L9 21 L0 30 Z';
-  const right = 'M30 0 L30 30 L21 21 L21 9 Z';
-  const upper = isUpper(tooth);
-  const mesialRight = mesialOnRight(tooth);
-  return {
-    center: 'M9 9 L21 9 L21 21 L9 21 Z',
-    facial: upper ? top : bottom,
-    lingual: upper ? bottom : top,
-    mesial: mesialRight ? right : left,
-    distal: mesialRight ? left : right,
-  };
-}
-
-export function regionOf(
-  surface: ToothSurface,
-): 'center' | 'mesial' | 'distal' | 'facial' | 'lingual' {
-  if (surface === 'Occlusal' || surface === 'Incisal') return 'center';
-  return surface.toLowerCase() as 'mesial' | 'distal' | 'facial' | 'lingual';
-}
 
 const findingMarks: Record<ToothCondition, { kind: MarkKind; tone: Tone }> = {
   Decay: { kind: 'surfaces', tone: 'problem' },

@@ -1,33 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  marksFor,
-  mesialOnRight,
-  procedureMark,
-  roots,
-  surfaceRegions,
-  toothKind,
-} from './tooth-drawing';
+import { marksFor, procedureMark } from './tooth-drawing';
 
 describe('tooth drawing', () => {
-  it('gives each tooth the right shape and number of roots', () => {
-    expect(toothKind(3)).toBe('molar');
-    expect(roots(3)).toHaveLength(3);
-    expect(roots(19)).toHaveLength(2);
-    expect(roots(5)).toHaveLength(2);
-    expect(roots(4)).toHaveLength(1);
-    expect(toothKind(6)).toBe('canine');
-    expect(toothKind(8)).toBe('incisor');
-  });
-
-  it('puts mesial towards the middle of the chart', () => {
-    expect(mesialOnRight(3)).toBe(true);
-    expect(mesialOnRight(14)).toBe(false);
-    expect(mesialOnRight(19)).toBe(false);
-    expect(mesialOnRight(30)).toBe(true);
-    expect(surfaceRegions(3).facial).toMatch(/^M0 0/);
-    expect(surfaceRegions(19).facial).toMatch(/^M0 30/);
-  });
-
   it('reads CDT codes and names into what to draw', () => {
     expect(procedureMark('D2740', 'Crown')).toBe('crown');
     expect(procedureMark('D2392', 'Composite')).toBe('surfaces');

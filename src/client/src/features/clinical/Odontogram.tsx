@@ -1,4 +1,6 @@
+import type { CSSProperties } from 'react';
 import {
+  isPrimary,
   isUpper,
   permanentLower,
   permanentUpper,
@@ -8,19 +10,9 @@ import {
   toothName,
   type Dentition,
 } from '../imaging/teeth';
-import {
-  BOX,
-  canalPath,
-  crownPath,
-  isGone,
-  mesialOnRight,
-  regionOf,
-  rootPath,
-  roots,
-  surfaceRegions,
-  type Mark,
-  type Tone,
-} from './tooth-drawing';
+import geometry from './tooth-chart-geometry.json';
+import { isGone, type Mark, type Tone } from './tooth-drawing';
+import type { ToothSurface } from './chart-api';
 
 export type ToothState = {
   number: number;
@@ -54,12 +46,16 @@ const toneColor: Record<Tone, string> = {
   planned: '#d32f2f',
   watch: '#7b5ea7',
 };
-const fillFor = (tone: Tone) => (tone === 'planned' ? 'url(#planned-hatch)' : toneColor[tone]);
-const OUTLINE = '#55665f';
+const tint = (tone: Tone) =>
+  tone === 'planned'
+    ? `repeating-linear-gradient(45deg, ${toneColor.planned} 0 2px, #fde3e3 2px 4px)`
+    : toneColor[tone];
 
 /**
- * The chart dentists know: every tooth drawn from the side with its crown and roots, and from above as the
- * five-surface diagram. Problems are orange, existing work blue, planned treatment red and hatched.
+ * The chart dentists know: every tooth from the cheek side with its roots, and from the biting surface. The teeth
+ * are pictures rendered from Open Dental's tooth models (via OpenPMS Dental, AGPL v3, see public/teeth/NOTICE.md);
+ * work and problems are coloured onto the surfaces they touch. Problems are orange, existing work blue, planned
+ * treatment red and hatched.
  */
 export function Odontogram({
   teeth,
@@ -78,20 +74,6 @@ export function Odontogram({
 
   return (
     <section className="odontogram" aria-label="Tooth chart">
-      <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
-        <defs>
-          <pattern
-            id="planned-hatch"
-            width="4"
-            height="4"
-            patternUnits="userSpaceOnUse"
-            patternTransform="rotate(45)"
-          >
-            <rect width="4" height="4" fill="#fde3e3" />
-            <line x1="0" y1="0" x2="0" y2="4" stroke={toneColor.planned} strokeWidth="2" />
-          </pattern>
-        </defs>
-      </svg>
       <div className="tooth-orientation">
         <span>Patient right</span>
         {onDentition && (
@@ -142,7 +124,6 @@ export function Odontogram({
                   number={number}
                   marks={tooth?.marks ?? []}
                   examined={!!tooth?.examined}
-                  primary={!!primary}
                 />
                 {upper && <span>{toothLabel(number)}</span>}
               </button>
@@ -174,186 +155,174 @@ export function Odontogram({
   );
 }
 
+/** One rendered picture per tooth, in strips of 52: teeth 1 to 32, then A to T. Each cell is 12 mm wide. */
+const CELL_WIDTH = 48;
+const STRIP = 52;
+const HEIGHT = { facial: 114, occlusal: 52 } as const;
+type View = keyof typeof HEIGHT;
+
+const cellOf = (tooth: number) => (isPrimary(tooth) ? 32 + tooth - 101 : tooth - 1);
+
+function picture(view: View, layer: string, tooth: number, mask: boolean): CSSProperties {
+  const url = `url(/teeth/${view}-${layer}.png)`;
+  const size = `${CELL_WIDTH * STRIP}px ${HEIGHT[view]}px`;
+  const position = `${-cellOf(tooth) * CELL_WIDTH}px 0`;
+  return mask
+    ? {
+        maskImage: url,
+        maskSize: size,
+        maskPosition: position,
+        WebkitMaskImage: url,
+        WebkitMaskSize: size,
+        WebkitMaskPosition: position,
+      }
+    : { backgroundImage: url, backgroundSize: size, backgroundPosition: position };
+}
+
+/** Which rendered surface layer a charted surface colours. Lingual is only seen from the biting side. */
+const surfaceLayer: Record<ToothSurface, string> = {
+  Mesial: 'M',
+  Distal: 'D',
+  Facial: 'F',
+  Lingual: 'L',
+  Occlusal: 'O',
+  Incisal: 'O',
+};
+
+function tints(view: View, tooth: number, marks: Mark[]) {
+  const layers: { layer: string; tone: Tone }[] = [];
+  for (const mark of marks) {
+    if (mark.kind === 'crown' || mark.kind === 'implant')
+      layers.push({ layer: 'crown', tone: mark.tone });
+    if (mark.kind === 'surfaces' || mark.kind === 'sealant')
+      for (const surface of mark.surfaces) {
+        const layer = surfaceLayer[surface];
+        if (view === 'facial' && layer === 'L') continue;
+        layers.push({ layer, tone: mark.tone });
+      }
+  }
+  return layers.map(({ layer, tone }, index) => (
+    <i
+      key={`${index}${layer}`}
+      className="tooth-layer tint"
+      style={{ ...picture(view, layer, tooth, true), background: tint(tone) }}
+    />
+  ));
+}
+
 function DrawnTooth({
   number,
   marks,
   examined,
-  primary,
 }: {
   number: number;
   marks: Mark[];
   examined: boolean;
-  primary: boolean;
 }) {
   const upper = isUpper(number);
-  const scale = primary ? 0.82 : 1;
   const gone = isGone(marks);
+  const implant = marks.some((mark) => mark.kind === 'implant');
+  const extraction = marks.find((mark) => mark.kind === 'extraction' && mark.tone === 'planned');
+  const canal = marks.find((mark) => mark.kind === 'rootCanal');
+  const watch = marks.some((mark) => mark.kind === 'watch' || mark.kind === 'wear');
+  const note = marks.some((mark) => mark.kind === 'note');
+  const label = toothLabel(number);
+  const lines = (geometry.canals as Record<string, number[][][]>)[label] ?? [];
+  // How far into the crown from its biting edge, in the 48 x 114 cell: crowns point down on upper teeth.
+  const edge = (geometry.edges as Record<string, number>)[label] ?? (upper ? 100 : 14);
+  const state = gone ? ' gone' : examined ? '' : ' unexamined';
+  const crownY = (depth: number) => (upper ? edge - depth : edge + depth);
+
   const side = (
-    <g transform={upper ? `translate(0 ${BOX.height}) scale(1 -1)` : undefined}>
-      <SideView number={number} marks={marks} examined={examined} gone={gone} />
-    </g>
+    <span className={`tooth-view facial${state}`}>
+      {implant ? (
+        <>
+          <i className="tooth-layer" style={picture('facial', 'implant', number, false)} />
+          <i className="tooth-layer" style={picture('facial', 'crownbase', number, false)} />
+        </>
+      ) : (
+        <i className="tooth-layer" style={picture('facial', 'base', number, false)} />
+      )}
+      {!gone && tints('facial', number, marks)}
+      <svg viewBox="0 0 48 114" aria-hidden="true">
+        {canal &&
+          !implant &&
+          !gone &&
+          lines.map((line, index) => (
+            <polyline
+              key={index}
+              points={line.map(([x, y]) => `${x},${y}`).join(' ')}
+              fill="none"
+              stroke={toneColor[canal.tone]}
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeDasharray={canal.tone === 'planned' ? '3 2' : undefined}
+            />
+          ))}
+        {!gone &&
+          marks.map((mark, index) => {
+            const color = toneColor[mark.tone];
+            if (mark.kind === 'fracture')
+              return (
+                <polyline
+                  key={index}
+                  points={[
+                    [18, 3],
+                    [26, 13],
+                    [21, 19],
+                    [29, 29],
+                  ]
+                    .map(([x, y]) => `${x},${crownY(y)}`)
+                    .join(' ')}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth="2"
+                />
+              );
+            if (mark.kind === 'wear')
+              return (
+                <line
+                  key={index}
+                  x1="13"
+                  x2="35"
+                  y1={crownY(2)}
+                  y2={crownY(2)}
+                  stroke={color}
+                  strokeWidth="2.5"
+                />
+              );
+            return null;
+          })}
+        {extraction && !gone && (
+          <g stroke={toneColor.planned} strokeWidth="2.5">
+            <line x1="6" y1="6" x2="42" y2="108" />
+            <line x1="42" y1="6" x2="6" y2="108" />
+          </g>
+        )}
+      </svg>
+    </span>
   );
-  const top = <TopView number={number} marks={marks} examined={examined} gone={gone} />;
+  const top = (
+    <span className={`tooth-view occlusal${state}`}>
+      <i className="tooth-layer" style={picture('occlusal', 'base', number, false)} />
+      {!gone && tints('occlusal', number, marks)}
+      {watch && <b className="tooth-dot watch" />}
+      {note && <b className="tooth-dot note" />}
+    </span>
+  );
   return (
-    <svg viewBox="0 0 40 124" width={40 * scale} height={124 * scale} aria-hidden="true">
+    <span className="tooth-picture" aria-hidden="true">
       {upper ? (
         <>
           {side}
-          <g transform="translate(5 93)">{top}</g>
+          {top}
         </>
       ) : (
         <>
-          <g transform="translate(5 1)">{top}</g>
-          <g transform="translate(0 34)">{side}</g>
+          {top}
+          {side}
         </>
       )}
-    </svg>
-  );
-}
-
-type ViewProps = { number: number; marks: Mark[]; examined: boolean; gone: boolean };
-
-/** The tooth from the cheek side, drawn as a lower tooth: crown on top, roots down. */
-function SideView({ number, marks, examined, gone }: ViewProps) {
-  const clip = `crown-clip-${number}`;
-  const crown = crownPath(number);
-  const implant = marks.find((mark) => mark.kind === 'implant');
-  const mesialRight = mesialOnRight(number);
-  const extraction = marks.find((mark) => mark.kind === 'extraction' && mark.tone === 'planned');
-
-  return (
-    <g>
-      <g opacity={gone ? 0.25 : 1}>
-        <defs>
-          <clipPath id={clip}>
-            <path d={crown} />
-          </clipPath>
-        </defs>
-        {implant ? (
-          <g>
-            <rect
-              x="15"
-              y="38"
-              width="10"
-              height="42"
-              rx="3"
-              fill="#b8c1c8"
-              stroke={toneColor[implant.tone]}
-              strokeWidth="1.5"
-            />
-            {[44, 50, 56, 62, 68, 74].map((y) => (
-              <line key={y} x1="14" y1={y} x2="26" y2={y + 2} stroke="#7d8890" strokeWidth="1" />
-            ))}
-          </g>
-        ) : (
-          roots(number).map((root) => (
-            <path
-              key={root.cx}
-              d={rootPath(root)}
-              fill="#f4ecd8"
-              stroke={OUTLINE}
-              strokeWidth="1"
-            />
-          ))
-        )}
-        <path
-          d={crown}
-          fill={examined ? '#fdfcf8' : '#eef1ef'}
-          stroke={OUTLINE}
-          strokeWidth="1.2"
-        />
-        <g clipPath={`url(#${clip})`}>
-          {marks.map((mark, index) => {
-            if (mark.kind === 'crown' || mark.kind === 'implant')
-              return <path key={index} d={crown} fill={fillFor(mark.tone)} opacity={0.8} />;
-            if (mark.kind !== 'surfaces' && mark.kind !== 'sealant') return null;
-            return mark.surfaces.map((surface) => {
-              const region = regionOf(surface);
-              const fill = fillFor(mark.tone);
-              const key = `${index}${surface}`;
-              if (region === 'center')
-                return <rect key={key} x="0" y="0" width="40" height="13" fill={fill} />;
-              if (region === 'facial')
-                return <ellipse key={key} cx="20" cy="24" rx="6" ry="7" fill={fill} />;
-              if (region === 'lingual') return null;
-              const onRight = (region === 'mesial') === mesialRight;
-              return (
-                <rect key={key} x={onRight ? 28 : 0} y="6" width="12" height="30" fill={fill} />
-              );
-            });
-          })}
-        </g>
-        {marks.map((mark, index) => {
-          const color = toneColor[mark.tone];
-          if (mark.kind === 'rootCanal' && !implant)
-            return roots(number).map((root) => (
-              <path
-                key={`${index}-${root.cx}`}
-                d={canalPath(root)}
-                stroke={color}
-                strokeWidth="2.5"
-                strokeDasharray={mark.tone === 'planned' ? '3 2' : undefined}
-              />
-            ));
-          if (mark.kind === 'fracture')
-            return (
-              <polyline
-                key={index}
-                points="13,9 19,18 15,23 23,33"
-                fill="none"
-                stroke={color}
-                strokeWidth="2"
-              />
-            );
-          if (mark.kind === 'wear')
-            return (
-              <line key={index} x1="6" y1="8" x2="34" y2="8" stroke={color} strokeWidth="2.5" />
-            );
-          return null;
-        })}
-      </g>
-      {(gone || extraction) && (
-        <g stroke={extraction && !gone ? toneColor.planned : OUTLINE} strokeWidth="2.5">
-          <line x1="4" y1="4" x2="36" y2="86" />
-          <line x1="36" y1="4" x2="4" y2="86" />
-        </g>
-      )}
-    </g>
-  );
-}
-
-/** The biting surface as the usual five-region diagram, with watch and note markers in its corners. */
-function TopView({ number, marks, examined, gone }: ViewProps) {
-  const regions = surfaceRegions(number);
-  const filled = new Map<string, Tone>();
-  for (const mark of marks) {
-    if (mark.kind === 'crown' || mark.kind === 'implant')
-      for (const key of Object.keys(regions)) filled.set(key, mark.tone);
-    if (mark.kind === 'surfaces' || mark.kind === 'sealant')
-      for (const surface of mark.surfaces) filled.set(regionOf(surface), mark.tone);
-  }
-  const watch = marks.some((mark) => mark.kind === 'watch' || mark.kind === 'wear');
-  const note = marks.some((mark) => mark.kind === 'note');
-  return (
-    <g>
-      <g opacity={gone ? 0.3 : 1}>
-        {Object.entries(regions).map(([key, d]) => {
-          const tone = filled.get(key);
-          return (
-            <path
-              key={key}
-              d={d}
-              fill={tone ? fillFor(tone) : examined ? '#fdfcf8' : '#eef1ef'}
-              stroke={OUTLINE}
-              strokeWidth="0.8"
-            />
-          );
-        })}
-      </g>
-      {watch && (
-        <circle cx="27" cy="3" r="3" fill={toneColor.watch} stroke="#fff" strokeWidth="0.8" />
-      )}
-      {note && <circle cx="3" cy="3" r="2.5" fill="#2f574e" stroke="#fff" strokeWidth="0.8" />}
-    </g>
+    </span>
   );
 }

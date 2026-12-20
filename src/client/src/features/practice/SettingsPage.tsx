@@ -6,6 +6,7 @@ import { ChartSettings } from './ChartSettings';
 import { DirectorySettings } from './DirectorySettings';
 import { FeeScheduleSettings } from './FeeScheduleSettings';
 import { InsuranceSettings } from '../insurance/InsuranceSettings';
+import { LabSettings } from './LabSettings';
 import { NoteTemplateSettings } from './NoteTemplateSettings';
 import { PracticeSettings } from './PracticeSettings';
 import type { Directory } from './practice-api';
@@ -21,6 +22,7 @@ const sections = [
   ['insurance', 'Insurance'],
   ['chart', 'Chart'],
   ['notes', 'Note templates'],
+  ['labs', 'Outside labs'],
   ['appliances', 'Appliances'],
   ['audit', 'Audit log'],
 ] as const;
@@ -28,7 +30,15 @@ const sections = [
 export function SettingsPage() {
   const [params] = useSearchParams();
   const [section, setSection] = useState<
-    'practice' | 'appliances' | 'chart' | 'notes' | 'fees' | 'insurance' | 'audit' | Directory
+    | 'practice'
+    | 'appliances'
+    | 'chart'
+    | 'notes'
+    | 'labs'
+    | 'fees'
+    | 'insurance'
+    | 'audit'
+    | Directory
   >(params.get('section') === 'audit' ? 'audit' : 'practice');
 
   return (
@@ -54,6 +64,8 @@ export function SettingsPage() {
         <ChartSettings />
       ) : section === 'notes' ? (
         <NoteTemplateSettings />
+      ) : section === 'labs' ? (
+        <LabSettings />
       ) : section === 'fees' ? (
         <FeeScheduleSettings />
       ) : section === 'insurance' ? (

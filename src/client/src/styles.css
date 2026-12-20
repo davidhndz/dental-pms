@@ -4869,3 +4869,76 @@ kbd {
 .note-fill small {
   flex-basis: 100%;
 }
+
+/* Outside labs, close the day and follow-up lists (S41) */
+.risk-row td {
+  background: #fdf6e7;
+}
+
+.risk-chip {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.4rem;
+  background: #fbefd5;
+  border: 1px solid #e1c27c;
+  color: #6b4a0e;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.attention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.attention-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #d9e4dd;
+  border-radius: 0.45rem;
+  background: #fff;
+}
+
+.attention-list li.blocking {
+  border-left: 3px solid #c2410c;
+}
+
+.attention-list li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.attention-list li small {
+  display: block;
+}
+
+.follow-up-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.follow-up-grid button {
+  text-align: left;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #d9e4dd;
+  border-radius: 0.5rem;
+  background: #fff;
+  cursor: pointer;
+}
+
+.follow-up-grid button[aria-pressed='true'] {
+  border-color: #174b41;
+  box-shadow: 0 0 0 1px #174b41;
+}
+
+.follow-up-grid strong {
+  display: block;
+  font-size: 1.35rem;
+}

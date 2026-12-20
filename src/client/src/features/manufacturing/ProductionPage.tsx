@@ -2,7 +2,8 @@ import { toothLabel } from '../imaging/teeth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import type { StaffSession } from '../auth/staff-session';
+import { can, type StaffSession } from '../auth/staff-session';
+import { LabCasesPanel } from '../labs/LabCasesPanel';
 import { dateTimeInput, displayAppointmentDate, resolveStart } from '../scheduling/schedule-time';
 import {
   loadJobs,
@@ -75,6 +76,16 @@ export function ProductionPage({ session }: { session: StaffSession }) {
           >
             Board
           </button>
+          {can(session, 'ManageAppointments') && (
+            <button
+              type="button"
+              className={tab === 'labs' ? 'selected' : ''}
+              aria-pressed={tab === 'labs'}
+              onClick={() => setTab('labs')}
+            >
+              Outside labs
+            </button>
+          )}
           <button
             type="button"
             className={tab === 'materials' ? 'selected' : ''}
@@ -128,6 +139,8 @@ export function ProductionPage({ session }: { session: StaffSession }) {
             <ProductionSetupPanel setup={setup.data} submit={run} />
           ) : tab === 'economics' && admin ? (
             <EconomicsPanel />
+          ) : tab === 'labs' ? (
+            <LabCasesPanel timezone={setup.data.timezone} />
           ) : tab === 'materials' ? (
             <MaterialsPanel zone={setup.data.timezone} />
           ) : (

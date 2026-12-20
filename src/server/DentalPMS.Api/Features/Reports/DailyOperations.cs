@@ -122,7 +122,14 @@ internal static class DailyOperationsEndpoints
     {
         var entries = await database.LedgerTransactions.AsNoTracking()
             .Where(item => item.TransactionAt >= dayStart && item.TransactionAt < until)
-            .Select(item => new { item.Type, item.Amount, item.PaymentMethod }).ToListAsync(token);
+            .Select(item => new
+            {
+                item.Type,
+                item.Amount,
+                // A reversal has no method of its own; it comes off the method of the payment it reverses.
+                PaymentMethod = item.PaymentMethod ?? database.LedgerTransactions
+                    .Where(original => original.Id == item.ReferenceTransactionId).Select(original => original.PaymentMethod).FirstOrDefault()
+            }).ToListAsync(token);
         decimal Sum(LedgerKind kind) => entries.Where(item => item.Type == kind).Sum(item => item.Amount);
         var byMethod = entries.Where(item => item.Type is LedgerKind.Payment or LedgerKind.PaymentReversal)
             .GroupBy(item => (item.PaymentMethod ?? PaymentMethod.Other).ToString())
@@ -300,8 +307,8 @@ internal static class DailyOperationsEndpoints
         var missed = noShows.DistinctBy(item => item.PatientId).ToList();
         lists.Add(new FollowUpList("no-show", "No-shows not rebooked", "Missed a visit in the last 60 days and has nothing booked since.",
             missed.Count, null, missed.Take(50).Select(item => new AttentionItem("no-show", false, "Missed visit",
-                $"No-show on {item.ScheduledStart:MMM d}.", item.PatientId, item.Name, "Find a time",
-                $"/schedule?find={item.PatientId}")).ToList()));
+                $"No-show on {item.ScheduledStart:MMM d}.", item.PatientId, item.Name, "Book",
+                $"/schedule?patient={item.PatientId}")).ToList()));
 
         var unsigned = await (from note in database.VisitNotes.AsNoTracking()
                               join visit in database.Appointments on note.AppointmentId equals visit.Id

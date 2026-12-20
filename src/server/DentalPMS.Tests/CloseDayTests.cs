@@ -45,7 +45,47 @@ public sealed class CloseDayTests(PmsTestHost host) : IClassFixture<PmsTestHost>
         using (var future = await admin.GetAsync($"/api/v1/close-day?day={today.AddDays(1):yyyy-MM-dd}"))
             Assert.Equal(HttpStatusCode.BadRequest, future.StatusCode);
 
+        // A cash payment and its reversal net to nothing under Cash, not a negative "Other".
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+            var paid = Guid.NewGuid();
+            database.LedgerTransactions.AddRange(
+                new DentalPMS.Api.Features.Billing.LedgerTransaction
+                {
+                    Id = paid,
+                    PatientId = patient,
+                    Type = DentalPMS.Api.Features.Billing.LedgerKind.Payment,
+                    Amount = 40m,
+                    Description = "Cash",
+                    PaymentMethod = DentalPMS.Api.Features.Billing.PaymentMethod.Cash,
+                    TransactionAt = start.AddMinutes(5),
+                    RecordedAt = DateTimeOffset.UtcNow,
+                    RecordedById = Id(1, 1),
+                    RequestId = Guid.NewGuid(),
+                    RequestFingerprint = "test"
+                },
+                new DentalPMS.Api.Features.Billing.LedgerTransaction
+                {
+                    Id = Guid.NewGuid(),
+                    PatientId = patient,
+                    Type = DentalPMS.Api.Features.Billing.LedgerKind.PaymentReversal,
+                    Amount = 40m,
+                    Description = "Reversed",
+                    ReferenceTransactionId = paid,
+                    TransactionAt = start.AddMinutes(6),
+                    RecordedAt = DateTimeOffset.UtcNow,
+                    RecordedById = Id(1, 1),
+                    RequestId = Guid.NewGuid(),
+                    RequestFingerprint = "test"
+                });
+            await database.SaveChangesAsync();
+        }
+
         var day = await admin.GetFromJsonAsync<JsonElement>("/api/v1/close-day");
+        var methods = day.GetProperty("totals").GetProperty("collectionsByMethod");
+        Assert.False(methods.TryGetProperty("Other", out _));
+        Assert.Equal(0m, methods.GetProperty("Cash").GetDecimal());
         Assert.Equal(today.ToString("yyyy-MM-dd"), day.GetProperty("day").GetString());
         Assert.Contains(day.GetProperty("items").EnumerateArray(), item =>
             item.GetProperty("kind").GetString() == "visit-unmarked" && item.GetProperty("patientId").GetGuid() == patient &&

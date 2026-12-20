@@ -22,9 +22,10 @@ export function DemoControls() {
   if (!state?.enabled) return null;
 
   return (
-    <section className="panel demo-controls" aria-label="Demo printer simulator">
+    <section className="demo-controls" aria-label="Demo printer simulator">
+      <span className="demo-tag">Demo</span>
       <strong>Simulated printers</strong>
-      <label>
+      <label className="demo-speed">
         Speed
         <select
           value={state.speed}
@@ -44,6 +45,8 @@ export function DemoControls() {
       >
         {state.paused ? 'Resume' : 'Pause'}
       </button>
+      <span className="demo-divider" aria-hidden="true" />
+      <span className="muted">Trigger</span>
       <button
         className="secondary-button"
         type="button"

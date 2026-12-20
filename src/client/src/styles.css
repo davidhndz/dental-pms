@@ -1231,7 +1231,8 @@ td {
 }
 
 .board-chip {
-  padding: 0.45rem 0.85rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.9rem;
   border: 1px solid #cfdcd4;
   border-radius: 999px;
   background: #fff;
@@ -1861,12 +1862,102 @@ td {
 }
 
 .demo-controls {
-  align-items: center;
-  border-style: dashed;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem 1rem;
-  margin-bottom: 0.75rem;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.5rem 0.85rem;
+  border: 1px dashed #c4d3ca;
+  border-radius: 0.7rem;
+  background: #f7faf8;
+  font-size: 0.88rem;
+}
+
+.demo-controls .demo-tag {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #e3ebe6;
+  color: #435b55;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.demo-controls .demo-speed {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 500;
+}
+
+.demo-controls select {
+  min-height: 0;
+  padding: 0.25rem 1.6rem 0.25rem 0.5rem;
+  font-size: 0.85rem;
+}
+
+.demo-controls .secondary-button {
+  min-height: 0;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.demo-controls .demo-divider {
+  align-self: stretch;
+  width: 1px;
+  background: #d5e1d9;
+}
+
+.board-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.board-toolbar .board-chips {
+  gap: 0.4rem;
+}
+
+.board-toolbar .board-actions {
+  gap: 0.75rem;
+}
+
+.board-toolbar .board-actions .secondary-button {
+  min-height: 0;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.88rem;
+}
+
+.printer-load {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #435b55;
+  font-size: 0.9rem;
+}
+
+.printer-load strong {
+  color: #1f3a32;
+}
+
+.load-bar {
+  width: 3.5rem;
+  height: 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e3ebe6;
+}
+
+.load-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #2f7a55;
 }
 
 /* Notification bell */
@@ -3853,6 +3944,15 @@ kbd {
 .claim-issues .blocking {
   color: #a1281c;
   font-weight: 600;
+}
+
+.claim-card,
+.eligibility-exceptions {
+  padding: 1rem 1.25rem;
+}
+
+.claim-card > .inline-actions {
+  margin-top: 0.75rem;
 }
 
 .eligibility-exceptions {

@@ -145,29 +145,38 @@ export function ProductionBoard({
 
   return (
     <div className={`production-board${selected ? ' has-drawer' : ''}`}>
-      <div className="board-chips" role="group" aria-label="Filter appliances">
-        {chips.map((chip) => (
-          <button
-            key={chip.key}
-            type="button"
-            aria-pressed={filter === chip.key}
-            className={`board-chip${filter === chip.key ? ' selected' : ''}${chip.key === 'attention' && chip.value ? ' alert' : ''}`}
-            onClick={() => setFilter(filter === chip.key ? null : chip.key)}
-          >
-            <strong>{chip.value}</strong> {chip.label}
-          </button>
-        ))}
-      </div>
-      <div className="board-actions">
-        {board.data?.utilisation && (
-          <span className="board-chip" role="status">
-            <strong>
-              {board.data.utilisation.busy} of {board.data.utilisation.total}
-            </strong>{' '}
-            printers busy
-          </span>
-        )}
-        <ReplanNow />
+      <div className="board-toolbar">
+        <div className="board-chips" role="group" aria-label="Filter appliances">
+          {chips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              aria-pressed={filter === chip.key}
+              className={`board-chip${filter === chip.key ? ' selected' : ''}${chip.key === 'attention' && chip.value ? ' alert' : ''}`}
+              onClick={() => setFilter(filter === chip.key ? null : chip.key)}
+            >
+              <strong>{chip.value}</strong> {chip.label}
+            </button>
+          ))}
+        </div>
+        <div className="board-actions">
+          {board.data?.utilisation && (
+            <span className="printer-load" role="status">
+              <span className="load-bar" aria-hidden="true">
+                <i
+                  style={{
+                    width: `${(100 * board.data.utilisation.busy) / Math.max(1, board.data.utilisation.total)}%`,
+                  }}
+                />
+              </span>
+              <strong>
+                {board.data.utilisation.busy} of {board.data.utilisation.total}
+              </strong>{' '}
+              printers busy
+            </span>
+          )}
+          <ReplanNow />
+        </div>
       </div>
       <ScheduleWaiting
         waiting={count((item) => item.stage === 'Waiting' && item.inputReady)}

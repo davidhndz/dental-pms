@@ -146,3 +146,33 @@ export function seriesSlot(image: Pick<ClinicalImage, 'kind' | 'teeth'>) {
   }
   return 'other';
 }
+
+/** Position along the arch from the patient's right (1) to left (16), the order films are mounted in. */
+export const archPosition = (tooth: number) => (tooth <= 16 ? tooth : 33 - tooth);
+
+/**
+ * A full-mouth series as dentists mount it: every upper periapical in a row from the patient's right to left, the
+ * bitewings, then the lower periapicals in the same order. The panoramic, when there is one, sits on top.
+ */
+export function seriesRows<T extends Pick<ClinicalImage, 'kind' | 'teeth'>>(images: T[]) {
+  const rows = {
+    pano: undefined as T | undefined,
+    bwRight: undefined as T | undefined,
+    bwLeft: undefined as T | undefined,
+    upper: [] as T[],
+    lower: [] as T[],
+  };
+  for (const image of images) {
+    const slot = seriesSlot(image);
+    if (slot === 'pano') rows.pano ??= image;
+    else if (slot === 'bw-right') rows.bwRight ??= image;
+    else if (slot === 'bw-left') rows.bwLeft ??= image;
+    else if (slot.startsWith('pa-upper')) rows.upper.push(image);
+    else if (slot.startsWith('pa-lower')) rows.lower.push(image);
+  }
+  const centre = (image: T) =>
+    image.teeth.reduce((sum, tooth) => sum + archPosition(tooth), 0) / (image.teeth.length || 1);
+  rows.upper.sort((a, b) => centre(a) - centre(b));
+  rows.lower.sort((a, b) => centre(a) - centre(b));
+  return rows;
+}

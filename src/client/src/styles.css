@@ -4681,49 +4681,24 @@ kbd {
 }
 .fmx {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-template-areas:
-    'pano pano pano pano pano pano'
-    'ur ur uf uf ul ul'
-    'bwr bwr bwr bwl bwl bwl'
-    'lr lr lf lf ll ll';
   gap: 0.4rem;
-  background: #111;
-  padding: 0.5rem;
-  border-radius: 8px;
-  max-width: 900px;
 }
-.fmx-pano {
-  grid-area: pano;
-}
-.fmx-pa-upper-right {
-  grid-area: ur;
-}
-.fmx-pa-upper-front {
-  grid-area: uf;
-}
-.fmx-pa-upper-left {
-  grid-area: ul;
-}
-.fmx-bw-right {
-  grid-area: bwr;
-}
-.fmx-bw-left {
-  grid-area: bwl;
-}
-.fmx-pa-lower-right {
-  grid-area: lr;
-}
-.fmx-pa-lower-front {
-  grid-area: lf;
-}
-.fmx-pa-lower-left {
-  grid-area: ll;
-}
-.fmx-slot {
-  min-height: 90px;
+
+.fmx-row {
   display: flex;
+  gap: 0.35rem;
+  min-height: 90px;
 }
+
+.fmx-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.fmx-bitewings {
+  padding: 0 12%;
+}
+
 .fmx-pano {
   min-height: 150px;
 }
@@ -4941,4 +4916,38 @@ kbd {
 .follow-up-grid strong {
   display: block;
   font-size: 1.35rem;
+}
+
+/* X-rays tied to the chart (shared tooth notes) */
+.xray-pin.tooth {
+  background: #fff;
+  border: 2px solid #174b41;
+  cursor: default;
+}
+
+.tooth-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+}
+
+.tooth-chip {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid #c9d6ce;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.tooth-chip:hover,
+.tooth-chip.selected {
+  border-color: #174b41;
+  background: #e8f1ec;
+}
+
+.xray-tooth-notes {
+  margin-top: 0.75rem;
 }

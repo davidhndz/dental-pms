@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MapPin, Presentation } from 'lucide-react';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { ApiError } from '../../lib/http';
 import {
   formatBytes,
@@ -60,12 +61,17 @@ export function ChartWorkspace({
   });
   const [chosen, setChosen] = useState<string>();
   const scan = scans.data?.find((item) => item.id === chosen) ?? scans.data?.[0];
-  const [tooth, setTooth] = useState<number>();
+  // An X-ray's "show on chart" opens the chart with ?tooth=, already selected and in view on the scan.
+  const [params] = useSearchParams();
+  const linked = Number(params.get('tooth')) || undefined;
+  const [tooth, setTooth] = useState<number | undefined>(linked);
   const [dentition, setDentition] = useState<Dentition>(() => dentitionFor(birthDate));
   const [editor, setEditor] = useState<Finding | 'new' | null>(null);
   const [lastPick, setLastPick] = useState<Pick>();
   const [gum, setGum] = useState(false);
-  const [flyTo, setFlyTo] = useState<{ tooth: number }>();
+  const [flyTo, setFlyTo] = useState<{ tooth: number } | undefined>(
+    linked ? { tooth: linked } : undefined,
+  );
   const [focus, setFocus] = useState<string | null>(null);
   const [mapped, setMapped] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -295,14 +301,29 @@ export function ChartWorkspace({
                 if (markerId) setFocus(markerId);
               }}
               onShowPin={(id) => setFocus(id)}
+              onChoose={(number) => choose(number, 'chart')}
               propose={propose}
             />
-          ) : clinical ? (
+          ) : tooth ? (
+            // Staff who can't read the chart still see this tooth's X-rays beside the 3D scan.
+            <div className="tooth-detail">
+              <h3>Tooth {toothLabel(tooth)}</h3>
+              <XrayPanel
+                key={tooth}
+                patientId={patientId}
+                tooth={tooth}
+                active={active}
+                canMark
+                onShowTooth={(number) => choose(number, 'chart')}
+              />
+            </div>
+          ) : (
             <p className="muted">
-              Choose a tooth on the chart{scan ? ' or click one on the scan' : ''} to see and add
-              notes.
+              {clinical
+                ? `Choose a tooth on the chart${scan ? ' or click one on the scan' : ''} to see and add notes.`
+                : 'Click a tooth on the scan to see its X-rays.'}
             </p>
-          ) : null}
+          )}
           {scan && (
             <ScanPins
               patientId={patientId}
@@ -391,6 +412,7 @@ function ToothDetail({
   onExam,
   onSaved,
   onShowPin,
+  onChoose,
   propose,
 }: {
   patientId: string;
@@ -410,6 +432,7 @@ function ToothDetail({
   onExam: () => void;
   onSaved: (markerId?: string) => void;
   onShowPin: (id: string) => void;
+  onChoose: (tooth: number) => void;
   propose: (source: ChartTreatment) => void;
 }) {
   const [cite, setCite] = useState<ClinicalImage | null>(null);
@@ -548,6 +571,8 @@ function ToothDetail({
         tooth={tooth}
         active={active}
         canMark
+        notes={{ canWrite: active, pinFor }}
+        onShowTooth={onChoose}
         onCite={
           active
             ? (image) => {

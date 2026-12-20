@@ -60,6 +60,8 @@ const finding = z.object({
   resolved: z.boolean(),
   current: z.boolean(),
   imageId: z.uuid().nullish(),
+  imageX: z.number().nullish(),
+  imageY: z.number().nullish(),
 });
 const chart = z.object({
   examined: z.array(z.object({ number: z.number(), examinedAt: z.string() })),
@@ -75,7 +77,7 @@ export type ToothSurface = z.infer<typeof toothSurface>;
 export type FindingValues = Pick<
   Finding,
   'toothNumber' | 'condition' | 'surfaces' | 'note' | 'resolved'
-> & { imageId?: string };
+> & { imageId?: string; imageX?: number; imageY?: number };
 
 export type Chart = z.infer<typeof chart>;
 

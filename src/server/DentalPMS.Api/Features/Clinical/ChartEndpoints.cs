@@ -140,7 +140,9 @@ internal static class ChartEndpoints
             (request.Condition is null && string.IsNullOrWhiteSpace(request.Note)) ||
             !ToothNotation.ValidSurfaces(request.ToothNumber, surfaces) || !FieldValues.Optional(request.Note, 1000) ||
             (surfaces.Length > 0 && ToothNotation.WholeTooth(request.Condition)) ||
-            (request.Resolved && findingId is null))
+            (request.Resolved && findingId is null) ||
+            (request.ImageX is null) != (request.ImageY is null) ||
+            (request.ImageX is double x && (x is < 0 or > 1 || request.ImageY is < 0 or > 1 || request.ImageId is null)))
         {
             return ApiProblem.Invalid(context, "Enter a valid tooth, a note or condition, and applicable surfaces.");
         }
@@ -172,6 +174,14 @@ internal static class ChartEndpoints
             }
         }
 
+        // An amendment keeps the image and spot it was read from unless the request names a new one.
+        if (findingId is Guid source && request.ImageId is null)
+        {
+            var origin = await database.ToothFindings.AsNoTracking().Where(item => item.Id == source)
+                .Select(item => new { item.ImageId, item.ImageX, item.ImageY }).SingleAsync(cancellationToken);
+            request = request with { ImageId = origin.ImageId, ImageX = origin.ImageX, ImageY = origin.ImageY };
+        }
+
         if (request.ImageId is Guid imageId &&
             !await database.ClinicalImages.AnyAsync(image => image.Id == imageId && image.PatientId == id, cancellationToken))
         {
@@ -190,7 +200,9 @@ internal static class ChartEndpoints
             RecordedAt = clock.GetUtcNow(),
             SupersedesId = findingId,
             Resolved = request.Resolved,
-            ImageId = request.ImageId
+            ImageId = request.ImageId,
+            ImageX = request.ImageX,
+            ImageY = request.ImageY
         };
         database.ToothFindings.Add(finding);
         await database.SaveChangesAsync(cancellationToken);
@@ -203,7 +215,8 @@ internal static class ChartEndpoints
     {
         return findings.Select(item => new FindingResponse(item.Id, item.ToothNumber, item.Condition, item.Surfaces, item.Note,
             item.Author.Name, item.RecordedAt, item.SupersedesId, item.Resolved,
-            !item.Resolved && !database.ToothFindings.Any(revision => revision.SupersedesId == item.Id), item.ImageId));
+            !item.Resolved && !database.ToothFindings.Any(revision => revision.SupersedesId == item.Id), item.ImageId, item.ImageX,
+            item.ImageY));
     }
 
     private static IResult Denied(HttpContext context)
@@ -218,7 +231,8 @@ internal static class ChartEndpoints
 
     private sealed record ExaminationRequest(int[]? ToothNumbers);
     private sealed record FindingRequest(int ToothNumber, ToothCondition? Condition, ToothSurface[]? Surfaces, string? Note, bool Resolved,
-        Guid? ImageId = null);
+        Guid? ImageId = null, double? ImageX = null, double? ImageY = null);
     private sealed record FindingResponse(Guid Id, int ToothNumber, ToothCondition? Condition, ToothSurface[] Surfaces,
-        string? Note, string Author, DateTimeOffset RecordedAt, Guid? SupersedesId, bool Resolved, bool Current, Guid? ImageId = null);
+        string? Note, string Author, DateTimeOffset RecordedAt, Guid? SupersedesId, bool Resolved, bool Current, Guid? ImageId = null,
+        double? ImageX = null, double? ImageY = null);
 }

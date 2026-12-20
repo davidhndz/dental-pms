@@ -231,3 +231,10 @@
 - Follow-up lists are computed on request and capped at 50 rows each, with the full count shown. They need View reports.
 - Scans are gzip-compressed at rest only when that saves 10% or more; size and checksum still describe the original file. Browsers that send Accept-Encoding: gzip get the stored bytes as they are, others get them unpacked. Existing scans stay as they were.
 
+## X-rays tied to the chart and 3D scan
+
+- Notes pinned on an X-ray come in two kinds. A tooth note is a chart finding with the image and a spot (0–1 across and down), so it's the same record on the chart, the 3D scan and the film. An image note stays on the X-ray only, for things that aren't about one tooth. Writing tooth notes needs chart access, like any finding.
+- A spot needs both coordinates and an image of the same patient. Amending a note keeps its image and spot.
+- Demo films come from DenPAR, whose sheet lists each film's teeth in FDI numbering. Rows with baby teeth or typos (11 of 1,000) are skipped. For each of ten regions, the film covering most of the region's teeth and fewest missing teeth is picked, deterministically, and never reused for the second patient.
+- The scale of the demo films is set to about 0.035 mm per pixel, typical for a periapical sensor, and marked approximate in the notes.
+

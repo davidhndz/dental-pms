@@ -40,6 +40,8 @@ internal static class ChartMapping
             entity.Property(item => item.SupersedesId).HasColumnName("supersedes_id");
             entity.Property(item => item.Resolved).HasColumnName("resolved");
             entity.Property(item => item.ImageId).HasColumnName("image_id");
+            entity.Property(item => item.ImageX).HasColumnName("image_x");
+            entity.Property(item => item.ImageY).HasColumnName("image_y");
             entity.HasOne<Features.Imaging.ClinicalImage>().WithMany().HasForeignKey(item => item.ImageId)
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(item => new { item.PatientId, item.ToothNumber, item.RecordedAt });

@@ -493,3 +493,11 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 - Scans are stored gzip-compressed when that saves at least 10%, and sent compressed to browsers that accept it.
 - Checks: the full backend suite (176/176), 23/23 browser tests, client typecheck, lint and 41 unit tests.
 
+## X-rays tied to the chart and 3D scan
+
+- Demo X-rays are real: ten DenPAR periapicals each for Owen Takahashi and Jordan Ellison, tagged with the teeth they show (CC BY 4.0, credited in each image's notes and in `scan-library/README.md`).
+- The full-mouth series now shows every film the way dentists mount them: upper periapicals from the patient's right to left, bitewings, then lower periapicals.
+- One tooth note, three places: in the X-ray viewer, Tooth note pins a chart note on the spot you click. It shows on the film, on the chart, and with the tooth on the 3D scan. Added from the chart's tooth panel, it's also pinned on the 3D scan. The viewer lists every chart note on the film's teeth.
+- Tooth buttons on each X-ray open that tooth on the chart and 3D scan. Staff who can't read the chart (hygienists, assistants) see the selected tooth's X-rays beside the 3D scan.
+- Checks: chart, image, note draft, showcase and presentation backend tests (51/51), 24/24 browser tests (a new one adds a tooth note on an X-ray and finds it on the chart), client typecheck, lint and 42 unit tests.
+

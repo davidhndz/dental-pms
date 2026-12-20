@@ -1,3 +1,4 @@
+using DentalPMS.Api.Infrastructure.Persistence;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -83,6 +84,55 @@ public sealed class ClinicalImageTests(PmsTestHost host) : IClassFixture<PmsTest
             new { toothNumber = 19, note = "Radiolucency distal", imageId = image.Id });
         Assert.True(cited.IsSuccessStatusCode, await cited.Content.ReadAsStringAsync());
         Assert.Equal(image.Id, (await cited.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("imageId").GetGuid());
+
+        // A tooth note can be pinned to a spot on the X-ray; the spot needs the image, both coordinates, and stays inside it.
+        using (var noImage = await PmsTestHost.SendVerifiedAsync(provider, HttpMethod.Post, $"/api/v1/patients/{patient}/findings",
+                   new { toothNumber = 19, note = "Spot", imageX = 0.4, imageY = 0.5 }))
+            Assert.Equal(HttpStatusCode.BadRequest, noImage.StatusCode);
+        using (var half = await PmsTestHost.SendVerifiedAsync(provider, HttpMethod.Post, $"/api/v1/patients/{patient}/findings",
+                   new { toothNumber = 19, note = "Spot", imageId = image.Id, imageX = 0.4 }))
+            Assert.Equal(HttpStatusCode.BadRequest, half.StatusCode);
+        using (var outsideImage = await PmsTestHost.SendVerifiedAsync(provider, HttpMethod.Post, $"/api/v1/patients/{patient}/findings",
+                   new { toothNumber = 19, note = "Spot", imageId = image.Id, imageX = 1.2, imageY = 0.5 }))
+            Assert.Equal(HttpStatusCode.BadRequest, outsideImage.StatusCode);
+        using var pinned = await PmsTestHost.SendVerifiedAsync(provider, HttpMethod.Post, $"/api/v1/patients/{patient}/findings",
+            new { toothNumber = 18, condition = "Decay", surfaces = new[] { "Distal" }, note = "Distal shadow", imageId = image.Id, imageX = 0.42, imageY = 0.55 });
+        var note = await pinned.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(0.42, note.GetProperty("imageX").GetDouble());
+
+        // Amending the note's text keeps it on the same image and spot.
+        using var amended = await PmsTestHost.SendVerifiedAsync(provider, HttpMethod.Post, $"/api/v1/findings/{note.GetProperty("id").GetGuid()}/amend",
+            new { toothNumber = 18, condition = "Decay", surfaces = new[] { "Distal" }, note = "Distal shadow, watch" });
+        var revision = await amended.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(amended.IsSuccessStatusCode, revision.ToString());
+        Assert.Equal(image.Id, revision.GetProperty("imageId").GetGuid());
+        Assert.Equal(0.55, revision.GetProperty("imageY").GetDouble());
+    }
+
+    [Fact]
+    public void Denpar_ConvertsFdiNumbers_AndPicksOneRadiographPerRegion()
+    {
+        Assert.Equal([1, 2, 3, 8, 9], DenparLibrary.ToUniversal("18,17,16,11,21")!);
+        Assert.Equal([17, 24, 25, 32], DenparLibrary.ToUniversal("38, 31, 41, 48")!);
+        Assert.Null(DenparLibrary.ToUniversal("43,42,81,71"));
+        Assert.Equal([32], DenparLibrary.ToUniversal("48.0")!);
+
+        var library = new[]
+        {
+            new DenparLibrary.Radiograph(1, "a.jpg", [1, 2, 3], true),
+            new DenparLibrary.Radiograph(2, "b.jpg", [2, 3, 4], true),
+            new DenparLibrary.Radiograph(3, "c.jpg", [19, 20, 21], false),
+            new DenparLibrary.Radiograph(4, "d.jpg", [18, 19], false)
+        };
+        var used = new HashSet<int>();
+        var series = DenparLibrary.PickSeries(library, missing: [1], used);
+        // Upper right molars: both 1 and 2 cover teeth 2 and 3; the one without the missing tooth wins.
+        Assert.Equal([2, 4, 3], series.Select(item => item.Image.Id));
+        Assert.Equal([18, 19], series[1].Teeth);
+        // A second patient gets what's left, and the missing tooth is never tagged.
+        var second = Assert.Single(DenparLibrary.PickSeries(library, [1], used));
+        Assert.Equal(1, second.Image.Id);
+        Assert.Equal([2, 3], second.Teeth);
     }
 
     private static async Task<HttpResponseMessage> UploadAsync(HttpClient client, Guid patient, string name, byte[] content, string query)

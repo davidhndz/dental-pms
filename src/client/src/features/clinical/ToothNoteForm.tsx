@@ -39,11 +39,14 @@ export function ToothNoteForm({
   finding,
   pinFor,
   imageId,
+  imagePoint,
   onDone,
 }: {
   patientId: string;
   /** The X-ray or photo this note was read from, when started from the image viewer. */
   imageId?: string;
+  /** Where on the cited image the note is pinned (0–1 across and down). */
+  imagePoint?: { x: number; y: number };
   tooth: number;
   flags: readonly ToothCondition[];
   finding?: Finding;
@@ -98,6 +101,9 @@ export function ToothNoteForm({
           note: note.trim() || null,
           resolved,
           ...(imageId && !finding ? { imageId } : {}),
+          ...(imageId && imagePoint && !finding
+            ? { imageX: imagePoint.x, imageY: imagePoint.y }
+            : {}),
         },
         finding?.id,
       );
@@ -154,7 +160,11 @@ export function ToothNoteForm({
       <div className="picked-tooth" aria-live="polite">
         <span>{toothName(tooth)}</span>
         {!finding && (
-          <small className="muted">Choose another tooth on the chart or the scan to move it.</small>
+          <small className="muted">
+            {imagePoint
+              ? 'Pick another tooth above to move it.'
+              : 'Choose another tooth on the chart or the scan to move it.'}
+          </small>
         )}
       </div>
       {finding && (

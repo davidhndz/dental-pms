@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import { ApiError } from '../../lib/http';
+import { chartFlagsKey, chartHistory, findingTitle, loadChartFlags } from '../clinical/chart-api';
+import { ToothNoteForm, type NotePin } from '../clinical/ToothNoteForm';
+import { conditionColor } from './scan-math';
 import {
   addAnnotation,
   deleteAnnotation,
@@ -11,7 +14,7 @@ import {
   listImages,
   measureLabel,
   parseTeeth,
-  seriesSlot,
+  seriesRows,
   updateImage,
   uploadImage,
   type ClinicalImage,
@@ -34,6 +37,13 @@ export function teethText(teeth: number[]) {
   return `#${runs.join(', ')}`;
 }
 
+/** Chart notes shared with the X-rays: shown on the film, and added from it when the user can write the chart. */
+export type ToothNotes = {
+  canWrite: boolean;
+  /** Pins a new note on the 3D scan too, when the chart is open beside the X-ray. */
+  pinFor?: (tooth: number) => NotePin | null;
+};
+
 /**
  * The patient's X-rays and photos. The most recent set is laid out as a full-mouth series (bitewings and periapicals
  * in their usual places, panoramic on top); everything else is listed below by date. Opening an image shows the viewer.
@@ -44,10 +54,16 @@ export function XrayPanel({
   canMark,
   tooth,
   onCite,
+  notes,
+  onShowTooth,
 }: {
   patientId: string;
   active: boolean;
   canMark: boolean;
+  /** Chart notes for the teeth on each film, when the user can read the chart. */
+  notes?: ToothNotes;
+  /** Open this tooth on the chart and 3D scan. */
+  onShowTooth?: (tooth: number) => void;
   /** Only images that show this tooth, when set (the chart's selected tooth). */
   tooth?: number;
   /** Start a chart note on this tooth citing the image, when offered. */
@@ -69,19 +85,26 @@ export function XrayPanel({
         canEdit={active}
         onClose={() => setOpen(null)}
         onCite={onCite}
+        notes={notes}
+        onShowTooth={onShowTooth}
       />
     );
 
   const list = images.data ?? [];
-  // The full-mouth series: the latest image in each slot, from images taken within 30 days of the newest X-ray.
+  // The full-mouth series: images taken within 30 days of the newest X-ray, mounted as a dentist would.
   const xrays = list.filter((item) => item.kind !== 'Photo' && item.kind !== 'Other');
   const newest = xrays[0] ? new Date(xrays[0].takenAt).getTime() : 0;
-  const series = new Map<string, ClinicalImage>();
-  for (const image of xrays) {
-    if (newest - new Date(image.takenAt).getTime() > 30 * 86_400_000) continue;
-    const slot = seriesSlot(image);
-    if (!series.has(slot)) series.set(slot, image);
-  }
+  const series = seriesRows(
+    xrays.filter((image) => newest - new Date(image.takenAt).getTime() <= 30 * 86_400_000),
+  );
+  const thumb = (image: ClinicalImage) => (
+    <Thumb
+      key={image.id}
+      image={image}
+      label={teethText(image.teeth)}
+      onOpen={() => setOpen(image.id)}
+    />
+  );
 
   return (
     <section className="xray-panel" aria-label="X-rays and photos">
@@ -117,32 +140,35 @@ export function XrayPanel({
         </div>
       ) : (
         <>
-          {series.size > 0 && (
+          {xrays.length > 0 && (
             <div className="fmx" aria-label="Full-mouth series">
-              {(
-                [
-                  ['pano', 'Panoramic'],
-                  ['pa-upper-right', 'Upper right'],
-                  ['pa-upper-front', 'Upper front'],
-                  ['pa-upper-left', 'Upper left'],
-                  ['bw-right', 'Right bitewing'],
-                  ['bw-left', 'Left bitewing'],
-                  ['pa-lower-right', 'Lower right'],
-                  ['pa-lower-front', 'Lower front'],
-                  ['pa-lower-left', 'Lower left'],
-                ] as const
-              ).map(([slot, label]) => {
-                const image = series.get(slot);
-                return (
-                  <div key={slot} className={`fmx-slot fmx-${slot}`}>
-                    {image ? (
-                      <Thumb image={image} label={label} onOpen={() => setOpen(image.id)} />
-                    ) : (
-                      <div className="fmx-empty">{label}</div>
-                    )}
-                  </div>
-                );
-              })}
+              {series.pano && <div className="fmx-row fmx-pano">{thumb(series.pano)}</div>}
+              <div className="fmx-row" aria-label="Upper teeth">
+                {series.upper.length ? (
+                  series.upper.map(thumb)
+                ) : (
+                  <div className="fmx-empty">Upper periapicals</div>
+                )}
+              </div>
+              <div className="fmx-row fmx-bitewings" aria-label="Bitewings">
+                {series.bwRight ? (
+                  thumb(series.bwRight)
+                ) : (
+                  <div className="fmx-empty">Right bitewing</div>
+                )}
+                {series.bwLeft ? (
+                  thumb(series.bwLeft)
+                ) : (
+                  <div className="fmx-empty">Left bitewing</div>
+                )}
+              </div>
+              <div className="fmx-row" aria-label="Lower teeth">
+                {series.lower.length ? (
+                  series.lower.map(thumb)
+                ) : (
+                  <div className="fmx-empty">Lower periapicals</div>
+                )}
+              </div>
             </div>
           )}
           <h4>All images</h4>
@@ -280,7 +306,7 @@ function UploadForm({ patientId, onDone }: { patientId: string; onDone: () => vo
   );
 }
 
-type Tool = 'look' | 'note' | 'measure';
+type Tool = 'look' | 'note' | 'tooth' | 'measure';
 
 /**
  * Brightness, contrast, invert and zoom change only how the image is shown. Notes and measurements are saved apart
@@ -292,14 +318,37 @@ export function XrayViewer({
   canEdit,
   onClose,
   onCite,
+  notes,
+  onShowTooth,
 }: {
   image: ClinicalImage;
   canMark: boolean;
   canEdit: boolean;
   onClose: () => void;
   onCite?: (image: ClinicalImage) => void;
+  notes?: ToothNotes;
+  onShowTooth?: (tooth: number) => void;
 }) {
   const queryClient = useQueryClient();
+  const [noteTooth, setNoteTooth] = useState<number>();
+  // The same chart notes the chart and 3D scan show, for the teeth on this film.
+  const chart = useQuery({
+    queryKey: ['chart', image.patientId, 'all'],
+    queryFn: ({ signal }) => chartHistory(image.patientId, undefined, signal),
+    enabled: !!notes,
+  });
+  const flags = useQuery({
+    queryKey: chartFlagsKey,
+    queryFn: ({ signal }) => loadChartFlags(signal),
+    enabled: !!notes?.canWrite,
+    staleTime: 5 * 60_000,
+  });
+  const toothNotes = (chart.data?.current ?? []).filter((item) =>
+    image.teeth.includes(item.toothNumber),
+  );
+  const pinnedNotes = toothNotes.filter(
+    (item) => item.imageId === image.id && item.imageX != null && item.imageY != null,
+  );
   const [brightness, setBrightness] = useState(100);
   const [contrast, setContrast] = useState(100);
   const [invert, setInvert] = useState(false);
@@ -344,7 +393,10 @@ export function XrayViewer({
     if (tool === 'look') return;
     const at = point(event);
     if (tool === 'note') setDraft(at);
-    else {
+    else if (tool === 'tooth') {
+      setDraft(at);
+      setNoteTooth(image.teeth.length === 1 ? image.teeth[0] : undefined);
+    } else {
       // Keep receiving the drag even when it leaves the image.
       event.currentTarget.setPointerCapture?.(event.pointerId);
       setStart(at);
@@ -394,6 +446,20 @@ export function XrayViewer({
             Taken {new Date(image.takenAt).toLocaleString()} · added by {image.uploadedBy}
             {image.notes ? ` · ${image.notes}` : ''}
           </small>
+          {onShowTooth && image.teeth.length > 0 && (
+            <div className="tooth-chips" role="group" aria-label="Teeth on this image">
+              {image.teeth.map((tooth) => (
+                <button
+                  key={tooth}
+                  className="tooth-chip"
+                  aria-label={`Show tooth ${tooth} on the chart and 3D scan`}
+                  onClick={() => onShowTooth(tooth)}
+                >
+                  #{tooth}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="inline-actions">
           {onCite && (
@@ -464,7 +530,10 @@ export function XrayViewer({
         </button>
         {canMark && (
           <div className="segmented" role="group" aria-label="Mark tool">
-            {(['look', 'note', 'measure'] as const).map((item) => (
+            {(notes?.canWrite && image.teeth.length
+              ? (['look', 'tooth', 'note', 'measure'] as const)
+              : (['look', 'note', 'measure'] as const)
+            ).map((item) => (
               <button
                 key={item}
                 className={tool === item ? 'active' : ''}
@@ -474,7 +543,13 @@ export function XrayViewer({
                   setDraft(null);
                 }}
               >
-                {item === 'look' ? 'View' : item === 'note' ? 'Add note' : 'Ruler'}
+                {item === 'look'
+                  ? 'View'
+                  : item === 'tooth'
+                    ? 'Tooth note'
+                    : item === 'note'
+                      ? 'Image note'
+                      : 'Ruler'}
               </button>
             ))}
           </div>
@@ -482,9 +557,13 @@ export function XrayViewer({
       </div>
       {tool !== 'look' && !draft && (
         <p className="muted" role="status">
-          {tool === 'note'
-            ? 'Click the image where the note belongs.'
-            : 'Drag across the image to measure.'}
+          {tool === 'tooth'
+            ? notes?.pinFor
+              ? 'Click the tooth on the image. The note is saved to the chart and pinned on the 3D scan too.'
+              : 'Click the tooth on the image. The note is saved to the chart, so it shows with this tooth on the chart and 3D scan.'
+            : tool === 'note'
+              ? 'Click the image where the note belongs. Image notes stay on this X-ray.'
+              : 'Drag across the image to measure.'}
         </p>
       )}
       <div className="xray-stage">
@@ -552,6 +631,20 @@ export function XrayViewer({
               {mark.kind === 'measure' ? measureLabel(mark, size, image.pixelSpacingMm) : index + 1}
             </span>
           ))}
+          {pinnedNotes.map((item) => (
+            <span
+              key={item.id}
+              className="xray-pin tooth"
+              title={`Tooth ${item.toothNumber}: ${findingTitle(item.condition)}${item.note ? ` — ${item.note}` : ''}`}
+              style={{
+                left: `${(item.imageX! * 100).toFixed(2)}%`,
+                top: `${(item.imageY! * 100).toFixed(2)}%`,
+                borderColor: conditionColor(item.condition),
+              }}
+            >
+              #{item.toothNumber}
+            </span>
+          ))}
           {draft && draft.x2 === undefined && (
             <span
               className="xray-pin note draft"
@@ -562,7 +655,41 @@ export function XrayViewer({
           )}
         </div>
       </div>
-      {draft && (
+      {draft && tool === 'tooth' && notes && (
+        <div className="sub-form" aria-label="New tooth note">
+          <div className="tooth-chips" role="group" aria-label="Which tooth">
+            <span className="muted">Tooth</span>
+            {image.teeth.map((tooth) => (
+              <button
+                key={tooth}
+                className={noteTooth === tooth ? 'tooth-chip selected' : 'tooth-chip'}
+                aria-pressed={noteTooth === tooth}
+                onClick={() => setNoteTooth(tooth)}
+              >
+                #{tooth}
+              </button>
+            ))}
+          </div>
+          {noteTooth ? (
+            <ToothNoteForm
+              key={`${noteTooth}-${draft.x}-${draft.y}`}
+              patientId={image.patientId}
+              tooth={noteTooth}
+              flags={flags.data?.flags ?? []}
+              imageId={image.id}
+              imagePoint={{ x: draft.x, y: draft.y }}
+              pinFor={notes.pinFor}
+              onDone={() => {
+                setDraft(null);
+                setNoteTooth(undefined);
+              }}
+            />
+          ) : (
+            <p className="muted">Choose which tooth this note is about.</p>
+          )}
+        </div>
+      )}
+      {draft && tool !== 'tooth' && (
         <form className="inline-form" onSubmit={save}>
           {tool === 'measure' && size.width > 0 && (
             <strong>
@@ -596,6 +723,52 @@ export function XrayViewer({
         <p className="muted">
           Measurements show pixels; set the pixel size in Edit details to show millimetres.
         </p>
+      )}
+      {notes && (
+        <section className="xray-tooth-notes" aria-label="Tooth notes">
+          <h4>Chart notes on these teeth</h4>
+          {chart.isPending ? (
+            <p role="status">Loading chart notes…</p>
+          ) : !toothNotes.length ? (
+            <p className="muted">
+              No chart notes on {teethText(image.teeth)} yet.
+              {notes.canWrite && image.teeth.length
+                ? ' Use Tooth note to add one from this image.'
+                : ''}
+            </p>
+          ) : (
+            <ul className="record-list">
+              {toothNotes.map((item) => (
+                <li key={item.id}>
+                  <div className="section-heading">
+                    <strong>
+                      <span
+                        className="pin-dot"
+                        style={{ background: conditionColor(item.condition) }}
+                      />{' '}
+                      #{item.toothNumber} {findingTitle(item.condition)}
+                      {item.surfaces.length ? ` (${item.surfaces.join(', ')})` : ''}
+                    </strong>
+                    {onShowTooth && (
+                      <button className="text-button" onClick={() => onShowTooth(item.toothNumber)}>
+                        Show on chart
+                      </button>
+                    )}
+                  </div>
+                  {item.note && <p className="record-text">{item.note}</p>}
+                  <p className="record-reference">
+                    {item.author} · {new Date(item.recordedAt).toLocaleDateString()}
+                    {item.imageId === image.id
+                      ? ' · from this X-ray'
+                      : item.imageId
+                        ? ' · from another X-ray'
+                        : ''}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
       {!!shown.length && (
         <ol className="xray-mark-list">

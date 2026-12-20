@@ -19,6 +19,10 @@ public sealed class ToothFinding
 
     /// <summary>The X-ray or photo the finding was read from, when there is one.</summary>
     public Guid? ImageId { get; init; }
+
+    /// <summary>Where on that image the note is pinned, 0–1 across and down. Both or neither, and only with an image.</summary>
+    public double? ImageX { get; init; }
+    public double? ImageY { get; init; }
 }
 
 /// <summary>The conditions a doctor can flag on a tooth. The practice chooses which show as quick flags.</summary>

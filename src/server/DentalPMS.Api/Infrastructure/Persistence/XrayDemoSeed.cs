@@ -18,6 +18,8 @@ internal static class XrayDemoSeed
     public static async Task ApplyAsync(PmsDbContext database, DateTimeOffset now, string? libraryRoot, CancellationToken token)
     {
         var uploader = DemoSeed.DemoId(1, 10);
+        DenparLibrary? denpar = null;
+        var used = new HashSet<int>();
         foreach (var (number, missing) in new[] { (106, new[] { 1, 16, 32 }), (102, new[] { 1, 17 }) })
         {
             var patient = DemoSeed.DemoId(7, number);
@@ -26,8 +28,20 @@ internal static class XrayDemoSeed
                 continue;
 
             var taken = now.AddMonths(-6).AddHours(1);
-            var library = number == 106 ? LibraryImages(libraryRoot) : [];
-            if (library.Count > 0)
+            denpar ??= DenparLibrary.Open(libraryRoot);
+            var library = number == 106 && denpar is null ? LibraryImages(libraryRoot) : [];
+            if (denpar is not null)
+            {
+                // A full-mouth set of real periapicals, each tagged with the teeth the dataset says it shows.
+                foreach (var (radiograph, teeth) in DenparLibrary.PickSeries(denpar.Radiographs, missing, used))
+                {
+                    var bytes = await File.ReadAllBytesAsync(radiograph.Path, token);
+                    if (ClinicalImageEndpoints.Detect(bytes) is null || bytes.Length > ClinicalImageEndpoints.MaxBytes) continue;
+                    Add(database, patient, uploader, ClinicalImageKind.Periapical, teeth, taken, $"denpar-{radiograph.Id}.jpg", bytes,
+                        0.035m, DenparLibrary.Credit + " Scale is approximate.");
+                }
+            }
+            else if (library.Count > 0)
             {
                 foreach (var (path, kind) in library)
                 {

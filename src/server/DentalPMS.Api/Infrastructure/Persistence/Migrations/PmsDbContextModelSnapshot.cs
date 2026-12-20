@@ -1007,6 +1007,14 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("image_id");
 
+                    b.Property<double?>("ImageX")
+                        .HasColumnType("double precision")
+                        .HasColumnName("image_x");
+
+                    b.Property<double?>("ImageY")
+                        .HasColumnType("double precision")
+                        .HasColumnName("image_y");
+
                     b.Property<string>("Note")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")

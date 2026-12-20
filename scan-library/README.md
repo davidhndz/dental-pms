@@ -27,6 +27,23 @@ before showing it outside a private demo, and never commit the scans.
 
 ## X-rays
 
-PNG or JPEG files in `xrays/` (up to 12, 20 MB each) become Owen Takahashi's X-rays instead of the synthetic placeholders.
-A file name containing `pan` makes it a panoramic, `bw` or `bitewing` a bitewing, and `pa` or `periapical` a periapical;
-otherwise the first file is treated as the panoramic. Reset the demo's database for new files to be picked up.
+### DenPAR periapicals (recommended)
+
+Unzip the DenPAR dataset anywhere under this folder, for example `scan-library/X-Ray/` with its `Training`,
+`Validation` and `Testing` folders and the `Characteristics of radiographs included.xlsx` sheet. When the seed finds that
+sheet, Owen Takahashi and Jordan Ellison each get ten real periapicals covering every region of the mouth. Each film is
+tagged with the teeth the sheet lists, converted from FDI numbering to 1–32, without the patient's missing teeth. The
+images come from different people and stand in for one patient's series. DenPAR has no bitewings, so those slots stay
+empty.
+
+DenPAR is published under CC BY 4.0 (https://zenodo.org/records/16645076). Credit: Rasnayaka, S., Leuke Bandara, D.,
+Jayasundara, A. et al. "DenPAR: Annotated Intra-Oral Periapical Radiographs Dataset for Machine Learning." Scientific
+Data 12, 1615 (2025), doi:10.1038/s41597-025-05906-9. Each imported image carries this credit in its notes.
+
+### Your own images
+
+Without DenPAR, PNG or JPEG files in `xrays/` (up to 12, 20 MB each) become Owen Takahashi's X-rays instead of the
+synthetic placeholders. A file name containing `pan` makes it a panoramic, `bw` or `bitewing` a bitewing, and `pa` or
+`periapical` a periapical; otherwise the first file is treated as the panoramic.
+
+Reset the demo's database for new files to be picked up.

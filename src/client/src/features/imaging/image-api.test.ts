@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { measureLabel, parseTeeth, seriesSlot } from './image-api';
+import { measureLabel, parseTeeth, seriesRows, seriesSlot } from './image-api';
 
 describe('X-ray helpers', () => {
   it('reads tooth lists and ranges, rejecting anything outside 1 to 32', () => {
@@ -26,5 +26,25 @@ describe('X-ray helpers', () => {
     expect(seriesSlot({ kind: 'Periapical', teeth: [2, 3] })).toBe('pa-upper-right');
     expect(seriesSlot({ kind: 'Periapical', teeth: [29, 30, 31] })).toBe('pa-lower-right');
     expect(seriesSlot({ kind: 'Periapical', teeth: [24, 25] })).toBe('pa-lower-front');
+  });
+});
+
+describe('full-mouth series rows', () => {
+  it('mounts every periapical from the patient right to left, upper and lower', () => {
+    const pa = (teeth: number[]) => ({ kind: 'Periapical' as const, teeth });
+    const rows = seriesRows([
+      pa([12, 13]),
+      pa([2, 3, 4]),
+      pa([7, 8, 9, 10]),
+      pa([30, 31]),
+      pa([18, 19]),
+      pa([23, 24, 25, 26]),
+      { kind: 'Bitewing' as const, teeth: [12, 13, 14, 15, 18, 19, 20, 21] },
+    ]);
+    expect(rows.upper.map((item) => item.teeth[0])).toEqual([2, 7, 12]);
+    expect(rows.lower.map((item) => item.teeth[0])).toEqual([30, 23, 18]);
+    expect(rows.bwLeft?.kind).toBe('Bitewing');
+    expect(rows.bwRight).toBeUndefined();
+    expect(rows.pano).toBeUndefined();
   });
 });

@@ -245,7 +245,23 @@ function PatientOverview({ patient }: { patient: Patient }) {
           }}
         />
       ) : tab === 'X-rays' && (canSchedule || canChart) ? (
-        <XrayPanel patientId={patient.id} active={patient.active} canMark={canChart} />
+        <XrayPanel
+          patientId={patient.id}
+          active={patient.active}
+          canMark={canChart}
+          notes={clinical ? { canWrite: patient.active } : undefined}
+          onShowTooth={
+            canChart
+              ? (tooth) =>
+                  setParams((current) => {
+                    const updated = new URLSearchParams(current);
+                    updated.set('tab', tabSlugs.Chart);
+                    updated.set('tooth', String(tooth));
+                    return updated;
+                  })
+              : undefined
+          }
+        />
       ) : tab === 'Perio' && canChart ? (
         <PerioPanel
           patientId={patient.id}

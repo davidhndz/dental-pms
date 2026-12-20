@@ -130,7 +130,9 @@ export function MessagesPage() {
         {patientId ? (
           <ThreadPanel key={patientId} patientId={patientId} />
         ) : (
-          <section className="surface muted">Choose a conversation.</section>
+          <section className="surface thread-panel thread-empty">
+            <p className="muted">Choose a conversation to read and reply.</p>
+          </section>
         )}
       </div>
     </main>
@@ -243,49 +245,51 @@ function ThreadPanel({ patientId }: { patientId: string }) {
           <li className="muted">No messages with this patient yet.</li>
         )}
       </ol>
-      {blocked ? (
-        <p className="notice">Texting is off: {blocked}</p>
-      ) : (
-        <form className="composer" onSubmit={submit}>
-          <textarea
-            aria-label="Message"
-            rows={2}
+      <div className="thread-footer">
+        {blocked ? (
+          <p className="notice">Texting is off: {blocked}</p>
+        ) : (
+          <form className="composer" onSubmit={submit}>
+            <textarea
+              aria-label="Message"
+              rows={2}
+              maxLength={640}
+              value={text}
+              placeholder="Write a text…"
+              onChange={(event) => setText(event.target.value)}
+            />
+            <button className="primary-button" disabled={send.isPending || !text.trim()}>
+              Send text
+            </button>
+          </form>
+        )}
+        {(send.error ?? consent.error) && (
+          <p className="error" role="alert">
+            {(send.error ?? consent.error) instanceof ApiError
+              ? (send.error ?? consent.error)?.message
+              : 'Unable to save. Try again.'}
+          </p>
+        )}
+        <form
+          className="composer simulate"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (reply.trim()) simulate.mutate();
+          }}
+        >
+          <input
+            aria-label="Simulated patient reply"
+            value={reply}
             maxLength={640}
-            value={text}
-            placeholder="Write a text…"
-            onChange={(event) => setText(event.target.value)}
+            placeholder="Demo: type the patient's reply (try C, STOP or START)"
+            onChange={(event) => setReply(event.target.value)}
           />
-          <button className="primary-button" disabled={send.isPending || !text.trim()}>
-            Send text
+          <button className="secondary-button" disabled={simulate.isPending || !reply.trim()}>
+            Simulate reply
           </button>
         </form>
-      )}
-      {(send.error ?? consent.error) && (
-        <p className="error" role="alert">
-          {(send.error ?? consent.error) instanceof ApiError
-            ? (send.error ?? consent.error)?.message
-            : 'Unable to save. Try again.'}
-        </p>
-      )}
-      <form
-        className="composer simulate"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (reply.trim()) simulate.mutate();
-        }}
-      >
-        <input
-          aria-label="Simulated patient reply"
-          value={reply}
-          maxLength={640}
-          placeholder="Demo: type the patient's reply (try C, STOP or START)"
-          onChange={(event) => setReply(event.target.value)}
-        />
-        <button className="secondary-button" disabled={simulate.isPending || !reply.trim()}>
-          Simulate reply
-        </button>
-      </form>
-      <p className="muted small">Sender: {data.sender}</p>
+        <p className="muted small">Sender: {data.sender}</p>
+      </div>
     </section>
   );
 }

@@ -94,6 +94,8 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<PatientCoverage> PatientCoverages => Set<PatientCoverage>();
     public DbSet<CasePresentation> CasePresentations => Set<CasePresentation>();
     public DbSet<AgentRun> AgentRuns => Set<AgentRun>();
+    public DbSet<Features.Agents.AgentProposal> AgentProposals => Set<Features.Agents.AgentProposal>();
+    public DbSet<Features.Agents.AgentTrigger> AgentTriggers => Set<Features.Agents.AgentTrigger>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -155,5 +157,6 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         Features.Payments.PaymentMapping.MapPayments(builder);
         Features.Recall.RecallMapping.MapRecall(builder);
         builder.MapPresentations();
+        Features.Agents.AgentMapping.MapAgents(builder);
     }
 }

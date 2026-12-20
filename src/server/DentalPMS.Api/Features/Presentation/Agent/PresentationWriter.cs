@@ -18,7 +18,7 @@ internal sealed class PresentationWriter(
             ? "anthropic (" + (configuration["Agent:Model"] is { Length: > 0 } name ? name : ClaudePresentationWriter.DefaultModel) + ")"
             : "template";
 
-    private static bool Enabled(IConfiguration configuration) =>
+    internal static bool Enabled(IConfiguration configuration) =>
         string.Equals(configuration["Agent:Provider"], "anthropic", StringComparison.OrdinalIgnoreCase) &&
         !string.IsNullOrWhiteSpace(configuration["ANTHROPIC_API_KEY"]);
 

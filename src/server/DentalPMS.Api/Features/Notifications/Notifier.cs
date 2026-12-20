@@ -35,7 +35,7 @@ internal interface INotificationChannel
 /// stops the action that caused it: a failure is logged and the work carries on.
 /// </summary>
 internal sealed class Notifier(PmsDbContext database, TimeProvider clock, IEnumerable<INotificationChannel> channels,
-    ILogger<Notifier> log)
+    ILogger<Notifier> log, Agents.AgentSignal? agents = null)
 {
     public async Task<IReadOnlyList<Guid>> InRolesAsync(CancellationToken token, params string[] roles) =>
         await (from staff in database.Staff.AsNoTracking()
@@ -85,6 +85,8 @@ internal sealed class Notifier(PmsDbContext database, TimeProvider clock, IEnume
 
     public async Task PrintFailedAsync(Guid jobId, string reason, CancellationToken token)
     {
+        // The disruption agent drafts a recovery plan for it.
+        agents?.Wake();
         if (await DescribeAsync(jobId, token) is not { } info) return;
         await PublishAsync(new Notice("PrintFailed", "Print failed",
             $"{info.Appliance} for {info.Patient} failed on {info.Printer}: {reason}", Case(info.ItemId),

@@ -65,6 +65,15 @@ builder.Services.AddScoped<CaseOptionBuilder>();
 builder.Services.AddScoped<PresentationAcceptance>();
 builder.Services.AddScoped<PresentationWriter>();
 builder.Services.AddSingleton<IPresentationModel, ClaudePresentationWriter>();
+builder.Services.AddSingleton<DentalPMS.Api.Features.Agents.AgentSignal>();
+builder.Services.AddSingleton<DentalPMS.Api.Features.Agents.IAgentModel, DentalPMS.Api.Features.Agents.ClaudeAgentModel>();
+builder.Services.AddScoped<DentalPMS.Api.Features.Agents.AgentModelRunner>();
+builder.Services.AddScoped<DentalPMS.Api.Features.Agents.AgentWording>();
+builder.Services.AddScoped<DentalPMS.Api.Features.Agents.MessageIntentReader>();
+builder.Services.AddScoped<DentalPMS.Api.Features.Agents.ProposalExecutor>();
+builder.Services.AddScoped<DentalPMS.Api.Features.Agents.DisruptionAgent>();
+builder.Services.AddScoped<DentalPMS.Api.Features.Agents.MessageAgent>();
+if (builder.Configuration.GetValue<bool>("Agents:Enabled")) builder.Services.AddHostedService<DentalPMS.Api.Features.Agents.AgentWorker>();
 builder.Services.AddSingleton<IScheduleOptimizer, ScheduleOptimizer>();
 builder.Services.AddSingleton(new SimulatorControl
 {
@@ -255,6 +264,7 @@ api.MapCheckoutEndpoints();
 DentalPMS.Api.Features.Audit.AuditEndpoints.MapAuditEndpoints(api);
 DentalPMS.Api.Features.Workday.WorkdayEndpoints.MapWorkdayEndpoints(api);
 DentalPMS.Api.Features.Messaging.MessagingEndpoints.MapMessagingEndpoints(api);
+DentalPMS.Api.Features.Agents.ProposalEndpoints.MapAgentProposals(api);
 DentalPMS.Api.Features.Intake.VisitPageEndpoints.MapVisitPageEndpoints(api);
 DentalPMS.Api.Features.Claims.ClaimEndpoints.MapClaimEndpoints(api);
 DentalPMS.Api.Features.Payments.PaymentEndpoints.MapPaymentEndpoints(api);

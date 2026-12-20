@@ -9,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace DentalPMS.Api.Features.Messaging;
 
 /// <summary>Sends messages within consent, sends visit reminders, and acts on replies (C, STOP, START).</summary>
-internal sealed class MessagingService(PmsDbContext database, IPatientMessageSender sender, Notifier notifier, TimeProvider clock)
+internal sealed class MessagingService(PmsDbContext database, IPatientMessageSender sender, Notifier notifier, TimeProvider clock,
+    Agents.AgentSignal agents)
 {
     private static readonly string[] ConfirmWords = ["C", "CONFIRM", "CONFIRMED", "YES", "Y"];
     private static readonly string[] StopWords = ["STOP", "STOPALL", "UNSUBSCRIBE", "END", "QUIT", "REVOKE", "OPTOUT"];
@@ -108,6 +109,9 @@ internal sealed class MessagingService(PmsDbContext database, IPatientMessageSen
         }
         else
         {
+            // The scheduling agent reads it in the background and may draft a change for staff to approve.
+            database.AgentTriggers.Add(Agents.MessageAgent.Queue(inbound, now));
+            agents.Wake();
             await notifier.PublishAsync(new Notice("PatientMessage", $"Message from {patient.FirstName} {patient.LastName}",
                     body.Length > 140 ? body[..140] + "…" : body, $"/messages?patient={patient.Id}", "A patient sent a message."),
                 await notifier.InRolesAsync(token, StaffRoles.FrontDesk, StaffRoles.OfficeManager), token);

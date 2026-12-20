@@ -152,6 +152,12 @@ internal static class ScanInboxEndpoints
         group.MapPost("/scan-inbox/scanos", ReceiveAsync);
         group.MapPost("/scan-inbox/{id:guid}/file", FileAsync);
         group.MapPost("/scan-inbox/{id:guid}/discard", DiscardAsync);
+        // Demo only: pretend a scanner just sent a scan.
+        api.MapPost("/scan-inbox/simulate", async (HttpContext context, PmsDbContext database, TimeProvider clock, IConfiguration configuration,
+                CancellationToken token) =>
+            await ScanInboxDemo.SimulateAsync(database, clock.GetUtcNow(), configuration["Demo:ScanLibrary"], ApiProblem.ActorId(context), token)
+                is Guid id ? Results.Ok(await ProjectAsync(database, id, token)) : Results.NotFound())
+            .RequireAuthorization("ManagePractice").WithTags("Scan inbox");
     }
 
     /// <summary>The simulated ScanOS push: the raw file in the body, the scanner's details in the query.</summary>

@@ -80,6 +80,7 @@ public static class DemoSeed
             await PerioDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await LabDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await XrayDemoSeed.ApplyAsync(database, clock.GetUtcNow(), configuration["Demo:ScanLibrary"], cancellationToken);
+            await Features.ScanInbox.ScanInboxDemo.SeedAsync(database, clock.GetUtcNow(), configuration["Demo:ScanLibrary"], cancellationToken);
             await RecallDemoSeed.ApplyPatientsAsync(database, clock.GetUtcNow(), cancellationToken);
             await MessagingDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await ClaimsDemoSeed.ApplyAsync(services, cancellationToken);

@@ -6,6 +6,7 @@ import {
   imagingKeys,
   scanBytes,
   scanToothMap,
+  aiToothMap,
   type Vector3Tuple,
 } from './imaging-api';
 import { conditionColor, type ConditionName } from './scan-math';
@@ -41,6 +42,10 @@ export type ScanViewerProps = {
   tints?: ReadonlyMap<number, string>;
   /** Turns the camera to this tooth each time a new object is passed, on a labelled scan. */
   focusTooth?: { tooth: number } | null;
+  /** Which tooth labels to show: the expert's (default) or the AI model's. */
+  teethSource?: 'expert' | 'ai';
+  /** Each tooth in its own colour, for comparing labellings. */
+  colorByTooth?: boolean;
   /** Called once the tooth map is applied, with whether clicks now choose whole teeth. */
   onMapped?: (mapped: boolean) => void;
   marking?: boolean;
@@ -66,6 +71,8 @@ export default function ScanViewer({
   tints = NO_TINTS,
   focusTooth = null,
   onMapped,
+  teethSource = 'expert',
+  colorByTooth = false,
   marking = false,
   focusId = null,
   autoRotate = false,
@@ -99,10 +106,11 @@ export default function ScanViewer({
     gcTime: 5 * 60_000,
   });
 
+  const ai = teethSource === 'ai';
   const teeth = useQuery({
-    queryKey: imagingKeys.teeth(scanId),
-    queryFn: ({ signal }) => scanToothMap(scanId, signal),
-    enabled: hasToothMap,
+    queryKey: ai ? imagingKeys.aiTeeth(scanId) : imagingKeys.teeth(scanId),
+    queryFn: ({ signal }) => (ai ? aiToothMap(scanId, signal) : scanToothMap(scanId, signal)),
+    enabled: ai || hasToothMap,
     staleTime: Infinity,
     gcTime: 5 * 60_000,
   });
@@ -154,8 +162,12 @@ export default function ScanViewer({
     if (triangles === undefined || !scene.current) return;
     const fits = scene.current.setToothMap(teeth.data ?? null);
     setMapped(fits);
-    if (teeth.data || !hasToothMap || teeth.isError) handlers.current.onMapped?.(fits);
-  }, [teeth.data, teeth.isError, hasToothMap, triangles]);
+    if (teeth.data || !(ai || hasToothMap) || teeth.isError) handlers.current.onMapped?.(fits);
+  }, [teeth.data, teeth.isError, hasToothMap, ai, triangles]);
+
+  useEffect(() => {
+    scene.current?.setColorByTooth(colorByTooth);
+  }, [colorByTooth, teeth.data, triangles]);
 
   useEffect(() => {
     if (mapped) scene.current?.highlightTooth(highlightTooth);

@@ -481,7 +481,10 @@ internal static class ProductionShowcaseSeed
                 .SetProperty(item => item.Content, stored)
                 .SetProperty(item => item.Compressed, compressed)
                 .SetProperty(item => item.Format, scan.Format)
-                .SetProperty(item => item.FileName, $"{name}-{scan.Arch}.{scan.Format}")
+                // Demo branch: the Teeth3DS id in the name lets the segmentation service say whether the model saw it.
+                .SetProperty(item => item.FileName, scan.Source is null
+                    ? $"{name}-{scan.Arch}.{scan.Format}"
+                    : $"{name}-teeth3ds-{scan.Source}-{scan.Arch}.{scan.Format}")
                 .SetProperty(item => item.Arch, scan.Arch)
                 .SetProperty(item => item.ToothMap, scan.ToothMap)
                 .SetProperty(item => item.SizeBytes, scan.Content.LongLength)

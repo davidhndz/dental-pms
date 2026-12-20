@@ -31,6 +31,7 @@ import { Odontogram, type ToothState } from './Odontogram';
 import { marksFor } from './tooth-drawing';
 import { ToothNoteForm, type NotePin } from './ToothNoteForm';
 import { XrayPanel } from '../imaging/XrayPanel';
+import SegmentationPanel, { type LabelView } from '../imaging/SegmentationPanel';
 import type { ClinicalImage } from '../imaging/image-api';
 
 const ScanViewer = lazy(() => import('../imaging/ScanViewer'));
@@ -76,6 +77,8 @@ export function ChartWorkspace({
   const [focus, setFocus] = useState<string | null>(null);
   const [mapped, setMapped] = useState(false);
   const [preparing, setPreparing] = useState(false);
+  // Demo branch: which tooth labels the scan shows while comparing the AI model with the expert.
+  const [labelView, setLabelView] = useState<LabelView>(null);
   const viewer = useRef<ScanViewerHandle>(null);
 
   const chart = useQuery({
@@ -193,6 +196,7 @@ export function ChartWorkspace({
               value={scan?.id}
               onChange={(event) => {
                 setChosen(event.target.value);
+                setLabelView(null);
                 setLastPick(undefined);
                 setFocus(null);
               }}
@@ -242,6 +246,8 @@ export function ChartWorkspace({
                 sizeBytes={scan.sizeBytes}
                 markers={viewerMarkers}
                 hasToothMap={!!scan.hasToothMap}
+                teethSource={labelView === 'ai' ? 'ai' : 'expert'}
+                colorByTooth={labelView !== null}
                 highlightTooth={tooth ?? null}
                 tints={tints}
                 focusTooth={flyTo ?? null}
@@ -268,6 +274,7 @@ export function ChartWorkspace({
                 </button>
               )}
             </div>
+            <SegmentationPanel key={scan.id} scan={scan} view={labelView} onView={setLabelView} />
           </div>
         )}
         <aside className="chart-side" aria-label="Selected tooth">

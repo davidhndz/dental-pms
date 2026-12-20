@@ -44,7 +44,11 @@ internal sealed class ShowcaseScanLibrary
         var path = files[index % files.Length];
         var content = File.ReadAllBytes(path);
         var format = ScanFormat.Detect(path, content);
-        return format is null ? null : new LibraryScan(content, format, arch, format == "obj" ? ToothMap(path, content) : null);
+        if (format is null) return null;
+        var map = format == "obj" ? ToothMap(path, content) : null;
+        // A labelled scan is a Teeth3DS case: keep its id (the file name before _upper/_lower) so it can be traced.
+        var source = map is null ? null : Path.GetFileNameWithoutExtension(path).Split('_')[0];
+        return new LibraryScan(content, format, arch, map, source);
     }
 
     /// <summary>
@@ -124,4 +128,4 @@ internal sealed class ShowcaseScanLibrary
     }
 }
 
-internal sealed record LibraryScan(byte[] Content, string Format, string Arch, byte[]? ToothMap);
+internal sealed record LibraryScan(byte[] Content, string Format, string Arch, byte[]? ToothMap, string? Source = null);

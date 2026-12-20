@@ -14,6 +14,7 @@ measured):
 """
 import io
 import os
+import re
 import threading
 import time
 
@@ -131,6 +132,10 @@ def held_out(name, arch):
     stem = os.path.splitext(os.path.basename(name or ""))[0].lower()
     if not stem:
         return None
+    # The PMS demo names Teeth3DS scans "<patient>-teeth3ds-<id>-<arch>".
+    tagged = re.search(r"teeth3ds-([a-z0-9]+)", stem)
+    if tagged:
+        stem = tagged.group(1)
     key = stem if stem.endswith(("_upper", "_lower")) else f"{stem}_{arch}"
     if key in TEST_IDS:
         return True

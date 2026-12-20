@@ -32,7 +32,9 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 
 ## S40 pre-filled notes (branch `sprint/s40-note-drafts`): done
 
-- Next: S41 outside labs, reports and close the day
+## S41 outside labs, reports and close the day (branch `sprint/s41-labs-close`): done
+
+- Next: S42, the first Phase 3 sprint (SprintRay workflow)
 
 ## Phase 2: finishing the core PMS
 

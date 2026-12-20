@@ -1,3 +1,4 @@
+using DentalPMS.Api.Features.Appliances;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -43,13 +44,13 @@ public sealed class ShowcaseScanLibraryTests(PmsTestHost host) : IClassFixture<P
         // The sixth showcase case is the failed crown on tooth 19, a lower tooth.
         var crown = scans.Single(item => item.Id == DemoSeed.DemoId(42, 6));
         Assert.Equal("lower", crown.Arch);
-        Assert.Contains(lowers, path => File.ReadAllBytes(path).SequenceEqual(crown.Content));
+        Assert.Contains(lowers, path => File.ReadAllBytes(path).SequenceEqual(ScanStorage.Unpack(crown.Content, crown.Compressed)));
         Assert.EndsWith("-lower.stl", crown.FileName);
-        Assert.Equal(crown.Content.LongLength, crown.SizeBytes);
+        Assert.Equal(ScanStorage.Unpack(crown.Content, crown.Compressed).LongLength, crown.SizeBytes);
 
         var uppers = scans.Where(item => item.Arch == "upper").ToList();
         Assert.NotEmpty(uppers);
-        Assert.All(uppers, item => Assert.Equal(File.ReadAllBytes(upper), item.Content));
+        Assert.All(uppers, item => Assert.Equal(File.ReadAllBytes(upper), ScanStorage.Unpack(item.Content, item.Compressed)));
         Assert.All(uppers, item => Assert.Equal([3, 3, 0], item.ToothMap!));
         Assert.Null(crown.ToothMap);
 

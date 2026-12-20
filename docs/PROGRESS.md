@@ -484,3 +484,12 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
 
 - Fill from visit on the visit note: a template plus what the visit recorded, ready to edit and sign. Note templates in Settings, one seeded per demo appointment type.
 - Checks: note draft and visit note tests, the full backend suite, 22/22 browser tests on a fresh demo (the visit note test now uses Fill from visit), client typecheck, lint and 39 unit tests.
+
+## S41 outside labs, reports and close the day
+
+- Outside labs (Settings → Outside labs) and lab cases (Production → Outside labs): to send, at the lab, back, delivered, with the due date from each lab's turnaround in working days. Cases that are overdue, not sent, or due back too close to the fitting are flagged, and also appear on the production board's data. Choosing the outside lab in a case presentation creates the lab case.
+- Close the day (Billing → Close the day): the day's production, collections by method, adjustments and visits seen, then only what needs someone: visits not checked out or never marked, unsigned or missing notes, claims not sent; and for tomorrow, unconfirmed visits, declined cards and lab work at risk. Closing with open items needs a note, and each day closes once.
+- Follow-up lists (Billing → Reports): accepted treatment not booked, patient balances over 90 days, claims unanswered for 30 days, no-shows not rebooked, unsigned notes and lab cases at risk. Each number opens the patients behind it with a button for the next step.
+- Scans are stored gzip-compressed when that saves at least 10%, and sent compressed to browsers that accept it.
+- Checks: the full backend suite (176/176), 23/23 browser tests, client typecheck, lint and 41 unit tests.
+

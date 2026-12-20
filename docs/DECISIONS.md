@@ -221,3 +221,13 @@
 ## Unreadable request bodies
 
 - A body that can't be read (broken JSON, an unknown choice such as a surface name the API doesn't know) now returns 400 VALIDATION_ERROR with "The request couldn't be read." instead of a 500, and it's no longer written to the error log as a server failure. Every other exception is still a 500.
+
+## S41 outside labs, close the day, follow-up lists, scan compression
+
+- A lab case moves To send → Sent → Received → Delivered, or Cancelled before delivery; any other step is a 409. The due date is the lab's turnaround in working days at 9 AM practice time, counted from creation and reset when the case is actually sent. The lab can only change before it's sent.
+- Risk is worked out when read, never stored: overdue from the lab; due back less than a day before the fitting; or not sent two days after it was accepted. Received work has no risk.
+- Close the day shows exceptions only. Items about the day itself block a quiet close (open visits, visits never marked, treated visits without a signed note, draft claims); tomorrow's items (unconfirmed visits, declined cards, lab risk) don't. Closing anyway needs a note, and the totals and open count are saved with who closed it. One close per day, enforced by a unique index.
+- Day boundaries are the practice's local midnight. A payment reversal counts against the method of the payment it reverses.
+- Follow-up lists are computed on request and capped at 50 rows each, with the full count shown. They need View reports.
+- Scans are gzip-compressed at rest only when that saves 10% or more; size and checksum still describe the original file. Browsers that send Accept-Encoding: gzip get the stored bytes as they are, others get them unpacked. Existing scans stay as they were.
+

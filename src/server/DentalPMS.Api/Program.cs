@@ -233,6 +233,7 @@ api.MapPerioEndpoints();
 DentalPMS.Api.Features.Imaging.ClinicalImageEndpoints.MapClinicalImages(api);
 DentalPMS.Api.Features.Clinical.NoteDraftEndpoints.MapNoteDrafts(api);
 DentalPMS.Api.Features.Labs.LabCaseEndpoints.MapLabCases(api);
+DentalPMS.Api.Features.Reports.DailyOperationsEndpoints.MapDailyOperations(api);
 api.MapTreatmentEndpoints();
 api.MapProcedureCompletion();
 api.MapLedgerEndpoints();

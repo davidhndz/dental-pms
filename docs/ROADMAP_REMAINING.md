@@ -40,7 +40,9 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 
 ## S43 design orders (branch `sprint/s43-design-orders`): done
 
-- Next: S44 the new tooth chart. The old S44–S46 are dropped.
+## S44 tooth chart redesign (branch `sprint/s44-tooth-chart`): done
+
+- The planned roadmap is complete. What's left is the list of items waiting for approval below. The old S44–S46 are dropped.
 
 ## Phase 2: finishing the core PMS
 
@@ -57,7 +59,7 @@ Plan: `/Users/davidhernandez/.claude/plans/swirling-swimming-valiant-of-6ff06838
 | --- | --- | --- |
 | **S42 Scan inbox** | Incoming scans from a simulated ScanOS feed. The system suggests the patient and appointment, and a person confirms any doubtful or duplicate match. | None |
 | **S43 Design orders** | Ordering a design from a treatment item, through AI Studio, SprintRay AI or Signature Design. Revisions and approvals stay on the case, so a changed design needs a new approval. | Showing the designed crown on the patient's scan |
-| **S44 Tooth chart redesign** | A chart that looks like the ones in dental offices: each tooth drawn with its crown and roots, shown from the cheek side and from the biting surface, with fillings, crowns, missing teeth, implants and root canals drawn on the tooth itself. | None |
+| ~~**S44 Tooth chart redesign**~~ (done) | A chart that looks like the ones in dental offices: each tooth drawn with its crown and roots, shown from the cheek side and from the biting surface, with fillings, crowns, missing teeth, implants and root canals drawn on the tooth itself. | None |
 
 Dropped on 2026-12-19, by choice: material traceability (resin lots already exist), Smile Protection and remakes, LabConnect and Print & Ship (S41 covers outside labs).
 

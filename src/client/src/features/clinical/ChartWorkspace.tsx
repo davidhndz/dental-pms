@@ -28,6 +28,7 @@ import {
   type ToothSurface,
 } from './chart-api';
 import { Odontogram, type ToothState } from './Odontogram';
+import { marksFor } from './tooth-drawing';
 import { ToothNoteForm, type NotePin } from './ToothNoteForm';
 import { XrayPanel } from '../imaging/XrayPanel';
 import type { ClinicalImage } from '../imaging/image-api';
@@ -390,6 +391,7 @@ function toothStates(chart: Chart): ToothState[] {
       completed: treatments
         .filter((item) => item.status === 'Completed')
         .map((item) => item.procedureName),
+      marks: marksFor(number, chart),
     };
   });
 }

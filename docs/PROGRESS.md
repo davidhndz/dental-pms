@@ -526,3 +526,23 @@ Hosted CI and tablet layouts remain unverified. The two S07 availability-finder 
   - backend: production, printer, showcase, demo and planner tests, 48 of 48, including a new design order test;
   - client: typecheck, lint and 42 unit tests;
   - browser: the full suite on a fresh demo, 26 of 26, including the new `design-orders.spec.ts`.
+
+## S44 Tooth chart redesign
+
+- **Drawn teeth:** every tooth is drawn from the cheek side with its crown and roots. Upper molars have three roots, lower molars two, and upper first premolars two. Canines have a long root and primary teeth shorter ones. Upper teeth point their roots up and lower teeth down, with the five-surface diagram of the biting surface between the arches. Mesial always faces the middle of the chart.
+- **What's drawn on the tooth:**
+  - fillings and decay on their surfaces, in both views;
+  - crowns covering the crown;
+  - root canals as lines down each root;
+  - implants as a threaded post with a crown;
+  - missing teeth faded and crossed out, and planned extractions crossed in red;
+  - fractures as a zigzag, and wear as a line across the cusps;
+  - watch and note markers.
+- **Colours:** orange for problems, blue for existing work (including completed procedures), and red hatching for planned treatment. Planned work is drawn from its CDT code, or its name as a fallback. Decay stays visible on top of a planned crown. A legend sits under the chart.
+- **Unchanged:** tooth buttons, their accessible names, selection, the side panel and the dentition switch work as before.
+- **Demo:** Owen Takahashi and Jordan Ellison have a fully charted mouth that matches their scans and X-rays (`ChartDemoSeed.cs`).
+- **Checks:**
+  - backend: chart, clinical, demo, showcase and note-draft tests, 47 of 47;
+  - client: typecheck, lint and 46 unit tests, including the new `tooth-drawing.test.ts`;
+  - browser: the chart, X-ray, perio and presentation tests, 5 of 5;
+  - checked by eye on the demo.

@@ -4999,3 +4999,60 @@ kbd {
 .design-history li {
   margin-bottom: 6px;
 }
+
+/* Drawn tooth chart */
+.tooth-arch.drawn {
+  min-width: 44rem;
+  gap: 0;
+  margin-bottom: 0;
+}
+.tooth-arch.drawn + .tooth-arch.drawn {
+  border-top: 1px dashed #c9d6cf;
+  padding-top: 0.3rem;
+  margin-top: 0.2rem;
+}
+.tooth-control.drawn {
+  padding: 2px 0;
+  min-width: 2.6rem;
+  background: none;
+  gap: 2px;
+}
+.tooth-control.drawn:hover {
+  background: #f1f6f3;
+}
+.tooth-control.drawn span {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #33463f;
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.78rem;
+  color: #55665f;
+}
+.chart-legend i {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-right: 0.3rem;
+  vertical-align: -0.12rem;
+  border-radius: 2px;
+}
+.chart-legend i.hatch {
+  background: repeating-linear-gradient(45deg, #fde3e3 0 2px, #d32f2f 2px 4px);
+}
+.chart-legend i.note-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: #2f574e;
+}
+.chart-legend i.faded {
+  background: #eef1ef;
+  border: 1px solid #55665f;
+}

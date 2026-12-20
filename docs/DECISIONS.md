@@ -253,3 +253,9 @@
 - **Cases from before revisions existed** get a revision 1 that matches their state, the first time they're read.
 - **Service turnarounds and fees are illustrative.** They're not SprintRay prices, and they're labelled as simulated.
 - **Showing the designed crown on the patient's scan** still needs approval, and isn't built.
+
+## S44 Tooth chart redesign
+
+- **Shapes are code, not image files.** The tooth shapes are hand-drawn SVG paths (`tooth-drawing.ts`). There are no image assets, so they scale cleanly, carry no licence question, and the logic that decides what to draw can be unit tested.
+- **Colours follow common charting practice.** Red is planned and blue is existing. Orange is used for problems such as decay, so they don't look like planned work.
+- **The chart's treatment list now includes each procedure's code and surfaces.** That lets a planned filling be drawn on the right surfaces.

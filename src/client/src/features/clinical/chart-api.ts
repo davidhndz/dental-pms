@@ -68,7 +68,14 @@ const chart = z.object({
   current: z.array(finding),
   history: z.array(finding),
   treatments: z.array(
-    z.object({ id: z.uuid(), number: z.number(), status: z.string(), procedureName: z.string() }),
+    z.object({
+      id: z.uuid(),
+      number: z.number(),
+      status: z.string(),
+      procedureName: z.string(),
+      procedureCode: z.string().default(''),
+      surfaces: z.array(toothSurface).default([]),
+    }),
   ),
 });
 

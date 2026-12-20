@@ -51,11 +51,11 @@ internal static class ChartEndpoints
                 item.ToothNumber != null && (item.Status == TreatmentStatus.Proposed ||
                     item.Status == TreatmentStatus.Accepted || item.Status == TreatmentStatus.Scheduled))
             .OrderBy(item => item.CreatedAt)
-            .Select(item => new { item.Id, number = item.ToothNumber, item.Status, item.ProcedureName })
+            .Select(item => new { item.Id, number = item.ToothNumber, item.Status, item.ProcedureName, item.ProcedureCode, item.Surfaces })
             .ToListAsync(cancellationToken);
         var completed = await database.CompletedProcedures.AsNoTracking().Where(item => item.PatientId == id && item.ToothNumber != null)
             .OrderBy(item => item.CompletedAt)
-            .Select(item => new { item.Id, number = item.ToothNumber, Status = TreatmentStatus.Completed, item.ProcedureName })
+            .Select(item => new { item.Id, number = item.ToothNumber, Status = TreatmentStatus.Completed, item.ProcedureName, item.ProcedureCode, item.Surfaces })
             .ToListAsync(cancellationToken);
         return Results.Ok(new { examined, current, history, treatments = planned.Concat(completed) });
     }

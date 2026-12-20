@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import type { StaffSession } from '../auth/staff-session';
 import { reprintJob } from '../orders/order-api';
+import { ProposalList } from '../agents/ProposalCard';
 import { CaseDrawer } from './CaseDrawer';
 import { CaseKanban } from './CaseKanban';
 import { CaseList, matches, sectionOf, type CaseFilter } from './CaseList';
@@ -145,6 +146,7 @@ export function ProductionBoard({
 
   return (
     <div className={`production-board${selected ? ' has-drawer' : ''}`}>
+      <ProposalList kind="ProductionRecovery" showPatient />
       <div className="board-toolbar">
         <div className="board-chips" role="group" aria-label="Filter appliances">
           {chips.map((chip) => (

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent } from 'react';
+import { ProposalList } from '../agents/ProposalCard';
+import { agentKeys, getOpenProposals } from '../agents/agent-api';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../../lib/http';
 import {
@@ -27,6 +29,12 @@ export function MessagesPage() {
   const patientId = params.get('patient');
   const [view, setView] = useState<'threads' | 'unconfirmed'>('threads');
   const queryClient = useQueryClient();
+  const suggestions = useQuery({
+    queryKey: agentKeys.list('ScheduleChange'),
+    queryFn: ({ signal }) => getOpenProposals('ScheduleChange', undefined, signal),
+    refetchInterval: 10_000,
+  });
+  const suggested = new Set(suggestions.data?.map((item) => item.patientId));
   const inbox = useQuery({
     queryKey: ['inbox'],
     queryFn: ({ signal }) => getInbox(signal),
@@ -84,7 +92,12 @@ export function MessagesPage() {
                     className={`thread-row${row.patientId === patientId ? ' selected' : ''}${row.unread ? ' unread' : ''}`}
                     onClick={() => setParams({ patient: row.patientId })}
                   >
-                    <strong>{row.patientName}</strong>
+                    <strong>
+                      {row.patientName}
+                      {suggested.has(row.patientId) && (
+                        <span className="suggestion-tag">Suggestion</span>
+                      )}
+                    </strong>
                     {row.unread > 0 && <span className="unread-count">{row.unread}</span>}
                     <span className="thread-preview">
                       {row.lastDirection === 'Outbound' ? 'You: ' : ''}
@@ -154,6 +167,13 @@ function ThreadPanel({ patientId }: { patientId: string }) {
       queryClient.invalidateQueries({ queryKey: ['inbox'] }),
     ]);
   const unread = thread.data?.messages.some((item) => item.unread);
+  // Open on the latest message, like any chat, so a new text and its suggestion are in view.
+  const bubbles = useRef<HTMLOListElement>(null);
+  const count = thread.data?.messages.length ?? 0;
+  useEffect(() => {
+    const list = bubbles.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [count]);
   useEffect(() => {
     if (unread)
       void markRead(patientId).then(() => queryClient.invalidateQueries({ queryKey: ['inbox'] }));
@@ -229,7 +249,7 @@ function ThreadPanel({ patientId }: { patientId: string }) {
           </label>
         </div>
       </div>
-      <ol className="bubbles">
+      <ol className="bubbles" ref={bubbles}>
         {data.messages.map((item) => (
           <li key={item.id} className={`bubble ${item.direction === 'Inbound' ? 'in' : 'out'}`}>
             <p>{item.body}</p>
@@ -244,6 +264,10 @@ function ThreadPanel({ patientId }: { patientId: string }) {
         {data.messages.length === 0 && (
           <li className="muted">No messages with this patient yet.</li>
         )}
+        {/* A change the agent drafted from the patient's text sits right after it in the conversation. */}
+        <li className="thread-suggestion">
+          <ProposalList kind="ScheduleChange" patientId={patientId} />
+        </li>
       </ol>
       <div className="thread-footer">
         {blocked ? (

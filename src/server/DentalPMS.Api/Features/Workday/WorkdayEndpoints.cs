@@ -208,7 +208,13 @@ internal static class WorkdayEndpoints
             .Where(job => job.Status == PrintJobStatus.Failed && !database.PrintJobs.Any(other =>
                 other.FabricationRequirementId == job.FabricationRequirementId && other.AttemptNumber > job.AttemptNumber))
             .CountAsync(token);
-        if (failed > 0)
+        var agentNow = clock.GetUtcNow();
+        var recovery = await database.AgentProposals.AsNoTracking().CountAsync(item => item.Kind == Agents.ProposalKind.ProductionRecovery &&
+            item.Status == Agents.ProposalStatus.Open && item.ExpiresAt > agentNow, token);
+        if (recovery > 0)
+            tasks.Add(new("suggestion", recovery == 1 ? "A recovery plan for a failed print is ready" : $"{recovery} recovery plans are ready",
+                "Review the suggested reprint and fitting, then apply it", "/production", 0));
+        else if (failed > 0)
             tasks.Add(new("print", failed == 1 ? "A print failed" : $"{failed} prints failed",
                 "Reprint or reschedule before the patient's visit", "/production", 0));
 
@@ -221,6 +227,12 @@ internal static class WorkdayEndpoints
                     visit.Status == AppointmentStatus.Scheduled), token);
             if (overdue > 0)
                 tasks.Add(new("recall", $"{overdue} patients are overdue for recall", "None of them has a visit booked", "/recall", 3));
+            var changes = await database.AgentProposals.AsNoTracking().Where(item => item.Kind == Agents.ProposalKind.ScheduleChange &&
+                item.Status == Agents.ProposalStatus.Open && item.ExpiresAt > agentNow).Select(item => item.PatientId).ToListAsync(token);
+            if (changes.Count > 0)
+                tasks.Add(new("suggestion", changes.Count == 1 ? "A schedule change from a patient's text is ready" :
+                    $"{changes.Count} schedule changes from patients' texts are ready", "Check the suggested time and apply it with one click",
+                    changes.Count == 1 ? $"/messages?patient={changes[0]}" : "/messages", 1));
             var unread = await database.PatientMessages.AsNoTracking().Where(item =>
                     item.Direction == Messaging.MessageDirection.Inbound && item.ReadAt == null)
                 .Select(item => item.PatientId).Distinct().CountAsync(token);

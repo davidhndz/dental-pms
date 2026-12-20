@@ -3565,6 +3565,11 @@ td {
   border-left-color: #d68910;
 }
 
+.task-suggestion a {
+  border-left-color: #6d4fc2;
+  background: #f6f3fd;
+}
+
 .task a span {
   font-size: 0.88rem;
   color: #5b6573;
@@ -5412,4 +5417,155 @@ kbd {
   background: #f4f1e6;
   border: 1px solid #c9c2ad;
   opacity: 0.6;
+}
+
+/* Agent suggestions: a plan staff approve with one click. */
+.proposal-list {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.proposal-result {
+  margin: 0;
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.5rem;
+  background: #f5f7fa;
+}
+
+.proposal-result.good {
+  background: #e5f1eb;
+}
+
+.proposal-card {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem 1.25rem;
+  border-left: 4px solid #6d4fc2;
+}
+
+.proposal-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.proposal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.proposal-tag,
+.suggestion-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #efe9fb;
+  color: #4b3294;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.suggestion-tag {
+  margin-left: 0.4rem;
+  vertical-align: middle;
+}
+
+.proposal-quote {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  border-left: 3px solid #cfd8d3;
+  color: #3d4a44;
+  font-style: italic;
+}
+
+.proposal-reason {
+  margin: 0;
+}
+
+.proposal-options {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.proposal-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: start;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #dfe6e2;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.proposal-option.chosen {
+  border-color: #174b41;
+  background: #f3f8f5;
+}
+
+.proposal-option input {
+  margin-top: 0.25rem;
+}
+
+.proposal-chip {
+  margin-left: 0.4rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: #e5f1eb;
+  color: #1f5a41;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.proposal-steps {
+  display: block;
+  margin-top: 0.15rem;
+  color: #5b6573;
+  font-size: 0.85rem;
+}
+
+.proposal-reply {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+
+.proposal-reply textarea {
+  font-weight: 400;
+  resize: vertical;
+}
+
+.proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.proposal-actions .primary-button,
+.proposal-actions .secondary-button {
+  min-height: 2.4rem;
+  min-width: 7rem;
+  justify-content: center;
+}
+
+.thread-suggestion {
+  list-style: none;
+}
+
+.thread-suggestion .proposal-list {
+  margin: 0.25rem 0 0;
+}
+
+.thread-suggestion .proposal-card {
+  background: #fff;
 }

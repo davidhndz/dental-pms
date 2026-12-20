@@ -105,6 +105,18 @@ internal sealed class ProposalExecutor(
         applied.Status = ProposalStatus.Applied;
         applied.Outcome = Trim(string.Join(" ", done.Append(sent ?? "")).Trim());
         applied.MarkChanged(actor, clock.GetUtcNow());
+
+        // Other suggestions for this patient that read a record this one just changed can no longer be applied.
+        var others = await database.AgentProposals.Where(item => item.PatientId == applied.PatientId && item.Id != id &&
+            item.Status == ProposalStatus.Open).ToListAsync(token);
+        foreach (var other in others)
+        {
+            if (await ChangedAsync(other, token) is null) continue;
+            other.Status = ProposalStatus.Stale;
+            other.Outcome = "Another suggestion for this patient changed the same visit or print.";
+            other.MarkChanged(actor, clock.GetUtcNow());
+        }
+
         await database.SaveChangesAsync(token);
         return Results.Ok(await ProposalQueries.FindAsync(database, id, clock.GetUtcNow(), token));
     }

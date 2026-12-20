@@ -189,6 +189,8 @@ internal sealed class MessageAgent(
 
         if (print.Name is not null && print.ReadyAt is DateTimeOffset readyAt)
             reason += $" The {print.Name} is ready {When(readyAt)}, so no earlier time is offered.";
+        else if (print.Name is not null && print.Failed)
+            reason += $" The {print.Name} print failed; check its recovery plan on Production before confirming.";
         else if (print.Name is not null && print.NotStarted)
             reason += $" The {print.Name} has no print time yet; check Production before confirming.";
 
@@ -213,7 +215,7 @@ internal sealed class MessageAgent(
             BasisJson = JsonSerializer.Serialize(basis, ProposalExecutor.Json),
             WrittenBy = writer,
             AgentRunId = words.RunId ?? readRun,
-            ExpiresAt = now.AddHours(Math.Clamp(configuration.GetValue<int?>("Agents:ProposalHours") ?? 2, 1, 48))
+            ExpiresAt = now.AddHours(Math.Clamp(configuration.GetValue<int?>("Agents:ProposalHours") ?? 24, 1, 72))
         };
         proposal.Initialize(null, now);
         database.AgentProposals.Add(proposal);
@@ -224,7 +226,7 @@ internal sealed class MessageAgent(
     private sealed record Visit(Guid Id, Guid Version, Guid PatientId, Guid ProviderId, Guid TypeId, DateTimeOffset Start, DateTimeOffset End,
         string Provider, string Type);
 
-    private sealed record PrintState(string? Name, DateTimeOffset? ReadyAt, bool NotStarted);
+    private sealed record PrintState(string? Name, DateTimeOffset? ReadyAt, bool NotStarted, bool Failed = false);
 
     /// <summary>The appliance being made for this visit, if any, and when it will be ready.</summary>
     private async Task<PrintState> PrintAsync(Guid visitId, CancellationToken token)
@@ -241,7 +243,7 @@ internal sealed class MessageAgent(
             ? char.ToLowerInvariant(job.ProcedureName[0]) + job.ProcedureName[1..] : job.ProcedureName;
         if (job.Status == PrintJobStatus.Ready) return new(name, null, false);
         var notStarted = job.Status is PrintJobStatus.Queued or PrintJobStatus.Scheduled or PrintJobStatus.Failed;
-        return new(name, job.Status == PrintJobStatus.Failed ? null : job.PredictedReadyAt, notStarted);
+        return new(name, job.Status == PrintJobStatus.Failed ? null : job.PredictedReadyAt, notStarted, job.Status == PrintJobStatus.Failed);
     }
 
     private static DateTimeOffset Later(DateTimeOffset a, DateTimeOffset b) => a > b ? a : b;

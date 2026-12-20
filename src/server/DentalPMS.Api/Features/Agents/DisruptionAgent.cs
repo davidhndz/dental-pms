@@ -28,7 +28,8 @@ internal sealed class DisruptionAgent(
     public async Task<int> RunAsync(CancellationToken token)
     {
         var now = clock.GetUtcNow();
-        var since = now.AddDays(-2);
+        // A week back: a print that failed days ago still needs a plan while its fitting is ahead.
+        var since = now.AddDays(-7);
         var failed = await (from job in database.PrintJobs
                             where job.Status == PrintJobStatus.Failed && job.UpdatedAt >= since
                             where !database.PrintJobs.Any(later => later.FabricationRequirementId == job.FabricationRequirementId &&
@@ -191,7 +192,7 @@ internal sealed class DisruptionAgent(
             BasisJson = JsonSerializer.Serialize(basis, ProposalExecutor.Json),
             WrittenBy = words.WrittenBy,
             AgentRunId = words.RunId,
-            ExpiresAt = now.AddHours(Math.Clamp(configuration.GetValue<int?>("Agents:ProposalHours") ?? 2, 1, 48))
+            ExpiresAt = now.AddHours(Math.Clamp(configuration.GetValue<int?>("Agents:ProposalHours") ?? 24, 1, 72))
         };
         proposal.Initialize(null, now);
         database.AgentProposals.Add(proposal);

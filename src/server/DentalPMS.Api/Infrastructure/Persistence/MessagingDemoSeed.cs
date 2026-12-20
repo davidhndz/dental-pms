@@ -4,7 +4,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DentalPMS.Api.Infrastructure.Persistence;
 
-/// <summary>Synthetic consent for the demo patients and two example threads: one confirmed, one waiting for a person.</summary>
+/// <summary>
+/// Synthetic consent for the demo patients and two example threads: one confirmed, and one asking to move the visit, which
+/// the scheduling agent turns into a suggested change.
+/// </summary>
 internal static class MessagingDemoSeed
 {
     public static async Task ApplyAsync(PmsDbContext database, DateTimeOffset now, CancellationToken token)
@@ -26,8 +29,11 @@ internal static class MessagingDemoSeed
             });
         }
 
+        // Visits that fit a printed appliance are left out, so the texting example and the failed-print example in the
+        // demo are about different patients and each suggestion can be shown on its own.
         var upcoming = await database.Appointments.Where(item => item.Status == AppointmentStatus.Scheduled &&
-                item.ScheduledStart > now && item.ScheduledStart <= now.AddDays(3))
+                item.ScheduledStart > now && item.ScheduledStart <= now.AddDays(3) &&
+                !database.FabricationRequirements.Any(requirement => requirement.DeliveryAppointmentId == item.Id))
             .OrderBy(item => item.ScheduledStart).Take(2).ToListAsync(token);
         if (upcoming.Count > 0)
         {
@@ -41,14 +47,15 @@ internal static class MessagingDemoSeed
 
         if (upcoming.Count > 1)
             Thread(upcoming[1], [(MessageDirection.Outbound, "Reminder", "Hi, your visit is coming up. Reply C to confirm, or call us to change it. Reply STOP to opt out.", -4),
-                (MessageDirection.Inbound, "Reply", "Could I come in an hour later that day? Work is busy.", -1)]);
+                (MessageDirection.Inbound, "Reply", "Could I move it to Tuesday afternoon instead? Work is busy.", -1)]);
 
         await database.SaveChangesAsync(token);
 
         void Thread(Appointment visit, (MessageDirection Direction, string Kind, string Body, int Hours)[] lines)
         {
             foreach (var line in lines)
-                database.PatientMessages.Add(new PatientMessage
+            {
+                var message = new PatientMessage
                 {
                     Id = Guid.NewGuid(),
                     PatientId = visit.PatientId,
@@ -60,7 +67,12 @@ internal static class MessagingDemoSeed
                     At = now.AddHours(line.Hours),
                     Status = line.Direction == MessageDirection.Inbound ? MessageStatus.Received : MessageStatus.Delivered,
                     ReadAt = line.Direction == MessageDirection.Inbound && line.Body == "C" ? now.AddHours(line.Hours) : null
-                });
+                };
+                database.PatientMessages.Add(message);
+                // The scheduling agent reads the waiting reply when the app starts, as it would a new text.
+                if (line.Direction == MessageDirection.Inbound && line.Body != "C")
+                    database.AgentTriggers.Add(Features.Agents.MessageAgent.Queue(message, now));
+            }
         }
     }
 }

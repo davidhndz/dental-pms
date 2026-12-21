@@ -146,7 +146,7 @@ them, the app uses its built-in placeholders and everything still works. To add 
 
 | Suite | Count | Run |
 | --- | --- | --- |
-| Backend (xUnit, real PostgreSQL in Testcontainers) | 208 | `cd src/server && dotnet test` |
+| Backend (xUnit, real PostgreSQL in Testcontainers) | 219 | `cd src/server && dotnet test` |
 | Client (Vitest, typecheck, ESLint) | 47 | `cd src/client && npm ci && npm run typecheck && npm run lint && npm run test` |
 | Browser (Playwright, Chromium, against a fresh Docker demo) | 30 | `cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test` |
 

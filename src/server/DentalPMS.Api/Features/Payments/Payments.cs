@@ -91,14 +91,17 @@ internal sealed class SimulatedCardProcessor : ICardProcessor
 internal sealed class PaymentService(PmsDbContext database, ICardProcessor processor, TimeProvider clock)
 {
     /// <summary>Checks the card is well formed and not expired. The number itself is never stored or logged.</summary>
-    public static string? Invalid(CardDetails card, DateTimeOffset now, out string digits)
+    public static string? Invalid(CardDetails? card, DateTimeOffset now, out string digits)
     {
+        digits = "";
+        if (card is null) return "Enter the card details.";
         digits = new string((card.Number ?? "").Where(char.IsAsciiDigit).ToArray());
         if (digits.Length is < 13 or > 19 || !Luhn(digits)) return "Check the card number.";
         var parts = (card.Expiry ?? "").Split('/', StringSplitOptions.TrimEntries);
         if (parts.Length != 2 || !int.TryParse(parts[0], out var month) || !int.TryParse(parts[1], out var year) ||
             month is < 1 or > 12) return "Enter the expiry as MM/YY.";
         if (year < 100) year += 2000;
+        if (year is < 2000 or > 2100) return "Enter the expiry as MM/YY.";
         if (new DateOnly(year, month, 1).AddMonths(1) <= DateOnly.FromDateTime(now.UtcDateTime)) return "This card has expired.";
         if ((card.Cvc ?? "").Length is < 3 or > 4 || !card.Cvc!.All(char.IsAsciiDigit)) return "Check the security code.";
         return null;

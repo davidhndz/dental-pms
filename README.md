@@ -88,7 +88,7 @@ app and labelled as such:
 | --- | --- |
 | Printers and finishing stations | Report progress and resin use, finish by themselves (10x speed by default), and can fail |
 | Design services (AI Studio, SprintRay AI, Signature Design) | Return a design after a delay; times and fees are illustrative, not SprintRay prices |
-| Scanner | **Simulate a scan** (admin) sends a new scan through the inbox |
+| Scanner | **Simulate a scan** (front desk, clinical staff or admin) sends a new scan through the inbox |
 | Clearinghouse and eligibility | Claims move through sent, received and paid on a schedule |
 | Card processing | Accepts only published test card numbers |
 | Texting and email | Messages appear in the app; nothing leaves it unless you configure ntfy or Resend |

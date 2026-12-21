@@ -49,7 +49,7 @@ export function ScanInboxPage() {
             here.
           </p>
         </div>
-        {can(session, 'ManagePractice') && (
+        {can(session, 'ManageAppointments') && (
           <button
             type="button"
             className="secondary-button"

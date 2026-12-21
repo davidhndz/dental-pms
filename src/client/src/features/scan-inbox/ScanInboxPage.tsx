@@ -192,7 +192,13 @@ function WaitingScan({ item, onDone }: { item: InboxItem; onDone: () => void }) 
           />
         </Suspense>
       )}
-      <InboxSegmentation itemId={item.id} preview={preview} labels={labels} onLabels={setLabels} />
+      <InboxSegmentation
+        itemId={item.id}
+        receivedAt={item.receivedAt}
+        preview={preview}
+        labels={labels}
+        onLabels={setLabels}
+      />
       {item.suggestions.length > 0 && (
         <ul className="record-list inbox-suggestions" aria-label="Suggested patients">
           {item.suggestions.map((suggestion) => (
@@ -284,17 +290,21 @@ function useInboxSegmentation(itemId: string) {
 
 function InboxSegmentation({
   itemId,
+  receivedAt,
   preview,
   labels,
   onLabels,
 }: {
   itemId: string;
+  receivedAt: string;
   preview: boolean;
   labels: LabelView;
   onLabels: (view: LabelView) => void;
 }) {
   const result = useInboxSegmentation(itemId);
   if (!result.isFetched && !result.data) return null;
+  // The model takes seconds; a scan still unlabelled after two minutes couldn't be read, so say nothing.
+  if (!result.data && DateTime.fromISO(receivedAt).diffNow('minutes').minutes < -2) return null;
   if (!result.data)
     return (
       <p className="muted inbox-ai" role="status">

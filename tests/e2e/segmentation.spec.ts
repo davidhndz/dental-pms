@@ -34,10 +34,17 @@ test("a scan waiting in the inbox is labelled by the AI before anyone files it",
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("navigation", { name: "Primary navigation" })).toBeVisible();
   await page.goto("/scan-inbox");
+  // Fresh scans, in case earlier runs filed the demo ones. Exact matches are filed automatically, so keep going
+  // until one waits here and the model has labelled it.
+  const labelled = page.getByText(/Teeth labelled by AI in/).first();
+  for (let attempt = 0; attempt < 8 && !(await labelled.isVisible()); attempt++) {
+    await page.getByRole("button", { name: "Simulate a scan" }).click();
+    await labelled.waitFor({ timeout: 10_000 }).catch(() => undefined);
+  }
   await expect(page.getByText(/Teeth labelled by AI in/).first()).toBeVisible({ timeout: 60_000 });
   // Pin the item by its name: its "labelled by AI" line is replaced by the panel once the preview opens.
   const label = await page.getByRole("article").filter({ hasText: /Teeth labelled by AI/ }).first().getAttribute("aria-label");
-  const item = page.getByRole("article", { name: label ?? "" });
+  const item = page.getByRole("article", { name: label ?? "" }).first();
   await item.getByRole("button", { name: "Show 3D" }).click();
   await expect(item.getByRole("region", { name: "AI tooth segmentation" })).toBeVisible();
   await expect(item.getByRole("button", { name: "AI labels" })).toHaveAttribute("aria-pressed", "true");

@@ -243,6 +243,10 @@ var api = app.MapGroup("/api/v1").AddEndpointFilter(async (invocation, next) =>
     {
         return ApiProblem.Stale(context);
     }
+    catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.NumericValueOutOfRange })
+    {
+        return ApiProblem.Invalid(context, "A number is too large. Check the amounts and try again.");
+    }
     // PostgreSQL refuses text with a null character (U+0000). That's bad input, not a server fault.
     catch (Exception exception) when (exception is PostgresException { SqlState: "22021" } ||
         exception.InnerException is PostgresException { SqlState: "22021" })
@@ -253,6 +257,10 @@ var api = app.MapGroup("/api/v1").AddEndpointFilter(async (invocation, next) =>
     { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_procedure_code" })
     {
         return ApiProblem.Result(context, 409, "That procedure code is already in use.", "PROCEDURE_CODE_EXISTS");
+    }
+    catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+    {
+        return ApiProblem.Result(context, 409, "That already exists. If you typed a name, choose a different one.", "ALREADY_EXISTS");
     }
 });
 api.MapStaffAuth();

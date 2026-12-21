@@ -65,3 +65,17 @@ public sealed class NullCharacterTests(PmsTestHost host) : IClassFixture<PmsTest
         Assert.Equal(HttpStatusCode.BadRequest, reply.StatusCode);
     }
 }
+
+public sealed class DuplicateAndRangeTests(PmsTestHost host) : IClassFixture<PmsTestHost>
+{
+    [Fact]
+    public async Task DuplicateLabName_IsA409_NotA500()
+    {
+        using var admin = await host.SignInAsAsync("admin");
+        var body = new { name = "Duplicate Lab", phone = "555-0100", turnaroundDays = 5, active = true };
+        using var first = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Post, "/api/v1/labs", body);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        using var second = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Post, "/api/v1/labs", body);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+    }
+}

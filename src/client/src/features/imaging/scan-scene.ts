@@ -64,6 +64,8 @@ export type ScanScene = {
 };
 
 const FOV = 35;
+/** The starting orientation: the same as pressing Turn 90° three times. */
+const START_TURN = (3 * Math.PI) / 2;
 const TOOTH = new Color('#efe7da');
 const GUM = new Color('#e2aaa4');
 const HIGHLIGHT = new Color('#2f9e7e');
@@ -411,7 +413,8 @@ export function createScanScene(container: HTMLElement): ScanScene {
         inner.add(mesh);
       }
       if (meshes.length === 0) throw new Error('The file has no triangles.');
-      model.rotation.set(0, 0, 0);
+      // Scans arrive lying on their back; three quarter-turns stand them the right way up, teeth toward the viewer.
+      model.rotation.set(START_TURN, 0, 0);
       inner.position.set(0, 0, 0);
       inner.updateMatrixWorld(true);
       const box = new Box3();

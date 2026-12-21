@@ -65,8 +65,11 @@ services:
       Claims__Worker__Enabled: ${PMS_CLAIMS_WORKER:-true}
       Demo__PrinterSimulator: ${PMS_SIMULATOR:-true}
       Demo__SimulatorSpeed: ${PMS_SIM_SPEED:-10}
+      # The scan inbox's Simulate a scan picks from the same real scans as the seed.
+      Demo__ScanLibrary: /scan-library
     volumes:
       - session_keys:/keys
+      - ${PMS_SCAN_LIBRARY:-./scan-library}:/scan-library:ro
     ports:
       - '127.0.0.1:${PMS_PORT:-8080}:8080'
     depends_on:

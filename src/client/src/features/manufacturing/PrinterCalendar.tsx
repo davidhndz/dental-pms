@@ -351,7 +351,9 @@ function OnThePrinters({
                         {state === 'Finished'
                           ? 'Printed · waiting to unload'
                           : `${current.telemetryPercent != null ? `${current.telemetryPercent}% · ` : ''}${
-                              current.readyAt ? `ready ${clockLabel(current.readyAt, zone)}` : 'printing'
+                              current.readyAt
+                                ? `ready ${clockLabel(current.readyAt, zone)}`
+                                : 'printing'
                             }`}
                       </span>
                     </>

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { accountKeys, loadStatement } from './account-api';
 import { usd } from './ledger-api';
+import { practiceDate } from '../../lib/practice-time';
 
 /**
  * A family statement laid out for paper. "Print or save as PDF" uses the browser's own print dialog, which can also
@@ -89,7 +90,7 @@ export function StatementPage() {
           <tbody>
             {data.activity.map((line, index) => (
               <tr key={index}>
-                <td>{new Date(line.at).toLocaleDateString()}</td>
+                <td>{practiceDate(line.at)}</td>
                 <td>{line.patient}</td>
                 <td>{line.description}</td>
                 <td className="amount">{usd(line.amount)}</td>

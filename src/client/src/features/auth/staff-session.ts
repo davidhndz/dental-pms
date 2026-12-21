@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ApiError, getJson, post } from '../../lib/http';
+import { setPracticeZone } from '../../lib/practice-time';
 
 export const staffRoles = [
   'Administrator',
@@ -26,6 +27,7 @@ const staffSessionSchema = z.object({
   roles: z.array(z.enum(staffRoles)),
   permissions: z.array(z.string()).default([]),
   mfaEnabled: z.boolean().default(false),
+  timezone: z.string().nullish(),
 });
 
 export type StaffSession = z.infer<typeof staffSessionSchema>;
@@ -60,7 +62,9 @@ export const STAFF_SESSION_KEY = ['staff-session'] as const;
 
 export async function loadSession(signal: AbortSignal): Promise<StaffSession | null> {
   try {
-    return await getJson('/auth/me', staffSessionSchema, signal);
+    const session = await getJson('/auth/me', staffSessionSchema, signal);
+    setPracticeZone(session.timezone);
+    return session;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
@@ -69,7 +73,9 @@ export async function loadSession(signal: AbortSignal): Promise<StaffSession | n
 
 export async function signIn(credentials: Credentials): Promise<StaffSession> {
   const response = await post('/auth/login', credentials);
-  return staffSessionSchema.parse(await response.json());
+  const session = staffSessionSchema.parse(await response.json());
+  setPracticeZone(session.timezone);
+  return session;
 }
 
 export async function signOut(): Promise<void> {

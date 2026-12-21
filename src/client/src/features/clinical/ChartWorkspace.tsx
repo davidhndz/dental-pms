@@ -33,6 +33,7 @@ import { ToothNoteForm, type NotePin } from './ToothNoteForm';
 import { XrayPanel } from '../imaging/XrayPanel';
 import SegmentationPanel, { type LabelView } from '../imaging/SegmentationPanel';
 import type { ClinicalImage } from '../imaging/image-api';
+import { practiceDate, practiceDateTime } from '../../lib/practice-time';
 
 const ScanViewer = lazy(() => import('../imaging/ScanViewer'));
 
@@ -483,7 +484,7 @@ function ToothDetail({
       </div>
       <p className="muted">
         {examinedAt
-          ? `Last examined ${new Date(examinedAt).toLocaleString()}`
+          ? `Last examined ${practiceDateTime(examinedAt)}`
           : 'No examination recorded for this tooth.'}
       </p>
       {examError && (
@@ -502,8 +503,7 @@ function ToothDetail({
           )}
           {editor === 'new' && cite && (
             <p className="muted" role="status">
-              From the {cite.kind.toLowerCase()} taken {new Date(cite.takenAt).toLocaleDateString()}
-              .
+              From the {cite.kind.toLowerCase()} taken {practiceDate(cite.takenAt)}.
             </p>
           )}
           <ToothNoteForm
@@ -547,7 +547,7 @@ function ToothDetail({
                   {!!item.surfaces.length && <p>{item.surfaces.join(', ')}</p>}
                   {item.note && <p className="record-text">{item.note}</p>}
                   <p className="record-reference">
-                    {item.author} · {new Date(item.recordedAt).toLocaleString()}
+                    {item.author} · {practiceDateTime(item.recordedAt)}
                     {item.imageId && ' · from an X-ray'}
                   </p>
                   {(pin || (item.current && active && !editor)) && (

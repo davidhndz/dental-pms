@@ -8,6 +8,7 @@ import {
   type MedicalHistoryItem,
   type Patient,
 } from './patient-api';
+import { practiceDateTime } from '../../lib/practice-time';
 
 export function MedicalHistoryPanel({ patient }: { patient: Patient }) {
   const [includeHistory, setIncludeHistory] = useState(false);
@@ -79,7 +80,7 @@ export function MedicalHistoryPanel({ patient }: { patient: Patient }) {
             </div>
             <p className="record-text">{entry.text}</p>
             <p className="record-reference">
-              {entry.authorName} · {new Date(entry.recordedAt).toLocaleString()}
+              {entry.authorName} · {practiceDateTime(entry.recordedAt)}
               {entry.reviewed ? ' · Clinically reviewed' : ''}
               {entry.supersedesId ? ' · Revision' : ''}
             </p>

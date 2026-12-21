@@ -22,7 +22,9 @@ public sealed class StaffSessionService(PmsDbContext database, UserManager<Appli
         }
 
         var roles = await users.GetRolesAsync(user);
+        // The practice's time zone, so every screen shows times as the practice keeps them, wherever the browser is.
+        var timezone = await database.Practice.AsNoTracking().Select(practice => practice.Timezone).FirstOrDefaultAsync(cancellationToken);
         return new StaffSession(staff.Id, staff.Name, roles.Order(StringComparer.Ordinal).ToArray(), Permissions.For(roles),
-            user.TwoFactorEnabled);
+            user.TwoFactorEnabled, timezone);
     }
 }

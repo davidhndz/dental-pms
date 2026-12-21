@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getPatientSummary } from './workday-api';
+import { practiceFormat } from '../../lib/practice-time';
 
 const money = (value: string) =>
   Number(value).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
@@ -36,7 +37,7 @@ export function PatientSummaryBar({ patientId }: { patientId: string }) {
         <dt>Next visit</dt>
         <dd>
           {item.nextVisit
-            ? `${when(item.nextVisit.start)} · ${item.nextVisit.type}`
+            ? `${practiceFormat(item.nextVisit.start, { month: 'short', day: 'numeric', year: 'numeric' })} · ${item.nextVisit.type}`
             : 'None booked'}
         </dd>
       </div>

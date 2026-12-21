@@ -4,9 +4,9 @@ import { Link } from 'react-router';
 import { getMyDay } from './workday-api';
 import { can, loadSession, STAFF_SESSION_KEY } from '../auth/staff-session';
 import { TodayNumbers } from '../dashboard/PracticeReports';
+import { practiceTime } from '../../lib/practice-time';
 
-const time = (value: string) =>
-  new Date(value).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const time = (value: string) => practiceTime(value);
 const statusLabels: Record<string, string> = {
   Scheduled: 'Booked',
   CheckedIn: 'Here',

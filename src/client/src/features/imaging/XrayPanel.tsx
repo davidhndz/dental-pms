@@ -20,10 +20,11 @@ import {
   type ClinicalImage,
   type ImageKind,
 } from './image-api';
+import { practiceDate, practiceDateTime } from '../../lib/practice-time';
 
 const problem = (error: unknown, fallback: string) =>
   error instanceof ApiError ? error.message : fallback;
-const day = (value: string) => new Date(value).toLocaleDateString();
+const day = (value: string) => practiceDate(value);
 /** "#2–5, 12, 28–31": runs of neighbouring teeth shown as ranges. */
 export function teethText(teeth: number[]) {
   if (!teeth.length) return 'No teeth tagged';
@@ -443,7 +444,7 @@ export function XrayViewer({
             {image.kind} · {teethText(image.teeth)}
           </h3>
           <small className="muted">
-            Taken {new Date(image.takenAt).toLocaleString()} · added by {image.uploadedBy}
+            Taken {practiceDateTime(image.takenAt)} · added by {image.uploadedBy}
             {image.notes ? ` · ${image.notes}` : ''}
           </small>
           {onShowTooth && image.teeth.length > 0 && (
@@ -757,7 +758,7 @@ export function XrayViewer({
                   </div>
                   {item.note && <p className="record-text">{item.note}</p>}
                   <p className="record-reference">
-                    {item.author} · {new Date(item.recordedAt).toLocaleDateString()}
+                    {item.author} · {practiceDate(item.recordedAt)}
                     {item.imageId === image.id
                       ? ' · from this X-ray'
                       : item.imageId
@@ -780,7 +781,7 @@ export function XrayViewer({
                   : mark.text}
               </span>
               <small className="muted">
-                {mark.author} · {new Date(mark.createdAt).toLocaleDateString()}
+                {mark.author} · {practiceDate(mark.createdAt)}
               </small>
               {mark.mine && canMark && (
                 <button

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
 import { ApiError, getJson, post } from '../../lib/http';
+import { practiceDateTime } from '../../lib/practice-time';
 
 const reviews = z.array(
   z.object({
@@ -72,7 +73,7 @@ export function IntakeReviewPanel({
           <div key={form.id}>
             <h2>Intake form to review</h2>
             <p className="muted">
-              Signed by {form.signatureName} on {new Date(form.submittedAt).toLocaleString()}
+              Signed by {form.signatureName} on {practiceDateTime(form.submittedAt)}
             </p>
             <ul className="intake-items">
               {form.phoneChanged && <li>New mobile number: {form.phone}</li>}

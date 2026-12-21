@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { getJson } from '../../lib/http';
+import { practiceDateTime } from '../../lib/practice-time';
 
 const page = z.object({
   items: z.array(
@@ -116,7 +117,7 @@ export function AuditPage({ embedded = false }: { embedded?: boolean }) {
               <tbody>
                 {audit.data.items.map((item) => (
                   <tr key={item.id}>
-                    <td>{new Date(item.at).toLocaleString()}</td>
+                    <td>{practiceDateTime(item.at)}</td>
                     <td>{item.staffName}</td>
                     <td>
                       {item.description}

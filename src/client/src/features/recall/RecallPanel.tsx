@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -10,6 +11,7 @@ import {
   setPatientRecall,
   type PatientRecall,
 } from './recall-api';
+import { practiceDate } from '../../lib/practice-time';
 
 /** The patient's recalls on the overview: when each is due, with a booking link and a way to change or pause it. */
 export function RecallPanel({ patientId }: { patientId: string }) {
@@ -63,9 +65,7 @@ export function RecallPanel({ patientId }: { patientId: string }) {
                 </span>
                 <span className="inline-actions">
                   {recall.nextVisit ? (
-                    <span className="muted">
-                      Booked {new Date(recall.nextVisit.start).toLocaleDateString()}
-                    </span>
+                    <span className="muted">Booked {practiceDate(recall.nextVisit.start)}</span>
                   ) : (
                     !recall.paused && (
                       <Link
@@ -117,7 +117,7 @@ function RecallEditor({
   close: () => void;
 }) {
   const queryClient = useQueryClient();
-  const [dueOn, setDueOn] = useState(recall?.dueOn ?? new Date().toISOString().slice(0, 10));
+  const [dueOn, setDueOn] = useState(recall?.dueOn ?? DateTime.now().toISODate());
   const [paused, setPaused] = useState(recall?.paused ?? false);
   const [note, setNote] = useState(recall?.note ?? '');
   const save = useMutation({

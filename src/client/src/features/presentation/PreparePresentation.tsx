@@ -14,6 +14,7 @@ import {
   presentToPatient,
   type Presentation,
 } from './presentation-api';
+import { practiceDateTime } from '../../lib/practice-time';
 
 /** The doctor's step: pick the treatments, read the wording and the live options, then hand the screen to the patient. */
 export function PreparePresentation({
@@ -125,7 +126,7 @@ export function PreparePresentation({
                       {item.treatments.join(', ')}
                     </Link>
                     <small className="muted">
-                      {item.status} · {new Date(item.createdAt).toLocaleString()}
+                      {item.status} · {practiceDateTime(item.createdAt)}
                     </small>
                   </li>
                 ))}

@@ -27,6 +27,8 @@ public sealed class StaffAuthTests(PmsTestHost host) : IClassFixture<PmsTestHost
         var session = await client.GetFromJsonAsync<StaffSession>("/api/v1/auth/me");
         Assert.NotNull(session);
         Assert.Equal(expectedRole, Assert.Single(session.Roles));
+        // Screens show times in the practice's zone, so the session carries it.
+        Assert.False(string.IsNullOrWhiteSpace(session.Timezone));
 
         using var logout = await PmsTestHost.SendVerifiedAsync(client, HttpMethod.Post, "/api/v1/auth/logout");
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);

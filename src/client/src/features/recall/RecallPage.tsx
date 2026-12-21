@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { loadRecallList, recallBookingLink, recallKeys } from './recall-api';
+import { practiceDate } from '../../lib/practice-time';
 
 /** Who is due back, oldest first, with one click to book. Patients with a visit booked drop off the list. */
 export function RecallPage() {
@@ -86,8 +87,7 @@ export function RecallPage() {
                     <td>
                       {row.nextVisit ? (
                         <span className="muted">
-                          Booked {new Date(row.nextVisit.start).toLocaleDateString()} ·{' '}
-                          {row.nextVisit.type}
+                          Booked {practiceDate(row.nextVisit.start)} · {row.nextVisit.type}
                         </span>
                       ) : (
                         <Link

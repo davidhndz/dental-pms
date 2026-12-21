@@ -14,9 +14,10 @@ import {
   sendReminders,
   simulateReply,
 } from './messaging-api';
+import { practiceFormat } from '../../lib/practice-time';
 
 const stamp = (value: string) =>
-  new Date(value).toLocaleString(undefined, {
+  practiceFormat(value, {
     month: 'short',
     day: 'numeric',
     hour: 'numeric',

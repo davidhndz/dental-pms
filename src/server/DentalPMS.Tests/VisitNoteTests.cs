@@ -64,7 +64,7 @@ public sealed class VisitNoteTests(PmsTestHost host) : IClassFixture<PmsTestHost
         await PostAsync(reviewer, notePath + "/addenda", correction);
         var amended = await PostAsync(reviewer, notePath + "/addenda", correction);
         var addendum = Assert.Single(amended.GetProperty("addenda").EnumerateArray());
-        Assert.Equal("Clinical Provider Two", addendum.GetProperty("authorName").GetString());
+        Assert.Equal("Dr. Avery Hart", addendum.GetProperty("authorName").GetString());
         Assert.Equal("Synthetic reviewed version", amended.GetProperty("content").GetProperty("subjective").GetString());
 
         await using var scope = host.Services.CreateAsyncScope();

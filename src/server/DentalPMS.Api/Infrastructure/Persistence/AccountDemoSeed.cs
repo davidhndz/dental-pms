@@ -45,7 +45,7 @@ internal static class AccountDemoSeed
                 Id = DemoSeed.DemoId(7, index),
                 ResourceId = resource.Id,
                 Resource = resource,
-                PatientNumber = $"FAM-{index:D3}",
+                PatientNumber = $"PT-{1000 + index}",
                 FirstName = first,
                 LastName = last,
                 SearchName = PatientSearch.Normalize($"{first} {last}"),

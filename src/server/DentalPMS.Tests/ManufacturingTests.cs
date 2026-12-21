@@ -32,9 +32,9 @@ public sealed class ManufacturingTests(PmsTestHost host) : IClassFixture<PmsTest
             item.GetProperty("compatibilityTags").EnumerateArray().Any(tag => tag.GetString() == "night-guard-resin")).GetProperty("id").GetGuid();
         var station = setup.GetProperty("stations")[0].GetProperty("id").GetGuid();
         var staff = setup.GetProperty("staff").EnumerateArray().Single(item =>
-            item.GetProperty("name").GetString() == "Practice Administrator").GetProperty("id").GetGuid();
+            item.GetProperty("name").GetString() == "Riley Chen").GetProperty("id").GetGuid();
         var clinicalStaff = setup.GetProperty("staff").EnumerateArray().Single(item =>
-            item.GetProperty("name").GetString() == "Clinical Provider").GetProperty("id").GetGuid();
+            item.GetProperty("name").GetString() == "Dr. Morgan Ellis").GetProperty("id").GetGuid();
         var rows = await admin.GetFromJsonAsync<JsonElement>($"{Production}/jobs");
         var first = rows[0].GetProperty("job");
         var requirementId = first.GetProperty("fabricationRequirementId").GetGuid();

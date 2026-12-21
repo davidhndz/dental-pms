@@ -33,14 +33,14 @@ public sealed class DemoGuardTests(PmsTestHost host) : IClassFixture<PmsTestHost
         var version = desk.GetProperty("version").GetGuid();
 
         using var password = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Put, $"/api/v1/staff/{id}",
-            new { name = "Front Desk", username = "frontdesk", role = desk.GetProperty("role").GetString(), active = true, expectedVersion = version, password = "Another!Password1" });
+            new { name = "Jamie Ortiz", username = "frontdesk", role = desk.GetProperty("role").GetString(), active = true, expectedVersion = version, password = "Another!Password1" });
         Assert.Equal(HttpStatusCode.Conflict, password.StatusCode);
         using var off = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Put, $"/api/v1/staff/{id}",
-            new { name = "Front Desk", username = "frontdesk", role = desk.GetProperty("role").GetString(), active = false, expectedVersion = version });
+            new { name = "Jamie Ortiz", username = "frontdesk", role = desk.GetProperty("role").GetString(), active = false, expectedVersion = version });
         Assert.Equal(HttpStatusCode.Conflict, off.StatusCode);
         // A plain rename of the display name is still fine.
         using var rename = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Put, $"/api/v1/staff/{id}",
-            new { name = "Front Desk", username = "frontdesk", role = desk.GetProperty("role").GetString(), active = true, expectedVersion = version });
+            new { name = "Jamie Ortiz", username = "frontdesk", role = desk.GetProperty("role").GetString(), active = true, expectedVersion = version });
         Assert.Equal(HttpStatusCode.OK, rename.StatusCode);
 
         using var mfa = await PmsTestHost.SendVerifiedAsync(admin, HttpMethod.Post, "/api/v1/auth/mfa/setup");

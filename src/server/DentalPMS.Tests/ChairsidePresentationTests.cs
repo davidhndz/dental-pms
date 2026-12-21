@@ -245,7 +245,7 @@ public sealed class ChairsidePresentationTests(PmsTestHost host) : IClassFixture
         // The model saw the case, never the patient: no name, number or record id went out.
         var sent = string.Join("\n", fake.Requests);
         Assert.All(fake.Keys, headers => Assert.Contains("ANTHROPIC-KEY-FOR-TESTS", headers));
-        foreach (var secret in new[] { "Theo", "Mina", "Park", "DEMO-003", patient.ToString(), filling.ToString(), finding.ToString() })
+        foreach (var secret in new[] { "Theo", "Mina", "Park", "PT-1003", patient.ToString(), filling.ToString(), finding.ToString() })
             Assert.DoesNotContain(secret, sent);
 
         var health = await desk.GetStringAsync("/health/ready");

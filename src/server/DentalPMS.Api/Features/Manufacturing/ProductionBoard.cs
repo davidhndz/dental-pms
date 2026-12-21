@@ -113,7 +113,7 @@ internal static class ProductionBoard
                 treatmentStatus = item.Status.ToString(),
                 stage,
                 progress = Progress(stage, job, finishing, total, now),
-                telemetryPercent = job?.TelemetryProgress is double reported && stage == "Printing" ? (int)Math.Round(reported * 100) : (int?)null,
+                telemetryPercent = stage == "Printing" ? PrintPercent(job, now) : null,
                 resinUsedMl = job is null || job.ResinUsedMl <= 0 ? (decimal?)null : Math.Round(job.ResinUsedMl, 1),
                 printer = job?.PrinterId is Guid printer && printerNames.TryGetValue(printer, out var name) ? name : null,
                 plannedStart = job?.ActualSetupAt ?? job?.PlannedStart,
@@ -327,4 +327,14 @@ internal static class ProductionBoard
     }
 
     private sealed record LaneBlock(Guid CaseId, string Label, string Kind, DateTimeOffset Start, DateTimeOffset End);
+
+    // What the printer reported; for a printer that sends no progress, the share of the print time gone by.
+    private static int? PrintPercent(PrintJob? job, DateTimeOffset now)
+    {
+        if (job is null) return null;
+        if (job.TelemetryProgress is double reported) return (int)Math.Round(reported * 100);
+        if (job.ActualPrintAt is not DateTimeOffset started || job.PrintMinutes <= 0) return null;
+        var share = (now - started).TotalMinutes / job.PrintMinutes;
+        return (int)Math.Clamp(Math.Round(share * 100), 0, 99);
+    }
 }

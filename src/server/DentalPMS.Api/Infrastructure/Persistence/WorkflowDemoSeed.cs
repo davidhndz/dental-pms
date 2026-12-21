@@ -153,12 +153,12 @@ internal static class WorkflowDemoSeed
         await database.SaveChangesAsync(token);
     }
 
-    private static Appointment CreateVisit(PmsDbContext database, Guid patient, Guid provider, Guid operatory, Guid type,
-        Guid[] resources, DateTimeOffset start, DateTimeOffset end, Guid actor)
+    internal static Appointment CreateVisit(PmsDbContext database, Guid patient, Guid provider, Guid operatory, Guid type,
+        Guid[] resources, DateTimeOffset start, DateTimeOffset end, Guid actor, Guid? id = null)
     {
         var appointment = new Appointment
         {
-            Id = DemoSeed.DemoId(14, 1),
+            Id = id ?? DemoSeed.DemoId(14, 1),
             PatientId = patient,
             ProviderId = provider,
             OperatoryId = operatory,

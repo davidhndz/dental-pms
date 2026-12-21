@@ -61,7 +61,7 @@ internal static class InsuranceDemoSeed
         }
 
         var patients = await database.Patients.Where(item => item.Active).OrderBy(item => item.PatientNumber)
-            .Select(item => new { item.Id, item.FirstName, item.LastName, item.BirthDate, item.FeeScheduleId })
+            .Select(item => new { item.Id, item.FirstName, item.LastName, item.BirthDate, item.FeeScheduleId, item.PatientNumber })
             .ToListAsync(token);
         var number = 0;
         foreach (var (patient, index) in patients.Select((patient, index) => (patient, index)))
@@ -73,7 +73,8 @@ internal static class InsuranceDemoSeed
             var plan = patient.FeeScheduleId == ppo ? plans[0] : plans[index % 2];
             Add(CoverageRank.Primary, plan, SubscriberRelationship.Self, $"{patient.FirstName} {patient.LastName}",
                 patient.BirthDate, (index % 4) * 150m, index % 2 == 0 ? 0m : Math.Min(50m, plan.Deductible));
-            if (index % 5 == 2)
+            // A second plan only for the regular demo patients: on the showcase patients it would cover a crown in full.
+            if (index % 5 == 2 && !IsShowcase(patient.PatientNumber))
             {
                 Add(CoverageRank.Secondary, plans[2], SubscriberRelationship.Spouse, $"Sam {patient.LastName}",
                     patient.BirthDate.AddYears(-2), 0m, 0m);
@@ -92,7 +93,7 @@ internal static class InsuranceDemoSeed
                     Relationship = relationship,
                     SubscriberName = subscriber,
                     SubscriberBirthDate = birth,
-                    MemberId = $"{chosen.GroupNumber![..2]}{100000 + number * 37}",
+                    MemberId = MemberId(chosen.GroupNumber!, number),
                     EffectiveFrom = new DateOnly(now.Year, 1, 1),
                     UsedThisYear = used,
                     DeductibleMet = met
@@ -104,4 +105,14 @@ internal static class InsuranceDemoSeed
 
         await database.SaveChangesAsync(token);
     }
+
+    // The simulated payer rejects member IDs that end in 0 ("Member not found"), so the seed never makes one.
+    private static string MemberId(string group, int number)
+    {
+        var id = $"{group[..2]}{100000 + number * 37}";
+        return id.EndsWith('0') ? id[..^1] + "1" : id;
+    }
+
+    private static bool IsShowcase(string patientNumber) =>
+        int.TryParse(patientNumber.Replace("PT-", ""), out var value) && value >= 1100;
 }

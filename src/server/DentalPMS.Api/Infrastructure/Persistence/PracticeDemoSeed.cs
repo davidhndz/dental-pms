@@ -16,6 +16,15 @@ internal static class PracticeDemoSeed
         }
 
         var now = clock.GetUtcNow();
+        var practice = await database.Practice.SingleAsync(item => item.Id == PracticeProfile.SingletonId, cancellationToken);
+        if (practice.Name == "Dental Practice")
+        {
+            // A demo practice with a real-sounding name, so patient texts and statements read naturally.
+            practice.Name = "Harbor Dental";
+            practice.Phone ??= "(555) 010-2400";
+            practice.Email ??= "hello@harbordental.example";
+        }
+
         var providers = await AddProvidersAsync(database, now, cancellationToken);
         AddOperatories(database, now);
         AddCatalog(database, now);
@@ -193,7 +202,7 @@ internal static class PracticeDemoSeed
                 Id = DemoSeed.DemoId(7, number),
                 ResourceId = resource.Id,
                 Resource = resource,
-                PatientNumber = $"DEMO-{number:D3}",
+                PatientNumber = $"PT-{1000 + number}",
                 FirstName = firstName,
                 LastName = lastName,
                 SearchName = PatientSearch.Normalize($"{firstName} {lastName}"),

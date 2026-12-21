@@ -84,7 +84,7 @@ describe('kanban moves', () => {
         staffName: null,
         when: null,
         ready: false,
-        waitingOn: 'Practice Administrator is booked for something else until 9:25 AM.',
+        waitingOn: 'Riley Chen is booked for something else until 9:25 AM.',
       },
     });
     expect(moveFor(waiting)).toMatchObject({

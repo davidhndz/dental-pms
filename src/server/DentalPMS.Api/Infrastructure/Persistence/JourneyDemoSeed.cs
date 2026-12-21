@@ -35,7 +35,7 @@ internal static class JourneyDemoSeed
             Id = PatientId,
             ResourceId = resource.Id,
             Resource = resource,
-            PatientNumber = "SHOW-301",
+            PatientNumber = "PT-1301",
             FirstName = "Grace",
             LastName = "Mendoza",
             SearchName = PatientSearch.Normalize("Grace Mendoza"),

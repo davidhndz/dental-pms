@@ -29,7 +29,7 @@ test("admin opens printer setup and schedules the demo print with operator estim
   await card.getByRole("combobox", { name: "Printer", exact: true }).selectOption({ label: "Pro 2 class production printer" });
   await card.getByRole("combobox", { name: "Station", exact: true }).selectOption({ label: "Demo finishing station" });
   for (const task of ["Setup staff", "Unload staff", "Post Process staff"]) {
-    await card.getByRole("combobox", { name: task, exact: true }).selectOption({ label: "Practice Administrator" });
+    await card.getByRole("combobox", { name: task, exact: true }).selectOption({ label: "Riley Chen" });
   }
   await card.getByRole("spinbutton", { name: "Print minutes", exact: true }).fill("55");
   await card.getByRole("button", { name: "Save production plan" }).click();

@@ -57,7 +57,7 @@ public sealed class SecurityTests(PmsTestHost host) : IClassFixture<PmsTestHost>
         var rows = page.GetProperty("items").EnumerateArray().ToList();
         Assert.Contains(rows, row => row.GetProperty("action").GetString() == "Read" &&
             row.GetProperty("description").GetString() == "Opened the patient record" &&
-            row.GetProperty("staffName").GetString() == "Front Desk");
+            row.GetProperty("staffName").GetString() == "Jamie Ortiz");
         Assert.Contains(rows, row => row.GetProperty("action").GetString() == "Change" &&
             row.GetProperty("route").GetString()!.EndsWith("/adjustments"));
         var everything = await admin.GetFromJsonAsync<JsonElement>("/api/v1/audit?action=Read");

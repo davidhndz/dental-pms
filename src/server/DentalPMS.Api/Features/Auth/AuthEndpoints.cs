@@ -45,7 +45,14 @@ public static class AuthEndpoints
             return InvalidCredentials(context);
         }
 
-        var passwordCheck = await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
+        // The live demo's shared logins never lock: one visitor's typos must not shut every other reviewer out.
+        var shared = DemoSeed.IsShared(context.RequestServices.GetRequiredService<IConfiguration>(), user.UserName);
+        var passwordCheck = await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: !shared);
+        if (passwordCheck.IsLockedOut && !shared)
+        {
+            return Problem(context, 429, "Too many tries. Wait 15 minutes, then try again.", "LOCKED_OUT");
+        }
+
         if (!passwordCheck.Succeeded)
         {
             return InvalidCredentials(context);

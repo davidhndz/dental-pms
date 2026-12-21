@@ -150,7 +150,7 @@ internal static class ProductionShowcaseSeed
                 Id = DemoSeed.DemoId(7, 100 + number),
                 ResourceId = patientResource.Id,
                 Resource = patientResource,
-                PatientNumber = $"SHOW-{number:D3}",
+                PatientNumber = $"PT-{1100 + number}",
                 FirstName = first,
                 LastName = last,
                 SearchName = PatientSearch.Normalize($"{first} {last}"),

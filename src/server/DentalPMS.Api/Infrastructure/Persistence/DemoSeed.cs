@@ -8,14 +8,14 @@ public static class DemoSeed
 {
     private static readonly DemoAccount[] Accounts =
     [
-        new("admin", "Practice Administrator", StaffRoles.Administrator, 1),
-        new("frontdesk", "Front Desk", StaffRoles.FrontDesk, 2),
-        new("provider", "Clinical Provider", StaffRoles.ClinicalProvider, 3),
-        new("provider2", "Clinical Provider Two", StaffRoles.ClinicalProvider, 4),
-        new("hygienist", "Hygienist", StaffRoles.Hygienist, 10),
-        new("assistant", "Dental Assistant", StaffRoles.Assistant, 11),
-        new("manager", "Office Manager", StaffRoles.OfficeManager, 12),
-        new("billing", "Billing Coordinator", StaffRoles.Billing, 13)
+        new("admin", "Riley Chen", StaffRoles.Administrator, 1),
+        new("frontdesk", "Jamie Ortiz", StaffRoles.FrontDesk, 2),
+        new("provider", "Dr. Morgan Ellis", StaffRoles.ClinicalProvider, 3),
+        new("provider2", "Dr. Avery Hart", StaffRoles.ClinicalProvider, 4),
+        new("hygienist", "Sam Patel", StaffRoles.Hygienist, 10),
+        new("assistant", "Taylor Brooks", StaffRoles.Assistant, 11),
+        new("manager", "Casey Nguyen", StaffRoles.OfficeManager, 12),
+        new("billing", "Drew Kim", StaffRoles.Billing, 13)
     ];
 
     /// <summary>

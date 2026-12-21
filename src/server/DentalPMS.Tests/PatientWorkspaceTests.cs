@@ -57,7 +57,7 @@ public sealed class PatientWorkspaceTests(PmsTestHost host) : IClassFixture<PmsT
         using var frontDesk = await host.SignInAsAsync("frontdesk");
         using var provider = await host.SignInAsAsync("provider");
         using var admin = await host.SignInAsAsync("admin");
-        var patient = await frontDesk.GetFromJsonAsync<PatientSearchResponse>("/api/v1/patients?search=DEMO-001");
+        var patient = await frontDesk.GetFromJsonAsync<PatientSearchResponse>("/api/v1/patients?search=PT-1001");
         var history = $"/api/v1/patients/{Assert.Single(patient!.Items).Id}/medical-history";
 
         using var forbidden = await PmsTestHost.SendVerifiedAsync(frontDesk, HttpMethod.Post, history,

@@ -27,15 +27,15 @@ function format(value: string | number | Date, options: Intl.DateTimeFormatOptio
 export const practiceTime = (value: string | number | Date) =>
   format(value, { hour: 'numeric', minute: '2-digit' });
 
-/** 12/21/2026, in the locale's short form. */
+/** Dec 21, 2026: the one short date form every screen uses. */
 export const practiceDate = (value: string | number | Date) =>
-  format(value, { year: 'numeric', month: 'numeric', day: 'numeric' });
+  format(value, { year: 'numeric', month: 'short', day: 'numeric' });
 
-/** 12/21/2026, 9:30 AM */
+/** Dec 21, 2026, 9:30 AM */
 export const practiceDateTime = (value: string | number | Date) =>
   format(value, {
     year: 'numeric',
-    month: 'numeric',
+    month: 'short',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
@@ -46,3 +46,14 @@ export const practiceFormat = (
   value: string | number | Date,
   options: Intl.DateTimeFormatOptions,
 ) => format(value, options);
+
+/** A calendar day with no time (a birth date, a service date), "2026-12-21" shown as Dec 21, 2026 in any zone. */
+export const calendarDate = (day: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(day)
+    ? new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+      })
+    : day;

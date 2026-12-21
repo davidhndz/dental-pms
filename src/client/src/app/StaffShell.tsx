@@ -8,6 +8,7 @@ import {
   HeartPulse,
   LayoutList,
   LogOut,
+  Menu,
   MessageSquare,
   Receipt,
   ScrollText,
@@ -15,11 +16,12 @@ import {
   Settings,
   UserRound,
   Users,
+  X,
   type LucideIcon,
   ScanLine,
 } from 'lucide-react';
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import { NotificationBell } from './NotificationBell';
 import { CommandBar, openCommandBar } from '../features/workday/CommandBar';
 import { getInbox } from '../features/messaging/messaging-api';
@@ -48,6 +50,13 @@ type Item = { to: string; label: string; icon: LucideIcon; badge?: number; show:
 export function StaffShell({ session }: { session: StaffSession }) {
   const queryClient = useQueryClient();
   const [collapsed, setCollapsed] = useState(startsCollapsed);
+  // On a phone or a tablet held upright the menu slides in over the page instead of taking a column.
+  // It remembers the page it was opened on, so going anywhere else closes it.
+  const location = useLocation();
+  const here = location.pathname + location.search;
+  const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
+  const menuOpen = menuOpenOn === here;
+  const setMenuOpen = (open: boolean) => setMenuOpenOn(open ? here : null);
   const canSchedule = can(session, 'ManageAppointments');
   const inbox = useQuery({
     queryKey: ['inbox'],
@@ -111,8 +120,8 @@ export function StaffShell({ session }: { session: StaffSession }) {
 
   const roles = session.roles.map((role) => roleLabels[role]).join(', ');
   return (
-    <div className={`app-shell${collapsed ? ' collapsed' : ''}`}>
-      <aside className="app-sidebar">
+    <div className={`app-shell${collapsed ? ' collapsed' : ''}${menuOpen ? ' menu-open' : ''}`}>
+      <aside className="app-sidebar" id="app-menu">
         <NavLink to="/today" className="brand-lockup" title="Dental PMS">
           <HeartPulse size={22} aria-hidden="true" />
           <span className="nav-label">Dental PMS</span>
@@ -145,8 +154,25 @@ export function StaffShell({ session }: { session: StaffSession }) {
           <span className="nav-label">Collapse</span>
         </button>
       </aside>
+      {menuOpen && (
+        <button
+          className="menu-backdrop"
+          aria-label="Close menu"
+          tabIndex={-1}
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
       <div className="app-main">
         <header className="app-topbar">
+          <button
+            className="menu-button"
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-expanded={menuOpen}
+            aria-controls="app-menu"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          >
+            {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+          </button>
           <button className="topbar-search" onClick={openCommandBar}>
             <Search size={16} aria-hidden="true" />
             <span>Search patients or pages</span>

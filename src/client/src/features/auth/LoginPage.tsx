@@ -88,9 +88,11 @@ export function LoginPage() {
                 <p className="error" role="alert">
                   {login.error instanceof ApiError && login.error.code === 'MFA_INVALID'
                     ? 'That code was not accepted. Try the current code from your app.'
-                    : login.error instanceof ApiError && login.error.status === 401
-                      ? 'The username or password was not accepted.'
-                      : 'Unable to sign in. Please try again.'}
+                    : login.error instanceof ApiError && login.error.code === 'LOCKED_OUT'
+                      ? 'Too many tries. Wait 15 minutes, then try again.'
+                      : login.error instanceof ApiError && login.error.status === 401
+                        ? 'The username or password was not accepted.'
+                        : 'Unable to sign in. Please try again.'}
                 </p>
               )}
             <button className="primary-button" type="submit" disabled={login.isPending}>

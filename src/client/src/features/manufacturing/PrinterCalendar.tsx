@@ -359,13 +359,15 @@ function OnThePrinters({
                     </>
                   ) : (
                     <>
-                      <strong className="muted">
-                        {state === 'Fault' ? 'Needs attention' : 'Idle'}
+                      <strong className={state === 'Fault' ? undefined : 'muted'}>
+                        {state === 'Fault' ? 'Print failed' : 'Idle'}
                       </strong>
                       <span className="muted">
-                        {upcoming && next
-                          ? `Next: ${upcoming.appliance}, ${upcoming.patientName} at ${clockLabel(next.start, zone)}`
-                          : 'Nothing planned'}
+                        {state === 'Fault'
+                          ? `${printer.holding?.label ?? 'A failed print'} is still on the plate. Clear it to print again.`
+                          : upcoming && next
+                            ? `Next: ${upcoming.appliance}, ${upcoming.patientName} at ${clockLabel(next.start, zone)}`
+                            : 'Nothing planned'}
                       </span>
                     </>
                   )}

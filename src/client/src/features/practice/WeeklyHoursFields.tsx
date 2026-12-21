@@ -1,4 +1,4 @@
-import { Plus, X } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { weekdays, type WeeklyHours } from './practice-api';
 
 export function WeeklyHoursFields({
@@ -56,12 +56,13 @@ export function WeeklyHoursFields({
             />
           </div>
           <button
-            className="secondary-button"
+            className="hours-remove"
             type="button"
+            title="Remove these hours"
             aria-label={`Remove hours row ${index + 1}`}
             onClick={() => update(hours.filter((_, current) => current !== index))}
           >
-            <X size={16} aria-hidden="true" />
+            <Trash2 size={16} aria-hidden="true" />
           </button>
         </div>
       ))}

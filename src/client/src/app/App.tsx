@@ -148,7 +148,7 @@ export function App() {
               session.data?.permissions.includes('ManagePractice') ? (
                 <SettingsPage />
               ) : (
-                <Navigate to="/patients" replace />
+                <Navigate to="/today" replace />
               )
             }
           />

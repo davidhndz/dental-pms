@@ -128,6 +128,9 @@ export function LedgerPanel({ patientId, timezone }: { patientId: string; timezo
                   <tr key={item.id}>
                     <td>
                       {new Date(item.transactionAt).toLocaleDateString(undefined, {
+                        year: 'numeric',
+                        month: 'short',
+                        day: 'numeric',
                         timeZone: timezone,
                       })}
                     </td>

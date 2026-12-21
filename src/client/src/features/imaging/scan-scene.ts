@@ -325,7 +325,8 @@ export function createScanScene(container: HTMLElement): ScanScene {
   }
 
   function resetView(animate = true) {
-    const distance = fitDistance(radius, FOV, camera.aspect);
+    // The bounding sphere is generous for a flat arch, so no extra margin: the jaw fills the frame without clipping.
+    const distance = fitDistance(radius, FOV, camera.aspect, 1);
     focused = null;
     drawPins();
     viewFrom(new Vector3(0, 0.45, 1), new Vector3(0, 0, 0), distance, animate);

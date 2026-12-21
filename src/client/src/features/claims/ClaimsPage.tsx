@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { z } from 'zod';
 import { getJson, post, put, writeJson } from '../../lib/http';
+import { calendarDate } from '../../lib/practice-time';
 
 const claim = z.object({
   id: z.uuid(),
@@ -171,7 +172,7 @@ export function ClaimsPage() {
             {exceptions.data.map((item) => (
               <li key={`${item.patientId}-${item.carrier}`}>
                 <Link to={`/patients/${item.patientId}`}>{item.patientName}</Link>, {item.carrier}:{' '}
-                {item.summary} (visit {new Date(`${item.forDate}T12:00:00`).toLocaleDateString()})
+                {item.summary} (visit {calendarDate(item.forDate)})
               </li>
             ))}
           </ul>

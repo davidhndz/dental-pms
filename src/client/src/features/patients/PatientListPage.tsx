@@ -3,6 +3,7 @@ import { Plus, Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { searchPatients } from './patient-api';
+import { calendarDate } from '../../lib/practice-time';
 
 export function PatientListPage() {
   const [input, setInput] = useState('');
@@ -110,7 +111,7 @@ export function PatientListPage() {
                           </Link>
                           <span className="record-reference">{patient.patientNumber}</span>
                         </td>
-                        <td>{patient.birthDate}</td>
+                        <td>{calendarDate(patient.birthDate)}</td>
                         <td>{patient.phone ?? '—'}</td>
                         <td>{patient.primaryProviderName ?? '—'}</td>
                         <td>

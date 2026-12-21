@@ -9,12 +9,12 @@ All data is synthetic.
 
 | Username | Role | Good for |
 | --- | --- | --- |
-| `frontdesk` | Front desk | Schedule, check-in, scan inbox, payments |
+| `frontdesk` | Front desk (Jamie Ortiz) | Schedule, check-in, scan inbox, payments |
 | `provider` | Dentist (Dr. Morgan Ellis) | Chart, X-rays, 3D scans, presentation, design review, notes |
-| `hygienist` | Hygienist | Perio charting, X-rays |
-| `manager` | Office manager | Close the day, reports, audit log |
-| `billing` | Billing coordinator | Claims and accounts |
-| `admin` | Administrator | Settings, staff, printers, demo controls |
+| `hygienist` | Hygienist (Sam Patel) | Perio charting, X-rays |
+| `manager` | Office manager (Casey Nguyen) | Close the day, reports, audit log |
+| `billing` | Billing coordinator (Drew Kim) | Claims and accounts |
+| `admin` | Administrator (Riley Chen) | Settings, staff, printers, demo controls |
 
 ## A five-minute tour
 
@@ -148,7 +148,7 @@ them, the app uses its built-in placeholders and everything still works. To add 
 | --- | --- | --- |
 | Backend (xUnit, real PostgreSQL in Testcontainers) | 219 | `cd src/server && dotnet test` |
 | Client (Vitest, typecheck, ESLint) | 47 | `cd src/client && npm ci && npm run typecheck && npm run lint && npm run test` |
-| Browser (Playwright, Chromium, against a fresh Docker demo) | 30 | `cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test` |
+| Browser (Playwright, Chromium, against a fresh Docker demo; phone and tablet widths too) | 34 | `cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test` |
 
 The browser tests start their own Compose project on port 18080 (`PMS_E2E_PORT` to change it).
 `.github/workflows/ci.yml` runs all three.

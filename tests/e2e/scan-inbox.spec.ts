@@ -20,6 +20,6 @@ test("front desk files a doubtful scan from the inbox and sees it on record", as
     await expect(scan.locator(".inbox-reason")).not.toBeEmpty();
     const fileButton = scan.getByRole("button", { name: /^File to / }).first();
     await fileButton.click();
-    await expect(recent.getByRole("row", { name: new RegExp(typed) }).first()).toContainText("by Front Desk");
+    await expect(recent.getByRole("row", { name: new RegExp(typed) }).first()).toContainText("by Jamie Ortiz");
   }
 });

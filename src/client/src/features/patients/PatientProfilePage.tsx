@@ -26,6 +26,7 @@ import { FeeScheduleField } from './FeeScheduleField';
 import { MedicalHistoryPanel } from './MedicalHistoryPanel';
 import { PatientForm } from './PatientForm';
 import { deactivatePatient, getPatient, loadMedicalHistory, type Patient } from './patient-api';
+import { calendarDate } from '../../lib/practice-time';
 
 export function PatientProfilePage({ edit = false }: { edit?: boolean }) {
   const { id } = useParams();
@@ -141,7 +142,7 @@ function PatientOverview({ patient }: { patient: Patient }) {
     },
   });
   const fields = [
-    ['Date of birth', patient.birthDate],
+    ['Date of birth', calendarDate(patient.birthDate)],
     ['Primary provider', patient.primaryProviderName],
     ['Phone', patient.phone],
     ['Email', patient.email],

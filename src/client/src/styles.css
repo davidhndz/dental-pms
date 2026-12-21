@@ -2061,8 +2061,9 @@ td {
 .kanban-columns {
   display: grid;
   gap: 0.6rem;
-  grid-template-columns: repeat(7, minmax(190px, 1fr));
-  overflow-x: auto;
+  /* All seven columns in one row on a wide screen; on narrower ones they wrap to more rows instead of scrolling
+     sideways, down to a single column on a phone. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
   padding-bottom: 0.5rem;
 }
 
@@ -4733,6 +4734,9 @@ kbd {
   .schedule-body {
     grid-template-columns: 14rem minmax(0, 1fr);
   }
+}
+/* Toolbar buttons keep their words on laptops; only narrower screens fall back to icons (with tooltips). */
+@media (max-width: 1100px) {
   .schedule-toolbar .toolbar-label {
     position: absolute;
     width: 1px;
@@ -5649,4 +5653,203 @@ kbd {
 
 .segmentation-note {
   font-size: 0.8rem;
+}
+
+/* The To book switch fills the side panel in two equal halves, and its labels never wrap. */
+.to-book .segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.to-book .segmented button {
+  white-space: nowrap;
+  padding-inline: 0.4rem;
+}
+
+/* Removing a row of weekly hours: a plain icon, not a field-shaped button. */
+.hours-remove {
+  align-self: end;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--muted, #5d6b64);
+  cursor: pointer;
+  display: inline-grid;
+  height: 2.25rem;
+  place-items: center;
+  width: 2.25rem;
+}
+.hours-remove:hover,
+.hours-remove:focus-visible {
+  background: #fbeaea;
+  color: #a12c2c;
+}
+
+/* ---- Small screens: phones and tablets held upright ---- */
+.menu-button,
+.menu-backdrop {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  /* The sidebar leaves the layout and slides in over the page from a menu button in the top bar. */
+  .app-shell,
+  .app-shell.collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    width: min(16rem, 82vw);
+    transform: translateX(-105%);
+    transition: transform 0.2s ease;
+    box-shadow: 0 0 2rem rgb(0 0 0 / 0.25);
+  }
+  .app-shell.menu-open .app-sidebar {
+    transform: none;
+  }
+  /* Inside the slide-out menu the labels always show, whatever the desktop collapse setting. */
+  .app-shell.collapsed .nav-label {
+    display: inline;
+  }
+  .app-shell.collapsed .app-sidebar .primary-nav a,
+  .app-shell.collapsed .app-sidebar .brand-lockup {
+    justify-content: flex-start;
+  }
+  .app-shell.collapsed .nav-badge {
+    position: static;
+    margin-left: auto;
+  }
+  .sidebar-toggle {
+    display: none;
+  }
+  .menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    border: 0;
+    background: rgb(10 30 24 / 0.4);
+  }
+  .menu-button {
+    display: inline-grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-left: -0.5rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: none;
+    color: #173b31;
+    cursor: pointer;
+  }
+  .app-topbar {
+    gap: 0.5rem;
+    padding: 0 0.75rem;
+  }
+  .topbar-actions {
+    margin-left: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar {
+    transition: none;
+  }
+}
+
+@media (max-width: 680px) {
+  /* Tab strips scroll sideways in one line instead of stacking several rows above the page. */
+  .workspace-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -0.25rem;
+    padding: 0 0.25rem 0.25rem;
+    scrollbar-width: none;
+  }
+  .workspace-tabs > * {
+    flex: none;
+  }
+  .workspace-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  /* Forms never grow wider than the screen; each row of weekly hours is the day, then its times. */
+  .workspace-form,
+  .form-surface {
+    min-width: 0;
+  }
+  .workspace-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hours-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .hours-row > .field:first-child {
+    grid-column: 1 / -1;
+  }
+  /* The day's numbers sit two to a row. */
+  .dashboard-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .app-main .workspace-content {
+    padding-top: 0.9rem;
+  }
+}
+
+@media (max-width: 680px) {
+  /* Wide tables scroll inside their panel instead of being cut off or pushing the page sideways. */
+  main table:not([class*='fc']) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  /* A day with several provider columns scrolls sideways within the calendar. */
+  .schedule-calendar {
+    overflow-x: auto;
+  }
+  .message-list .segmented {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .message-list .segmented button {
+    padding-inline: 0.4rem;
+    font-size: 0.85rem;
+  }
+}
+
+@media (max-width: 680px) {
+  main table:not([class*='fc']) {
+    min-width: 0;
+  }
+  /* Panels stacked in a grid never grow wider than the screen because of what is inside them. */
+  .materials-panel,
+  .economics-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tank-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .tank-row > :first-child,
+  .tank-row > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 680px) {
+  /* Above the tooth chart: the side labels and the teeth switch wrap to fit; only the teeth scroll sideways. */
+  .tooth-orientation {
+    min-width: 0;
+    flex-wrap: wrap;
+    row-gap: 0.4rem;
+  }
+}
+
+/* Below 1400px the toolbar takes two lines: the date with Book appointment, then the view and tools. */
+@media (max-width: 1400px) {
+  .schedule-toolbar > .primary-button {
+    order: 1;
+  }
+  .schedule-toolbar > .inline-actions + .inline-actions {
+    order: 2;
+  }
 }

@@ -661,10 +661,11 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
             <Search size={16} aria-hidden="true" />{' '}
             <span className="toolbar-label">Find a time</span>
           </button>
-          <button className="primary-button" onClick={() => newAppointment()}>
-            <CalendarPlus size={18} aria-hidden="true" /> Book appointment
-          </button>
         </div>
+        {/* Its own item: below 1400px it moves up beside the date, so the toolbar stays two lines. */}
+        <button className="primary-button" onClick={() => newAppointment()}>
+          <CalendarPlus size={18} aria-hidden="true" /> Book appointment
+        </button>
       </div>
       {notice && (
         <p

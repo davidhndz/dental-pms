@@ -10,6 +10,10 @@ namespace DentalPMS.Api.Features.Presentation.Agent;
 /// </summary>
 public static partial class DraftGuard
 {
+    private static readonly string[] StaffNotes =
+        ["dentist", "please check", "please confirm", "please verify", "the wording", "the text", "the screen", "is listed as",
+            "background", "the options show", "the draft", "the procedure is", "staff"];
+
     private static readonly string[] Forbidden =
         ["guarantee", "act now", "limited time", "hurry", "only today", "don't wait", "risk-free", "free of charge"];
 
@@ -21,6 +25,9 @@ public static partial class DraftGuard
 
         if (draft.Summary.Length is 0 or > 600 || draft.Caveats.Count > 4 || draft.Caveats.Any(text => text.Length > 240))
             return "The summary or caveats were missing or too long.";
+        // Caveats are shown to the patient. A note meant for the dentist or the staff doesn't belong there.
+        if (draft.Caveats.Select(text => text.ToLowerInvariant()).FirstOrDefault(text => StaffNotes.Any(text.Contains)) is { } note)
+            return $"A caveat was a note to staff, not to the patient: \"{note}\"";
 
         foreach (var item in draft.Items)
         {

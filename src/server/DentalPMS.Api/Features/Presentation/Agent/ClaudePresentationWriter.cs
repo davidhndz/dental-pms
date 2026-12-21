@@ -35,7 +35,9 @@ internal sealed class ClaudePresentationWriter(IConfiguration configuration) : I
         - The screen shows prices and times next to your text. Only mention a price, percentage or time if you copy it
           exactly as get_options gives it.
         - Never promise results or insurance payment. No urgency, discounts or sales language. No questions.
-        - If something is unclear, write a neutral sentence and add a short caveat instead of guessing.
+        - caveats: at most 3 short sentences written to the patient, such as that insurance amounts are estimates.
+          The patient reads them. Never put notes to the dentist or staff there, and never ask anyone to check,
+          confirm or verify anything. If something is unclear, write a neutral sentence instead of guessing.
         """;
 
     public async Task<ModelResult> WriteAsync(WriterFacts facts, CancellationToken token)

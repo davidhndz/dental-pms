@@ -100,6 +100,13 @@ public sealed class ChairsidePresentationTests(PmsTestHost host) : IClassFixture
         Assert.NotNull(DraftGuard.Problem(Draft("Covered at 80%."), facts));
         Assert.NotNull(DraftGuard.Problem(Draft("We guarantee it will be covered."), facts));
         Assert.NotNull(DraftGuard.Problem(new PresentationDraft([], "Summary.", [], "x", null, null), facts));
+
+        // Caveats are for the patient: a note to the dentist falls back to the template.
+        PresentationDraft WithCaveat(string caveat) =>
+            new([new DraftItem("item-1", "Tooth 19: a cavity", "Ready today at 2:40 PM.", "")], "Summary.", [caveat], "x", null, null);
+        Assert.Null(DraftGuard.Problem(WithCaveat("Insurance amounts are estimates, not a promise of payment."), facts));
+        Assert.NotNull(DraftGuard.Problem(WithCaveat("The procedure is listed as a crown. Please confirm with the dentist."), facts));
+        Assert.NotNull(DraftGuard.Problem(WithCaveat("No timing is stated in the text. Please check the screen times."), facts));
     }
 
     // ---- Scan markers -----------------------------------------------------------------------------------------------

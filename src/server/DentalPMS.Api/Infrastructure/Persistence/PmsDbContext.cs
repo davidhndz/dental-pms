@@ -96,6 +96,7 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
     public DbSet<AgentRun> AgentRuns => Set<AgentRun>();
     public DbSet<Features.Agents.AgentProposal> AgentProposals => Set<Features.Agents.AgentProposal>();
     public DbSet<Features.Agents.AgentTrigger> AgentTriggers => Set<Features.Agents.AgentTrigger>();
+    public DbSet<Features.Segmentation.ScanSegmentationResult> ScanSegmentations => Set<Features.Segmentation.ScanSegmentationResult>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -158,5 +159,6 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options)
         Features.Recall.RecallMapping.MapRecall(builder);
         builder.MapPresentations();
         Features.Agents.AgentMapping.MapAgents(builder);
+        Features.Segmentation.SegmentationMapping.MapSegmentation(builder);
     }
 }

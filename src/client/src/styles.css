@@ -5569,3 +5569,84 @@ kbd {
 .thread-suggestion .proposal-card {
   background: #fff;
 }
+
+/* Demo branch: AI tooth segmentation under the 3D scan. */
+.segmentation {
+  margin-top: 0.75rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid #e3ebe6;
+  border-radius: 12px;
+  background: #fbfdfc;
+}
+
+.segmentation header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.segmentation h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.segmentation p {
+  margin: 0.5rem 0 0;
+}
+
+.segmented-control {
+  display: inline-flex;
+  margin-top: 0.6rem;
+  border: 1px solid #cfdcd5;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.segmented-control button {
+  padding: 0.35rem 0.75rem;
+  border: 0;
+  background: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.segmented-control button + button {
+  border-left: 1px solid #cfdcd5;
+}
+
+.segmented-control button[aria-pressed='true'] {
+  background: #2d5b4a;
+  color: #fff;
+}
+
+.segmentation-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0 0;
+}
+
+.segmentation-stats div {
+  display: flex;
+  flex-direction: column;
+}
+
+.segmentation-stats dt {
+  color: #5d6b64;
+  font-size: 0.8rem;
+}
+
+.segmentation-stats dd {
+  margin: 0.1rem 0 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.segmentation-note {
+  font-size: 0.8rem;
+}

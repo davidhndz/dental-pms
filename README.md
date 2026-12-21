@@ -55,6 +55,30 @@ Also there: perio charting by keyboard with comparison to the last exam (`hygien
 what happened in the visit, outside lab cases with due dates, staff and patient messages, intake forms, recall, an
 audit log, and the cost of printing in the office against sending to a lab (**Economics**, `admin`).
 
+## AI tooth segmentation
+
+A real machine-learning model labels each tooth on incoming scans.
+
+- **In the scan inbox:** every scan that arrives is labelled by the model in the background (about 4 s each), before
+  anyone files it. **Show 3D** colours each tooth, and filing the scan puts the labelled scan on the patient's record,
+  so clicking a tooth on it lines up with the tooth chart, that tooth's X-rays and the shared notes. Try
+  **Scan inbox → Simulate a scan**, wait a few seconds, then file it.
+- **On a patient's chart:** a scan that didn't come through the inbox can be labelled with **Segment with AI** under
+  the 3D scan, for example on **Patients → Owen Takahashi → Chart** as `provider`.
+
+- **Model:** iMeshSegNet (Wu et al., IEEE TMI 2022) with the checkpoint its authors trained on Teeth3DS. It runs on the
+  CPU in its own container (`services/segmenter`), about 3–8 seconds and at most about 1.7 GB per jaw.
+- **What you see:** each tooth in its own colour, a switch between the expert's labels and the model's, the time
+  taken, and how closely the two agree: tooth outlines (Dice, teeth vs gum), tooth numbers (mean Dice per tooth),
+  triangles labelled the same, and any tooth found but numbered differently.
+- **Expert labels as the reference:** the demo's Teeth3DS scans come with an expert's labels. The
+  record uses the model's labels, and the expert's are kept only to score the model against.
+- **Honest scoring:** the demo's Teeth3DS scans were part of the model's training data, and the viewer says so. The
+  authors report Dice 0.914 on Teeth3DS's 600 held-out test scans. Scans from the official test lists are marked as
+  held out.
+- **Licences:** the model code is MIT (credited in `services/segmenter`); the checkpoint is downloaded at build time,
+  never committed, and was trained on Teeth3DS (CC BY-NC-ND 4.0, non-commercial).
+
 ## What is real and what is simulated
 
 The brief asked for a working PMS without external integrations, so every outside system is simulated inside the

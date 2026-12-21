@@ -48,6 +48,8 @@ export type ScanScene = {
   highlightTooth(tooth: number | null): void;
   /** Tints teeth by colour, such as the condition recorded on each one. */
   setToothTints(tints: ReadonlyMap<number, string>): void;
+  /** Gives every tooth its own colour, to compare two labellings of the same scan. */
+  setColorByTooth(on: boolean): void;
   /** A spot on top of a labelled tooth to pin a note to, in the file's own coordinates. */
   toothAnchor(tooth: number): { point: Vector3Tuple; normal: Vector3Tuple } | null;
   /** Turns the camera to a labelled tooth. */
@@ -69,6 +71,18 @@ const START_TURN = (3 * Math.PI) / 2;
 const TOOTH = new Color('#efe7da');
 const GUM = new Color('#e2aaa4');
 const HIGHLIGHT = new Color('#2f9e7e');
+// Neighbouring teeth get clearly different colours, so a boundary or a wrong number stands out.
+const PALETTE = [
+  '#4e79a7',
+  '#f28e2b',
+  '#59a14f',
+  '#e15759',
+  '#76b7b2',
+  '#edc948',
+  '#b07aa1',
+  '#ff9da7',
+  '#9c755f',
+].map((hex) => new Color(hex));
 
 /**
  * A small three.js scene for one intraoral scan: soft studio light, orbit controls, click-to-pin and camera moves to a
@@ -127,6 +141,7 @@ export function createScanScene(container: HTMLElement): ScanScene {
   let toothMap: Uint8Array | null = null;
   let highlighted: number | null = null;
   let tints = new Map<number, Color>();
+  let byTooth = false;
   let marking = false;
   let pickHandler: ((pick: Pick) => void) | undefined;
   let markerHandler: ((id: string) => void) | undefined;
@@ -193,7 +208,9 @@ export function createScanScene(container: HTMLElement): ScanScene {
           ? GUM
           : tooth === highlighted
             ? HIGHLIGHT
-            : (tints.get(tooth as number) ?? TOOTH);
+            : byTooth
+              ? PALETTE[tooth % PALETTE.length]!
+              : (tints.get(tooth as number) ?? TOOTH);
       for (let corner = 0; corner < 3; corner++) {
         const offset = (triangle * 3 + corner) * 3;
         colors[offset] = color.r;
@@ -467,6 +484,11 @@ export function createScanScene(container: HTMLElement): ScanScene {
       tints = new Map(
         [...next].map(([tooth, color]) => [tooth, TOOTH.clone().lerp(new Color(color), 0.6)]),
       );
+      paintTeeth();
+    },
+    setColorByTooth(on) {
+      if (on === byTooth) return;
+      byTooth = on;
       paintTeeth();
     },
     toothAnchor(tooth) {

@@ -4444,6 +4444,56 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DentalPMS.Api.Features.Segmentation.ScanSegmentationResult", b =>
+                {
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<bool?>("HeldOut")
+                        .HasColumnType("boolean")
+                        .HasColumnName("held_out");
+
+                    b.Property<double>("InferenceSeconds")
+                        .HasColumnType("double precision")
+                        .HasColumnName("inference_seconds");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("model");
+
+                    b.Property<byte[]>("ReferenceToothMap")
+                        .HasColumnType("bytea")
+                        .HasColumnName("reference_tooth_map");
+
+                    b.Property<double>("Seconds")
+                        .HasColumnType("double precision")
+                        .HasColumnName("seconds");
+
+                    b.Property<int>("SimplifiedTriangles")
+                        .HasColumnType("integer")
+                        .HasColumnName("simplified_triangles");
+
+                    b.Property<byte[]>("ToothMap")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("tooth_map");
+
+                    b.HasKey("SubjectId");
+
+                    b.ToTable("scan_segmentation", (string)null);
+                });
+
             modelBuilder.Entity("DentalPMS.Api.Features.Treatments.AppointmentTreatment", b =>
                 {
                     b.Property<Guid>("Id")

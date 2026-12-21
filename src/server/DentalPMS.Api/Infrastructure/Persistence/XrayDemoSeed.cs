@@ -20,7 +20,7 @@ internal static class XrayDemoSeed
         var uploader = DemoSeed.DemoId(1, 10);
         DenparLibrary? denpar = null;
         var used = new HashSet<int>();
-        foreach (var (number, missing) in new[] { (106, new[] { 1, 16, 32 }), (102, new[] { 1, 17 }) })
+        foreach (var (number, missing) in new[] { (106, new[] { 1, 16, 32 }), (102, new[] { 1, 17 }), (301, new[] { 1, 16, 17, 32 }) })
         {
             var patient = DemoSeed.DemoId(7, number);
             if (!await database.Patients.AnyAsync(item => item.Id == patient, token) ||

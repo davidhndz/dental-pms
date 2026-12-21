@@ -34,6 +34,22 @@ internal sealed class ShowcaseScanLibrary
     /// The <paramref name="index"/>th scan of the wanted jaw, or of the other jaw when this one has none. Returns null
     /// when the file is not a valid scan.
     /// </summary>
+    /// <summary>The Teeth3DS ids of the library's scans of one arch, in file order.</summary>
+    public IEnumerable<string> SourceIds(string arch) =>
+        byArch.GetValueOrDefault(arch, []).Select(path => Path.GetFileNameWithoutExtension(path).Split('_')[0]);
+
+    /// <summary>A specific Teeth3DS scan by its id, such as the demo patient's.</summary>
+    public LibraryScan? PickSource(string source)
+    {
+        foreach (var (arch, files) in byArch)
+        {
+            var index = Array.FindIndex(files, path => Path.GetFileName(path).StartsWith(source + "_", StringComparison.OrdinalIgnoreCase));
+            if (index >= 0) return Pick(arch, index);
+        }
+
+        return null;
+    }
+
     public LibraryScan? Pick(string arch, int index)
     {
         if (!byArch.TryGetValue(arch, out var files))
@@ -44,7 +60,11 @@ internal sealed class ShowcaseScanLibrary
         var path = files[index % files.Length];
         var content = File.ReadAllBytes(path);
         var format = ScanFormat.Detect(path, content);
-        return format is null ? null : new LibraryScan(content, format, arch, format == "obj" ? ToothMap(path, content) : null);
+        if (format is null) return null;
+        var map = format == "obj" ? ToothMap(path, content) : null;
+        // A labelled scan is a Teeth3DS case: keep its id (the file name before _upper/_lower) so it can be traced.
+        var source = map is null ? null : Path.GetFileNameWithoutExtension(path).Split('_')[0];
+        return new LibraryScan(content, format, arch, map, source);
     }
 
     /// <summary>
@@ -124,4 +144,4 @@ internal sealed class ShowcaseScanLibrary
     }
 }
 
-internal sealed record LibraryScan(byte[] Content, string Format, string Arch, byte[]? ToothMap);
+internal sealed record LibraryScan(byte[] Content, string Format, string Arch, byte[]? ToothMap, string? Source = null);

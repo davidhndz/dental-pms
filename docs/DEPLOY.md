@@ -44,6 +44,7 @@ rsync -a --partial scan-library/ root@SERVER_IP:/opt/scan-library/
 On the server:
 
 ```bash
+chmod -R a+rX /opt/scan-library   # the app runs as its own user and must be able to read the scans
 git clone -b main /tmp/pms.bundle /opt/dental-pms
 cd /opt/dental-pms
 cp deploy/.env.example deploy/.env
@@ -79,7 +80,7 @@ When `migrate` exits and Caddy reports its certificate, open `https://PMS_DOMAIN
 Reviewers share the demo accounts, so put the data back every night at 3 AM Pacific (11:00 UTC):
 
 ```bash
-(crontab -l 2>/dev/null; echo '0 11 * * * /opt/dental-pms/deploy/reset-demo.sh >> /var/log/pms-reset.log 2>&1') | crontab -
+(crontab -l 2>/dev/null; echo '0 11 * * * chmod -R a+rX /opt/scan-library && /opt/dental-pms/deploy/reset-demo.sh >> /var/log/pms-reset.log 2>&1') | crontab -
 ```
 
 Run `/opt/dental-pms/deploy/reset-demo.sh` by hand at any time for a clean demo.

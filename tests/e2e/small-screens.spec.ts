@@ -9,7 +9,7 @@ const scrollsSideways = (page: Page) =>
       .filter((item) => item.getBoundingClientRect().right > width + 1)
       .filter((item) => !(item.parentElement && item.parentElement.getBoundingClientRect().right > width + 1))
       .slice(0, 3)
-      .map((item) => `${item.tagName.toLowerCase()}.${String(item.className).split(" ").join(".")}`)
+      .map((item) => `${item.tagName.toLowerCase()}.${String(item.className).split(" ").join(".")} "${(item.textContent ?? "").trim().slice(0, 60)}"`)
       .join(", ") || "something outside main";
   });
 

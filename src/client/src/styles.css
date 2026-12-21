@@ -2113,6 +2113,19 @@ td {
   padding: 0.5rem;
 }
 
+/* Columns and cards shrink to their share of the board; long names and buttons wrap inside the card. */
+.kanban-column,
+.kanban-card,
+.kanban-card > * {
+  min-width: 0;
+}
+.kanban-card {
+  overflow-wrap: anywhere;
+}
+.kanban-card .secondary-button {
+  white-space: normal;
+}
+
 .kanban-card[draggable='true'] {
   cursor: grab;
 }

@@ -348,10 +348,11 @@ function OnThePrinters({
                       <strong>{current.appliance}</strong>
                       <span>{current.patientName}</span>
                       <span className="muted">
-                        {current.telemetryPercent != null ? `${current.telemetryPercent}% · ` : ''}
-                        {current.readyAt
-                          ? `ready ${clockLabel(current.readyAt, zone)}`
-                          : 'printing'}
+                        {state === 'Finished'
+                          ? 'Printed · waiting to unload'
+                          : `${current.telemetryPercent != null ? `${current.telemetryPercent}% · ` : ''}${
+                              current.readyAt ? `ready ${clockLabel(current.readyAt, zone)}` : 'printing'
+                            }`}
                       </span>
                     </>
                   ) : (

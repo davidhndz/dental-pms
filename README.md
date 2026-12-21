@@ -4,8 +4,9 @@ A staff-facing dental practice management system for one practice, built so that
 workflow lives inside the PMS rather than beside it. Chairs, people and printers share one schedule, so a same-day
 crown is only promised when a printer, an operator and a finishing station can actually make it.
 
-**Live demo:** _link to be added_ · Sign in with any account below; the password is `DentalDemo!2026`.
-All data is synthetic.
+**Live demo:** <https://pms.davidhndz.com> · Sign in with any account below; the password for the live demo is
+shared with reviewers directly. When you run it yourself, the password is set in `.env.example`. All data is
+synthetic.
 
 | Username | Role | Good for |
 | --- | --- | --- |

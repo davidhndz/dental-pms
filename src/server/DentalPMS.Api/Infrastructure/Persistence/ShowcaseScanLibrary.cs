@@ -34,6 +34,22 @@ internal sealed class ShowcaseScanLibrary
     /// The <paramref name="index"/>th scan of the wanted jaw, or of the other jaw when this one has none. Returns null
     /// when the file is not a valid scan.
     /// </summary>
+    /// <summary>The Teeth3DS ids of the library's scans of one arch, in file order.</summary>
+    public IEnumerable<string> SourceIds(string arch) =>
+        byArch.GetValueOrDefault(arch, []).Select(path => Path.GetFileNameWithoutExtension(path).Split('_')[0]);
+
+    /// <summary>A specific Teeth3DS scan by its id, such as the demo patient's.</summary>
+    public LibraryScan? PickSource(string source)
+    {
+        foreach (var (arch, files) in byArch)
+        {
+            var index = Array.FindIndex(files, path => Path.GetFileName(path).StartsWith(source + "_", StringComparison.OrdinalIgnoreCase));
+            if (index >= 0) return Pick(arch, index);
+        }
+
+        return null;
+    }
+
     public LibraryScan? Pick(string arch, int index)
     {
         if (!byArch.TryGetValue(arch, out var files))

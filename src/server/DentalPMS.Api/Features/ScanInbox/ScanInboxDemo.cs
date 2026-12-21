@@ -1,3 +1,4 @@
+using DentalPMS.Api.Features.Scheduling;
 using System.Text;
 using DentalPMS.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +44,50 @@ internal static class ScanInboxDemo
     /// <summary>One more scan, as if a scanner just sent it, for a random patient with a random kind of match.</summary>
     public static async Task<Guid?> SimulateAsync(PmsDbContext database, DateTimeOffset now, string? libraryRoot, Guid actor, CancellationToken token)
     {
+        // A patient in the chair who hasn't been scanned yet is who the scanner is scanning: exact name and birth date,
+        // so it files itself to their record.
+        var inChair = await (from visit in database.Appointments
+                             join person in database.Patients on visit.PatientId equals person.Id
+                             join room in database.Operatories on visit.OperatoryId equals room.Id
+                             where (visit.Status == AppointmentStatus.CheckedIn || visit.Status == AppointmentStatus.InTreatment) &&
+                                   visit.ScheduledStart > now.AddHours(-12) && visit.ScheduledStart < now.AddHours(12) &&
+                                   !database.PatientScans.Any(scan => scan.PatientId == person.Id && scan.UploadedAt > now.AddHours(-12))
+                             orderby visit.ScheduledStart
+                             select new { person.Id, person.FirstName, person.LastName, person.BirthDate, Room = room.Name })
+            .AsNoTracking().FirstOrDefaultAsync(token);
+        if (inChair is not null)
+        {
+            var chairLibrary = ShowcaseScanLibrary.Open(libraryRoot);
+            LibraryScan? chosen = null;
+            if (inChair.Id == JourneyDemoSeed.PatientId && chairLibrary is not null)
+            {
+                // A scan that is on nobody's record yet, so it files itself instead of waiting as a duplicate.
+                var used = (await database.PatientScans.Select(scan => scan.FileName).ToListAsync(token))
+                    .Concat(await database.ScanInboxItems.Select(item => item.FileName).ToListAsync(token))
+                    .Select(name => System.Text.RegularExpressions.Regex.Match(name, "teeth3ds-([A-Za-z0-9]+)"))
+                    .Where(match => match.Success).Select(match => match.Groups[1].Value.ToUpperInvariant()).ToHashSet();
+                foreach (var scanId in JourneyDemoSeed.PreferredScans.Concat(chairLibrary.SourceIds("upper")).Take(40))
+                {
+                    if (used.Contains(scanId.ToUpperInvariant()) || chairLibrary.PickSource(scanId) is not { } candidate) continue;
+                    var sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(candidate.Content));
+                    if (await database.PatientScans.AnyAsync(scan => scan.Sha256 == sha, token) ||
+                        await database.ScanInboxItems.AnyAsync(item => item.Sha256 == sha, token)) continue;
+                    chosen = candidate;
+                    break;
+                }
+            }
+
+            var chairPick = Random.Shared.Next(20, 140);
+            var (scanContent, scanFormat, scanMap, scanArch) = chosen is not null
+                ? (chosen.Content, chosen.Format, chosen.ToothMap, chosen.Arch)
+                : Content(chairLibrary, chairPick, "upper", unique: now.ToUnixTimeMilliseconds().ToString());
+            var fileName = chosen?.Source is { } id ? $"scan-teeth3ds-{id}.{scanFormat}" : Name("scan", chairLibrary, chairPick, "upper", scanFormat);
+            var received = await ScanInboxEndpoints.ReceiveCoreAsync(database, now, "ScanOS", $"scanos-sim-{Guid.NewGuid():N}",
+                $"{inChair.Room} scanner", $"{inChair.FirstName} {inChair.LastName}", inChair.BirthDate, scanArch, fileName, scanFormat,
+                scanContent, scanMap, now, actor, token);
+            return received.Id;
+        }
+
         var patients = await database.Patients.AsNoTracking().Where(item => item.Active)
             .Select(item => new { item.FirstName, item.LastName, item.BirthDate }).ToListAsync(token);
         if (patients.Count == 0) return null;

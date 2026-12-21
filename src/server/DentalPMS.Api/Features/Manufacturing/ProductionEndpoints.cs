@@ -120,7 +120,8 @@ internal static class ProductionEndpoints
     {
         var user = await users.GetUserAsync(context.User);
         if (user is null || string.IsNullOrEmpty(request.Password) || request.Password.Length > 256 ||
-            !(await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true)).Succeeded)
+            !(await signIn.CheckPasswordSignInAsync(user, request.Password,
+                lockoutOnFailure: !DemoSeed.IsShared(context.RequestServices.GetRequiredService<IConfiguration>(), user.UserName))).Succeeded)
             return ApiProblem.Result(context, 403, "That password is not correct.", "PASSWORD_INCORRECT");
 
         await using var transaction = await database.BeginSchedulingWriteAsync(token);

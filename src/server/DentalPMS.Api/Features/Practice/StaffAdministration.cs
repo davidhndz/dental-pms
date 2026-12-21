@@ -112,6 +112,16 @@ internal static class StaffAdministration
             resource = await database.Resources.SingleAsync(item => item.Id == resourceId.Value, cancellationToken);
             user = await users.FindByIdAsync(staff.IdentityUserId.ToString())
                 ?? throw new InvalidOperationException("Staff identity is missing.");
+            if (DemoSeed.IsShared(context.RequestServices.GetRequiredService<IConfiguration>(), user.UserName) &&
+                (!string.Equals(user.UserName, request.Username.Trim(), StringComparison.Ordinal) ||
+                 !string.IsNullOrEmpty(request.Password) || !request.Active ||
+                 !(await users.GetRolesAsync(user)).Contains(request.Role)))
+            {
+                return ApiProblem.Result(context, 409,
+                    "This is a shared demo account, so its username, password, role and status can't be changed here. Add a new staff member to try it.",
+                    "DEMO_ACCOUNT");
+            }
+
             if (!string.Equals(user.UserName, request.Username.Trim(), StringComparison.Ordinal))
             {
                 var renamed = await users.SetUserNameAsync(user, request.Username.Trim());

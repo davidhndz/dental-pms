@@ -18,6 +18,13 @@ public static class DemoSeed
         new("billing", "Billing Coordinator", StaffRoles.Billing, 13)
     ];
 
+    /// <summary>
+    /// True for the accounts every reviewer of the live demo shares. With Demo:SharedAccounts on, their sign-in can't be
+    /// changed (password, username, role, active, two-step sign-in), so one visitor can't lock the others out.
+    /// </summary>
+    public static bool IsShared(IConfiguration configuration, string? userName) =>
+        configuration.GetValue<bool>("Demo:SharedAccounts") && Accounts.Any(account => account.Username == userName);
+
     public static async Task ApplyAsync(
         IServiceProvider services, string password, CancellationToken cancellationToken, bool seedSchedule = true)
     {

@@ -13,6 +13,8 @@ services:
     ports: !reset []
     environment:
       Demo__LoopbackHttp: 'false'
+      # Every reviewer shares the demo logins: keep their passwords, roles and two-step sign-in unchangeable.
+      Demo__SharedAccounts: 'true'
       Proxy__TrustForwardedHeaders: 'true'
 
   segmenter:

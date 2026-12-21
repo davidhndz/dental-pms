@@ -1,3 +1,4 @@
+using DentalPMS.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 
@@ -104,6 +105,8 @@ public static class AuthEndpoints
     {
         var user = await users.GetUserAsync(context.User);
         if (user is null) return Problem(context, 401, "Sign-in required", "AUTH_REQUIRED");
+        if (DemoSeed.IsShared(context.RequestServices.GetRequiredService<IConfiguration>(), user.UserName))
+            return Problem(context, 409, "Two-step sign-in is off for the shared demo accounts, so other visitors can still sign in.", "DEMO_ACCOUNT");
         if (user.TwoFactorEnabled) return Problem(context, 409, "The authenticator app is already on. Turn it off first.", "MFA_ALREADY_ON");
         await users.ResetAuthenticatorKeyAsync(user);
         // Changing the key changes the account's security stamp; renew this sign-in so the person stays signed in.
@@ -119,6 +122,8 @@ public static class AuthEndpoints
     {
         var user = await users.GetUserAsync(context.User);
         if (user is null) return Problem(context, 401, "Sign-in required", "AUTH_REQUIRED");
+        if (DemoSeed.IsShared(context.RequestServices.GetRequiredService<IConfiguration>(), user.UserName))
+            return Problem(context, 409, "Two-step sign-in is off for the shared demo accounts, so other visitors can still sign in.", "DEMO_ACCOUNT");
         if (user.TwoFactorEnabled) return Problem(context, 409, "The authenticator app is already on.", "MFA_ALREADY_ON");
         if (await users.GetAuthenticatorKeyAsync(user) is null || !await CodeAcceptedAsync(users, user, request.Code, allowRecovery: false))
             return Problem(context, 400, "That code was not accepted. Check the app shows Dental PMS and try the current code.", "MFA_INVALID");

@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { hasScanLibrary, noScanLibrary } from "./scan-library";
 
 const owen = "da100000-0000-4000-8007-000000000106";
 
 test("a provider runs AI tooth segmentation on a scan and sees it scored against the expert labels", async ({ page }) => {
+  test.skip(!hasScanLibrary, noScanLibrary);
   test.setTimeout(90_000);
   await page.goto("/login");
   await page.getByLabel("Username").fill("provider");

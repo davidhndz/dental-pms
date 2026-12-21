@@ -148,7 +148,7 @@ them, the app uses its built-in placeholders and everything still works. To add 
 | --- | --- | --- |
 | Backend (xUnit, real PostgreSQL in Testcontainers) | 219 | `cd src/server && dotnet test` |
 | Client (Vitest, typecheck, ESLint) | 47 | `cd src/client && npm ci && npm run typecheck && npm run lint && npm run test` |
-| Browser (Playwright, Chromium, against a fresh Docker demo; phone and tablet widths too) | 34 | `cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test` |
+| Browser (Playwright, Chromium, against a fresh Docker demo; phone and tablet widths too) | 32 | `cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test` |
 
 The browser tests start their own Compose project on port 18080 (`PMS_E2E_PORT` to change it).
 `.github/workflows/ci.yml` runs all three.
@@ -167,3 +167,9 @@ For client development, run `npm run dev` in `src/client`; Vite proxies `/api` t
 - **Procedure codes:** CDT codes are used for demonstration only.
 
 This is a prototype with synthetic data, not a validated clinical system.
+
+## Copyright
+
+© 2026 David Hernandez. All rights reserved, except the third-party parts credited above, which keep their own
+licences. The code is public so it can be read and evaluated; no licence is granted to copy, modify or use it
+otherwise.

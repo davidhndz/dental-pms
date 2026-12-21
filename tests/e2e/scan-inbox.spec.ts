@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { hasScanLibrary, noScanLibrary } from "./scan-library";
 
 test("front desk files a doubtful scan from the inbox and sees it on record", async ({ page }) => {
+  test.skip(!hasScanLibrary, noScanLibrary);
   await page.goto("/login");
   await page.getByLabel("Username").fill("frontdesk");
   await page.getByLabel("Password").fill(process.env.PMS_DEMO_PASSWORD ?? "DentalDemo!2026");

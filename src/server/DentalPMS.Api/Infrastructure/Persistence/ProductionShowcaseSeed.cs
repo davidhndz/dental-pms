@@ -309,7 +309,8 @@ internal static class ProductionShowcaseSeed
                 Id = DemoSeed.DemoId(43, number),
                 TreatmentItemId = item.Id,
                 DeliveryAppointmentId = visit?.Id,
-                RequiredBy = visit?.ScheduledStart ?? (spec.State == State.Late ? plannedReady.AddMinutes(-30) : Local(spec.Day + 7, 12, 0)),
+                // With a fitting, the fitting is the deadline; only a case without one carries its own due time.
+                RequiredBy = visit is not null ? null : spec.State == State.Late ? plannedReady.AddMinutes(-30) : Local(spec.Day + 7, 12, 0),
                 InputReadyAt = now.AddDays(-3),
                 InputReadyById = frontDesk,
                 ScanId = scan.Id,

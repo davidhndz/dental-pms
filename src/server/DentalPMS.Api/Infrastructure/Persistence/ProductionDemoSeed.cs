@@ -89,8 +89,7 @@ internal static class ProductionDemoSeed
             Id = requirementId,
             TreatmentItemId = treatment.Id,
             DeliveryAppointmentId = visit.Id,
-            CompatibilityTag = "night-guard-resin",
-            RequiredBy = visit.ScheduledStart
+            CompatibilityTag = "night-guard-resin"
         };
         requirement.Initialize(staffId, now);
         database.FabricationRequirements.Add(requirement);

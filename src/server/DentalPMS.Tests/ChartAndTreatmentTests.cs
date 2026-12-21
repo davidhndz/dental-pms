@@ -190,6 +190,18 @@ public sealed class ChartAndTreatmentTests(PmsTestHost host) : IClassFixture<Pms
         var booked = await winner.Content.ReadFromJsonAsync<JsonElement>();
         var appointmentId = booked.GetProperty("id").GetGuid();
         Assert.Equal(itemId, Assert.Single(booked.GetProperty("treatments").EnumerateArray()).GetProperty("id").GetGuid());
+        // A part due exactly at this fitting.
+        var requirement = new DentalPMS.Api.Features.Manufacturing.FabricationRequirement
+        {
+            Id = Guid.NewGuid(),
+            TreatmentItemId = itemId,
+            DeliveryAppointmentId = appointmentId,
+            RequiredBy = booked.GetProperty("scheduledStart").GetDateTimeOffset(),
+            CompatibilityTag = "test"
+        };
+        requirement.Initialize(null, DateTimeOffset.UtcNow);
+        database.FabricationRequirements.Add(requirement);
+        await database.SaveChangesAsync();
 
         using var changePatient = await PmsTestHost.SendVerifiedAsync(desk, HttpMethod.Put, $"/api/v1/appointments/{appointmentId}", new
         {
@@ -214,6 +226,14 @@ public sealed class ChartAndTreatmentTests(PmsTestHost host) : IClassFixture<Pms
         });
         moved.EnsureSuccessStatusCode();
         var rescheduled = await moved.Content.ReadFromJsonAsync<JsonElement>();
+        // Moving the fitting moves the part's due time with it.
+        await using (var check = host.Services.CreateAsyncScope())
+        {
+            var due = await check.ServiceProvider.GetRequiredService<PmsDbContext>().FabricationRequirements.AsNoTracking()
+                .SingleAsync(row => row.Id == requirement.Id);
+            Assert.Equal(rescheduled.GetProperty("scheduledStart").GetDateTimeOffset(), due.RequiredBy);
+        }
+
         Assert.True(Assert.Single(rescheduled.GetProperty("treatments").EnumerateArray()).GetProperty("active").GetBoolean());
         var cancelled = await PostAsync(desk, $"/api/v1/appointments/{appointmentId}/cancel",
             new { expectedVersion = rescheduled.GetProperty("version").GetGuid() });

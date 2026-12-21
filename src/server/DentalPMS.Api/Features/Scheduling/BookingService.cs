@@ -140,6 +140,17 @@ internal sealed class BookingService(
             // A confirmation is for a time; a moved visit needs confirming again.
             appointment.ConfirmedAt = null;
             appointment.ConfirmedVia = null;
+
+            // A part that was due exactly at the fitting is due at the new fitting time. Without this a fitting moved
+            // later (for a late print) still counted as late against the old time.
+            var previousStart = appointment.ScheduledStart;
+            foreach (var due in await database.FabricationRequirements
+                         .Where(item => item.DeliveryAppointmentId == appointment.Id && item.RequiredBy == previousStart)
+                         .ToListAsync(cancellationToken))
+            {
+                due.RequiredBy = start;
+                due.MarkChanged(actor, now);
+            }
         }
 
         appointment.ScheduledStart = start;

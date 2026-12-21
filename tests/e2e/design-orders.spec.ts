@@ -29,6 +29,8 @@ test("dentist sends a crown design back, then approves the new revision", async 
   await admin.getByLabel("Password").fill(process.env.PMS_DEMO_PASSWORD ?? "DentalDemo!2026");
   await admin.getByRole("button", { name: "Sign in" }).click();
   await admin.waitForURL(/\/today/);
+  const simulator = await admin.evaluate(async () => (await fetch("/api/v1/demo/simulator")).status);
+  test.skip(simulator === 404, "The simulated designer runs only with the demo simulator on (PMS_SIMULATOR).");
   const fired = await admin.evaluate(async () => {
     const token = (await (await fetch("/api/v1/auth/csrf")).json()).token;
     const response = await fetch("/api/v1/demo/simulator/events", {

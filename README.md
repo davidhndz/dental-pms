@@ -148,7 +148,7 @@ them, the app uses its built-in placeholders and everything still works. To add 
 | --- | --- | --- |
 | Backend (xUnit, real PostgreSQL in Testcontainers) | 208 | `cd src/server && dotnet test` |
 | Client (Vitest, typecheck, ESLint) | 47 | `cd src/client && npm ci && npm run typecheck && npm run lint && npm run test` |
-| Browser (Playwright, Chromium, against a fresh Docker demo) | 28 | `cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test` |
+| Browser (Playwright, Chromium, against a fresh Docker demo) | 30 | `cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test` |
 
 The browser tests start their own Compose project on port 18080 (`PMS_E2E_PORT` to change it).
 `.github/workflows/ci.yml` runs all three.

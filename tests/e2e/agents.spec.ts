@@ -39,7 +39,7 @@ test("a patient's text becomes a suggested reschedule that the front desk applie
   await expect(suggestions.getByRole("status")).toContainText("Applied.");
   await expect(suggestions.getByRole("status")).toContainText("Text sent.");
   const when = label.replace(/^Move to /, "");
-  await expect(thread.locator(".bubbles")).toContainText(`moved your`);
+  // The wording is Claude's when a key is set and the template's otherwise; the new time is in it either way.
   await expect(thread.locator(".bubbles")).toContainText(when);
 });
 

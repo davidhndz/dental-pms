@@ -34,7 +34,7 @@ export function ProposalList({
   const proposals = useQuery({
     queryKey: agentKeys.list(kind, patientId),
     queryFn: ({ signal }) => getOpenProposals(kind, patientId, signal),
-    refetchInterval: 10_000,
+    refetchInterval: 4_000,
   });
   const [last, setLast] = useState<Proposal | null>(null);
   const done = (result: Proposal) => {

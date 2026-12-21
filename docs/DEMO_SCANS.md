@@ -12,8 +12,8 @@ The repository ships no intraoral scans. To show one:
 Create `.env` next to `compose.yaml` (git ignores it) with:
 
 ```
-PMS_AGENT=anthropic
 PMS_ANTHROPIC_API_KEY=your-key
+# optional: PMS_AGENT=template keeps Claude off even with a key
 # optional: PMS_AGENT_MODEL=claude-haiku-5-5 (presentations, Sonnet by default)
 # optional: PMS_AGENTS_MODEL=claude-sonnet-5-5 (texts and failed prints, Haiku by default)
 ```

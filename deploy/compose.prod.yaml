@@ -1,0 +1,39 @@
+# Live server overrides. Use with the main file, from the repository root:
+#   docker compose -f compose.yaml -f deploy/compose.prod.yaml --env-file deploy/.env up -d --build
+# Paths here are relative to the repository root (the first file's folder).
+# Adds Caddy for HTTPS (certificates from Let's Encrypt), keeps the app off the public network, and restarts
+# everything after a reboot. See docs/DEPLOY.md.
+services:
+  database:
+    restart: unless-stopped
+
+  app:
+    restart: unless-stopped
+    # Only Caddy talks to the app; no host port.
+    ports: !reset []
+    environment:
+      Demo__LoopbackHttp: 'false'
+      Proxy__TrustForwardedHeaders: 'true'
+
+  segmenter:
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      PMS_DOMAIN: ${PMS_DOMAIN:?Set PMS_DOMAIN in deploy/.env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  caddy_data:
+  caddy_config:

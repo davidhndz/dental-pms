@@ -176,6 +176,19 @@ builder.Services.AddHostedService<DentalPMS.Api.Features.Claims.ClaimsWorker>();
 builder.Services.AddSingleton<DentalPMS.Api.Features.Payments.ICardProcessor, DentalPMS.Api.Features.Payments.SimulatedCardProcessor>();
 builder.Services.AddScoped<DentalPMS.Api.Features.Payments.PaymentService>();
 var app = builder.Build();
+// Behind the HTTPS proxy on the live server (deploy/compose.prod.yaml): take the visitor's scheme and address from
+// the proxy, so secure cookies and per-visitor rate limits work. Off by default; only the proxy can reach the app.
+if (app.Configuration.GetValue<bool>("Proxy:TrustForwardedHeaders"))
+{
+    var forwarded = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+            | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
+    };
+    forwarded.KnownIPNetworks.Clear();
+    forwarded.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwarded);
+}
 if (migrateOnly)
 {
     await using var scope = app.Services.CreateAsyncScope();

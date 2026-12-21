@@ -57,12 +57,13 @@ public static partial class RuleIntentParser
 
     private static readonly string[] CancelWords =
         ["cancel", "can't make it", "cant make it", "cannot make it", "won't make it", "wont make it", "can't come", "cant come",
-            "not able to come", "unable to come", "not coming", "need to skip"];
+            "not able to come", "unable to come", "not coming", "need to skip", "able to make it", "make it until", "make it before"];
 
     private static readonly string[] MoveWords =
         ["reschedule", "re-schedule", "move", "change", "instead", "different time", "different day", "another time", "another day",
             "push", "switch", "later time", "earlier time", "come in on", "come in at", "come on", "can i come", "could i come",
-            "any openings", "any spots", "rebook"];
+            "any openings", "any spots", "rebook", "available", "availability", "any space", "a space", "an opening", "a spot",
+            "a slot", "any slots", "later in the day", "later that day", "fit me in"];
 
     private static readonly string[] VisitWords =
         ["appointment", "appt", "visit", "cleaning", "checkup", "check-up", "fitting", "crown", "time", "day", "reschedule", "rebook"];
@@ -83,12 +84,22 @@ public static partial class RuleIntentParser
         if (Regex.IsMatch(lower, @"\bweekdays?\b")) days = [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
         var tomorrow = lower.Contains("tomorrow", StringComparison.Ordinal);
         var nextWeek = lower.Contains("next week", StringComparison.Ordinal);
-        var time = lower.Contains("morning", StringComparison.Ordinal) || Regex.IsMatch(lower, @"\bam\b") ? "morning"
+        var time = lower.Contains("morning", StringComparison.Ordinal) || Regex.IsMatch(lower, @"\bin the am\b") ? "morning"
             : lower.Contains("afternoon", StringComparison.Ordinal) || lower.Contains("after lunch", StringComparison.Ordinal) ? "afternoon"
             : lower.Contains("evening", StringComparison.Ordinal) || lower.Contains("after work", StringComparison.Ordinal) ? "evening"
             : "any";
         int? after = After().Match(lower) is { Success: true } a ? ToHour(a) : null;
         int? before = Before().Match(lower) is { Success: true } b ? ToHour(b) : null;
+        // "can't make it until 3" means after 3; "I'm free until 3" means before 3.
+        if (Until().Match(lower) is { Success: true } u)
+        {
+            var negative = Regex.IsMatch(lower, @"\b(not|can't|cant|cannot|won't|wont|unable|no way)\b");
+            if (negative) after ??= ToHour(u);
+            else before ??= ToHour(u);
+        }
+
+        // "at 9am" with no other bound means a morning visit.
+        if (time == "any" && after is null && before is null && Regex.IsMatch(lower, @"\d\s?(am|a\.m\.)(\W|$)")) time = "morning";
         var hasWhen = days.Count > 0 || tomorrow || nextWeek || time != "any" || after is not null || before is not null;
 
         if (Has(LateWords) || Regex.IsMatch(lower, @"\blate\b") && !hasWhen)
@@ -129,6 +140,9 @@ public static partial class RuleIntentParser
     [GeneratedRegex(@"\bafter (\d{1,2})(?::\d{2})?\s?(am|pm|a\.m\.|p\.m\.)?")]
     private static partial Regex After();
 
+    [GeneratedRegex(@"\b(?:until|till|til|'til) (\d{1,2})(?::\d{2})?\s?(am|pm|a\.m\.|p\.m\.)?")]
+    private static partial Regex Until();
+
     [GeneratedRegex(@"\bbefore (\d{1,2})(?::\d{2})?\s?(am|pm|a\.m\.|p\.m\.)?")]
     private static partial Regex Before();
 
@@ -146,7 +160,8 @@ internal sealed partial class MessageIntentReader(AgentModelRunner runner)
         - intent: reschedule (move the visit), cancel (call it off without a new time), running_late, confirm, question
           (anything else they ask), or other.
         - days: weekdays they name for a new time. time_of_day: morning, afternoon, evening or any.
-        - after_hour / before_hour: 0-23 on a 24-hour clock, only if stated ("after 3" means 15).
+        - after_hour / before_hour: 0-23 on a 24-hour clock, only if stated ("after 3" means 15; "can't make it until 3pm"
+          means after_hour 15). "Not able to make it" with a new time, or "is there a space available", is a reschedule.
         - tomorrow: true only if they say tomorrow. week_offset: 1 if they say next week, else 0.
         - minutes_late: only for running_late, if stated.
         - confident: false if the message is ambiguous.

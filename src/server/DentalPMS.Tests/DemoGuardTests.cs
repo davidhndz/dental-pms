@@ -52,3 +52,16 @@ public sealed class DemoGuardTests(PmsTestHost host) : IClassFixture<PmsTestHost
         Assert.Equal(HttpStatusCode.OK, setup.StatusCode);
     }
 }
+
+public sealed class NullCharacterTests(PmsTestHost host) : IClassFixture<PmsTestHost>
+{
+    [Fact]
+    public async Task TextWithANullCharacter_IsA400_NotA500()
+    {
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var patient = Guid.Parse("da100000-0000-4000-8007-000000000012");
+        using var reply = await PmsTestHost.SendVerifiedAsync(desk, HttpMethod.Post, $"/api/v1/patients/{patient}/messages/simulate-reply",
+            new { body = "hello\u0000there" });
+        Assert.Equal(HttpStatusCode.BadRequest, reply.StatusCode);
+    }
+}

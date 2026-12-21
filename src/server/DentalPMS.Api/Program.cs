@@ -243,6 +243,12 @@ var api = app.MapGroup("/api/v1").AddEndpointFilter(async (invocation, next) =>
     {
         return ApiProblem.Stale(context);
     }
+    // PostgreSQL refuses text with a null character (U+0000). That's bad input, not a server fault.
+    catch (Exception exception) when (exception is PostgresException { SqlState: "22021" } ||
+        exception.InnerException is PostgresException { SqlState: "22021" })
+    {
+        return ApiProblem.Invalid(context, "The text contains a character that can't be saved. Remove it and try again.");
+    }
     catch (DbUpdateException exception) when (exception.InnerException is PostgresException
     { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ux_procedure_code" })
     {

@@ -1,8 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/** True when the page itself scrolls sideways: something is wider than the screen. */
+/** Empty when the page fits; otherwise the outermost elements that reach past the right edge of the screen. */
 const scrollsSideways = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+  page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth <= width + 1) return "";
+    return [...document.querySelectorAll("main *")]
+      .filter((item) => item.getBoundingClientRect().right > width + 1)
+      .filter((item) => !(item.parentElement && item.parentElement.getBoundingClientRect().right > width + 1))
+      .slice(0, 3)
+      .map((item) => `${item.tagName.toLowerCase()}.${String(item.className).split(" ").join(".")}`)
+      .join(", ") || "something outside main";
+  });
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 375, height: 812 } });
@@ -28,7 +37,7 @@ test.describe("on a phone", () => {
       await page.goto(path);
       await expect(page.locator("main")).toBeVisible();
       await page.waitForTimeout(1200); // the page fills in from its queries
-      expect(await scrollsSideways(page), `${path} scrolls sideways`).toBe(false);
+      expect(await scrollsSideways(page), `${path} scrolls sideways`).toBe("");
     }
   });
 });
@@ -46,7 +55,7 @@ test.describe("on a tablet held upright", () => {
       await page.goto(path);
       await expect(page.locator("main")).toBeVisible();
       await page.waitForTimeout(1200); // the page fills in from its queries
-      expect(await scrollsSideways(page), `${path} scrolls sideways`).toBe(false);
+      expect(await scrollsSideways(page), `${path} scrolls sideways`).toBe("");
     }
   });
 });

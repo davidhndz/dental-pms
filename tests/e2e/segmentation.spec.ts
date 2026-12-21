@@ -29,6 +29,7 @@ test("a provider runs AI tooth segmentation on a scan and sees it scored against
 });
 
 test("a scan waiting in the inbox is labelled by the AI before anyone files it", async ({ page }) => {
+  test.skip(!hasScanLibrary, noScanLibrary);
   test.setTimeout(90_000);
   await page.goto("/login");
   await page.getByLabel("Username").fill("admin");

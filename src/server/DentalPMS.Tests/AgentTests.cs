@@ -62,6 +62,8 @@ public sealed class AgentTests(PmsTestHost host) : IClassFixture<PmsTestHost>
     {
         Assert.Equal(20, RuleIntentParser.Parse("stuck in traffic, be there in 20 minutes").MinutesLate);
         Assert.Equal(30, RuleIntentParser.Parse("Running half an hour late").MinutesLate);
+        // An impossible hour is ignored rather than breaking the reading.
+        Assert.Null(RuleIntentParser.Parse("can we move it to after 30?").AfterHour);
         var address = RuleIntentParser.Parse("I need to change my address");
         Assert.Equal(IntentKind.Reschedule, address.Kind);
         Assert.False(address.Confident);

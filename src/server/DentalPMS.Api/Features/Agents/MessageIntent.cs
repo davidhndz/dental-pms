@@ -89,13 +89,17 @@ public static partial class RuleIntentParser
             : lower.Contains("evening", StringComparison.Ordinal) || lower.Contains("after work", StringComparison.Ordinal) ? "evening"
             : "any";
         int? after = After().Match(lower) is { Success: true } a ? ToHour(a) : null;
+        if (after is < 0 or > 23) after = null;
         int? before = Before().Match(lower) is { Success: true } b ? ToHour(b) : null;
+        if (before is < 0 or > 23) before = null;
         // "can't make it until 3" means after 3; "I'm free until 3" means before 3.
         if (Until().Match(lower) is { Success: true } u)
         {
             var negative = Regex.IsMatch(lower, @"\b(not|can't|cant|cannot|won't|wont|unable|no way)\b");
             if (negative) after ??= ToHour(u);
             else before ??= ToHour(u);
+            if (after is < 0 or > 23) after = null;
+            if (before is < 0 or > 23) before = null;
         }
 
         // "at 9am" with no other bound means a morning visit.

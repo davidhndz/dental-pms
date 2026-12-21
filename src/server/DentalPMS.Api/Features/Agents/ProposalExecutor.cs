@@ -74,7 +74,18 @@ internal sealed class ProposalExecutor(
         var done = new List<string>();
         foreach (var step in option.Steps)
         {
-            var (ok, detail) = await RunAsync(step, context, token);
+            bool ok;
+            string? detail;
+            try
+            {
+                (ok, detail) = await RunAsync(step, context, token);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                // Never leave the suggestion stuck as "Applying": record the failure so it can be planned by hand.
+                (ok, detail) = (false, "Something went wrong while doing this step.");
+            }
+
             if (!ok)
             {
                 // A failed service call may leave half-made changes tracked; drop them before recording the outcome.

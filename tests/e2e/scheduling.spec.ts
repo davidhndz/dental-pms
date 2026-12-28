@@ -25,6 +25,7 @@ test("staff book a patient, keep the form on conflict, and complete the visit ha
   await page.getByRole("button", { name: "Register patient" }).click();
   await expect(page.getByRole("heading", { name: `Cameron ${lastName}` })).toBeVisible();
   await page.getByRole("link", { name: "Book appointment" }).click();
+  await page.getByRole("button", { name: "Place it on the calendar yourself" }).click();
   const optionResponse = await page.request.get("/api/v1/scheduling/options");
   expect(optionResponse.ok()).toBeTruthy();
   const schedule = await optionResponse.json();
@@ -55,6 +56,7 @@ test("staff book a patient, keep the form on conflict, and complete the visit ha
   const flow = page.getByRole("region", { name: "Appointment and patient flow list" });
   const name = `Cameron ${lastName}`;
   await page.getByRole("button", { name: "Book appointment", exact: true }).click();
+  await page.getByRole("button", { name: "Place it on the calendar yourself" }).click();
   await page.getByLabel("Find a patient").fill(lastName);
   await page.getByRole("button", { name: new RegExp(`^${name} · P-`) }).click();
   await page.locator("#schedule-provider").selectOption({ label: "Dr. Morgan Ellis" });
@@ -115,6 +117,7 @@ test("a draft block follows clicks on the calendar and nothing is booked until c
 
   await page.goto(`/schedule?date=${date}`);
   await page.getByRole("button", { name: "Book appointment", exact: true }).click();
+  await page.getByRole("button", { name: "Place it on the calendar yourself" }).click();
   await page.getByLabel("Find a patient").fill(lastName);
   await page.getByRole("button", { name: new RegExp(`^Riley ${lastName} · P-`) }).click();
   await page.locator("#schedule-type").selectOption({ label: "Exam" });
@@ -144,4 +147,40 @@ test("a draft block follows clicks on the calendar and nothing is booked until c
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(draft).toHaveCount(0);
   expect(await count()).toBe(before);
+});
+
+test("Book a visit finds times six months out and on a picked date", async ({ page }) => {
+  await signIn(page, "frontdesk");
+  await page.goto("/schedule");
+  await page.getByRole("button", { name: "Book appointment", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Book a visit" });
+  await panel.getByLabel("Find a patient").fill("Brooks");
+  await panel.getByRole("button", { name: /^Theo Brooks/ }).click();
+  await panel.getByRole("combobox", { name: "Visit", exact: true }).selectOption({ label: "Hygiene" });
+
+  const options = await (await page.request.get("/api/v1/scheduling/options")).json();
+  const sixMonths = new Date(`${options.today}T12:00:00Z`);
+  sixMonths.setUTCMonth(sixMonths.getUTCMonth() + 6);
+  await panel.getByRole("button", { name: "6 months" }).click();
+  const first = panel.locator(".find-time-results h3").first();
+  await expect(first).toBeVisible();
+  const shown = new Date(`${await first.textContent()} ${sixMonths.getUTCFullYear()}`);
+  expect(shown.getTime()).toBeGreaterThanOrEqual(sixMonths.getTime() - 2 * 86_400_000);
+
+  // Later moves the search on without starting over.
+  const before = await first.textContent();
+  await panel.getByRole("button", { name: "Later" }).click();
+  await expect(first).not.toHaveText(before ?? "");
+
+  // Pick a date lists every opening that day; shaded days show how open they are.
+  await panel.getByRole("button", { name: "Pick a date" }).click();
+  const openDay = panel.locator(".mini-month-grid button.open-many").first();
+  await expect(openDay).toBeVisible();
+  await openDay.click();
+  await expect(panel.getByText(/^Open on /)).toBeVisible();
+  const times = panel.locator(".find-time-results .slot-button");
+  expect(await times.count()).toBeGreaterThan(3);
+
+  await times.first().click();
+  await expect(page.getByRole("heading", { name: "Book appointment", exact: true })).toBeVisible();
 });

@@ -1,18 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DateTime } from 'luxon';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { z } from 'zod';
 import { writeJson } from '../../lib/http';
 import { loadRecallList, recallKeys } from '../recall/recall-api';
 import { listUnscheduled } from '../treatments/treatment-api';
 import { PatientPicker } from './AppointmentEditor';
+import { getPatient } from '../patients/patient-api';
 import {
+  findOpenDays,
   findOpenings,
   scheduleBlock,
+  searchWindow,
+  startParam,
   type ScheduleOptions,
   type SuggestedSlot,
+  type WhenChoice,
 } from './schedule-api';
 
 /** A small month calendar for jumping to a date. Days the practice is closed are dimmed. */
@@ -21,13 +26,25 @@ export function MiniMonth({
   today,
   openDays,
   onPick,
+  openings,
+  onMonth,
+  minDate,
 }: {
   value: string;
   today: string;
   openDays: Set<number>;
   onPick: (date: string) => void;
+  /** Open start times per day: shades days as wide open, a few left, or full. */
+  openings?: Map<string, number>;
+  onMonth?: (monthStart: string) => void;
+  /** Days before this can't be picked. */
+  minDate?: string;
 }) {
-  const [month, setMonth] = useState(() => DateTime.fromISO(value).startOf('month'));
+  const [month, setMonthState] = useState(() => DateTime.fromISO(value).startOf('month'));
+  const setMonth = (next: typeof month) => {
+    setMonthState(next);
+    onMonth?.(next.toISODate() ?? '');
+  };
   const first = month.startOf('week');
   const days = Array.from({ length: 42 }, (_, index) => first.plus({ days: index }));
   return (
@@ -54,13 +71,19 @@ export function MiniMonth({
             iso === value ? 'selected' : '',
             iso === today ? 'today' : '',
             openDays.size && !openDays.has(item.weekday % 7) ? 'closed' : '',
+            openings ? openness(openings.get(iso) ?? 0) : '',
           ].join(' ');
+          const count = openings?.get(iso);
+          const label = item.toLocaleString(DateTime.DATE_HUGE);
           return (
             <button
               key={iso}
               className={classes}
+              disabled={!!minDate && iso < minDate}
               onClick={() => onPick(iso)}
-              aria-label={item.toLocaleString(DateTime.DATE_HUGE)}
+              aria-label={
+                openings ? `${label}, ${count ? `${count} open times` : 'no open times'}` : label
+              }
             >
               {item.day}
             </button>
@@ -71,25 +94,32 @@ export function MiniMonth({
   );
 }
 
+function openness(count: number) {
+  if (count === 0) return 'open-none';
+  return count < 6 ? 'open-few' : 'open-many';
+}
+
 export type FindRequest = {
   patientId?: string;
   patientName?: string;
   typeId?: string;
   minutes?: number;
   treatmentId?: string;
+  /** What is being booked, shown at the top: "Composite restoration" or "Hygiene recall". */
+  reason?: string;
+  /** A recall's due date: the search starts there. */
+  dueOn?: string;
 };
 
-/** Accepted treatment and due recalls that still need a visit, each with a quick way to find a time. */
+/** Accepted treatment and due recalls that still need a visit. Book opens the Book a visit panel filled in. */
 export function ToBook({
   panel,
   setPanel,
   find,
-  book,
 }: {
   panel: 'treatment' | 'recall';
   setPanel: (panel: 'treatment' | 'recall') => void;
   find: (request: FindRequest) => void;
-  book: (request: { patientId: string; minutes: number; treatmentId: string }) => void;
 }) {
   const treatment = useQuery({
     queryKey: ['treatment-worklist', 1],
@@ -134,18 +164,7 @@ export function ToBook({
                       patientName: item.patientName,
                       minutes: item.durationMinutes,
                       treatmentId: item.id,
-                    })
-                  }
-                >
-                  Find a time
-                </button>
-                <button
-                  className="text-button"
-                  onClick={() =>
-                    book({
-                      patientId: item.patientId,
-                      minutes: item.durationMinutes,
-                      treatmentId: item.id,
+                      reason: item.procedureName,
                     })
                   }
                 >
@@ -178,10 +197,12 @@ export function ToBook({
                       patientId: item.patientId,
                       patientName: item.patientName,
                       typeId: item.appointmentTypeId ?? undefined,
+                      reason: item.recallName,
+                      dueOn: item.dueOn,
                     })
                   }
                 >
-                  Find a time
+                  Book
                 </button>
               </div>
             </li>
@@ -200,12 +221,26 @@ const windows = {
   custom: { label: 'Custom', from: undefined, to: undefined },
 } as const;
 
-/** Search for openings by patient, type, provider, weekdays and time of day. Picking a result opens the booking form. */
+const whenChoices: { key: WhenChoice; label: string }[] = [
+  { key: 'soonest', label: 'Soonest' },
+  { key: '1w', label: '1 week' },
+  { key: '2w', label: '2 weeks' },
+  { key: '1m', label: '1 month' },
+  { key: '3m', label: '3 months' },
+  { key: '6m', label: '6 months' },
+  { key: 'date', label: 'Pick a date' },
+];
+
+/**
+ * Book a visit: who and what, when, then pick a time. Openings come from the same rules as booking and refresh as the
+ * choices change. Picking a time opens the booking form ready to confirm.
+ */
 export function FindTime({
   options,
   initial,
   close,
   pick,
+  manual,
 }: {
   options: ScheduleOptions;
   initial: FindRequest;
@@ -214,11 +249,33 @@ export function FindTime({
     slot: SuggestedSlot,
     search: { patientId: string; typeId: string; minutes: number; treatmentId?: string },
   ) => void;
+  /** Open the booking form to place the visit on the calendar by hand. */
+  manual: (search: {
+    patientId?: string;
+    typeId: string;
+    minutes: number;
+    treatmentId?: string;
+  }) => void;
 }) {
   const zone = options.timezone;
-  const [patient, setPatient] = useState(
-    initial.patientId ? { id: initial.patientId, name: initial.patientName ?? 'Patient' } : null,
+  const today = options.today;
+  const [picked, setPatient] = useState<{ id: string; name: string } | null>(
+    initial.patientId && initial.patientName
+      ? { id: initial.patientId, name: initial.patientName }
+      : null,
   );
+  // A link from the patient's page brings only the id; look the name up.
+  const [usePreset, setUsePreset] = useState(!!initial.patientId && !initial.patientName);
+  const preset = useQuery({
+    queryKey: ['patient', initial.patientId],
+    queryFn: ({ signal }) => getPatient(initial.patientId ?? '', signal),
+    enabled: usePreset,
+  });
+  const patient =
+    picked ??
+    (usePreset && preset.data?.active
+      ? { id: preset.data.id, name: `${preset.data.firstName} ${preset.data.lastName}` }
+      : null);
   const [typeId, setTypeId] = useState(initial.typeId ?? options.appointmentTypes[0]?.id ?? '');
   const type = options.appointmentTypes.find((item) => item.id === typeId);
   const [minutes, setMinutes] = useState(initial.minutes ?? type?.defaultDurationMinutes ?? 30);
@@ -226,74 +283,133 @@ export function FindTime({
   const [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [window, setWindow] = useState<keyof typeof windows>('any');
   const [custom, setCustom] = useState({ from: '08:00', to: '17:00' });
-  const [weeks, setWeeks] = useState(4);
-  const [submitted, setSubmitted] = useState(0);
+  const [when, setWhen] = useState<WhenChoice>(initial.dueOn ? 'due' : 'soonest');
+  const [date, setDate] = useState(today);
+  const [month, setMonth] = useState(DateTime.fromISO(today).startOf('month').toISODate() ?? today);
+  const [page, setPage] = useState(0);
+  const [moreOptions, setMoreOptions] = useState(false);
   const timeFrom = window === 'custom' ? custom.from : windows[window].from;
   const timeTo = window === 'custom' ? custom.to : windows[window].to;
+  const span = searchWindow(when, today, page, initial.dueOn, date);
   const search = {
     patientId: patient?.id ?? '',
     appointmentTypeId: typeId,
     durationMinutes: minutes,
     providerId,
     operatoryId: '',
-    weekdays,
+    weekdays: span.oneDay ? [] : weekdays,
     timeFrom,
     timeTo,
-    weeks,
+    from: startParam(span.start, today, zone),
+    days: span.days,
+    perDay: span.oneDay ? null : 3,
   };
+  const ready = !!patient && !!typeId && minutes >= 5 && (span.oneDay || weekdays.length > 0);
   const results = useQuery({
-    queryKey: ['openings', search, submitted],
+    queryKey: ['openings', search],
     queryFn: ({ signal }) => findOpenings(search, signal),
-    enabled: submitted > 0 && !!patient && !!typeId,
+    enabled: ready,
   });
+  // Shade the month being looked at; the first month starts today so past days stay out.
+  const monthStart = month < today ? today : month;
+  const monthSearch = {
+    ...search,
+    weekdays: [],
+    from: startParam(monthStart, today, zone),
+    // Whole days from the first shaded day to the end of the month.
+    days:
+      Math.round(
+        DateTime.fromISO(month)
+          .endOf('month')
+          .startOf('day')
+          .diff(DateTime.fromISO(monthStart), 'days').days,
+      ) + 1,
+  };
+  const shading = useQuery({
+    queryKey: ['open-days', monthSearch],
+    queryFn: ({ signal }) => findOpenDays(monthSearch, signal),
+    enabled: ready && when === 'date',
+  });
+  const slots = (results.data ?? []).filter(
+    (slot) => !span.oneDay || DateTime.fromISO(slot.start, { zone }).toISODate() === span.start,
+  );
   const byDay = new Map<string, SuggestedSlot[]>();
-  for (const slot of results.data ?? []) {
+  for (const slot of slots) {
     const key = DateTime.fromISO(slot.start, { zone }).toISODate() ?? '';
     byDay.set(key, [...(byDay.get(key) ?? []), slot]);
   }
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    setSubmitted((value) => value + 1);
-  }
+  const rangeEnd = DateTime.fromISO(span.start).plus({ days: span.days - 1 });
+  const rangeText = `${DateTime.fromISO(span.start).toFormat('LLL d')} – ${rangeEnd.toFormat('LLL d')}`;
+  const choices = initial.dueOn
+    ? [
+        {
+          key: 'due' as const,
+          label: `Due ${DateTime.fromISO(initial.dueOn).toFormat('LLL d')}`,
+        },
+        ...whenChoices,
+      ]
+    : whenChoices;
+  const choose = (next: WhenChoice) => {
+    setWhen(next);
+    setPage(0);
+  };
+  const searchFor = { typeId, minutes, treatmentId: initial.treatmentId };
 
   return (
-    <section className="find-time" aria-label="Find a time">
+    <section className="find-time" aria-label="Book a visit">
       <div className="section-heading">
-        <h2>Find a time</h2>
-        <button className="icon-button" aria-label="Close Find a time" onClick={close}>
+        <h2>Book a visit</h2>
+        <button className="icon-button" aria-label="Close Book a visit" onClick={close}>
           <X size={16} />
         </button>
       </div>
-      <form onSubmit={submit} className="find-time-form">
+      <div className="find-time-form">
         {patient ? (
           <p className="find-time-patient">
-            <strong>{patient.name}</strong>{' '}
-            <button type="button" className="text-button" onClick={() => setPatient(null)}>
+            <strong>{patient.name}</strong>
+            {initial.reason ? <span className="muted"> · {initial.reason}</span> : null}{' '}
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                setPatient(null);
+                setUsePreset(false);
+              }}
+            >
               Change
             </button>
           </p>
+        ) : usePreset && preset.isPending ? (
+          <p role="status">Loading patient…</p>
         ) : (
-          <PatientPicker id="find-time-patient" onPick={setPatient} />
-        )}
-        <label>
-          Appointment type
-          <select
-            value={typeId}
-            onChange={(event) => {
-              setTypeId(event.target.value);
-              const next = options.appointmentTypes.find((item) => item.id === event.target.value);
-              if (next) setMinutes(next.defaultDurationMinutes);
+          <PatientPicker
+            id="find-time-patient"
+            onPick={(next) => {
+              setPatient(next);
+              setUsePreset(false);
             }}
-          >
-            {options.appointmentTypes.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          />
+        )}
         <div className="find-time-row">
+          <label>
+            Visit
+            <select
+              value={typeId}
+              onChange={(event) => {
+                setTypeId(event.target.value);
+                const next = options.appointmentTypes.find(
+                  (item) => item.id === event.target.value,
+                );
+                if (next && !initial.treatmentId) setMinutes(next.defaultDurationMinutes);
+              }}
+            >
+              {options.appointmentTypes.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <label>
             Minutes
             <input
@@ -305,108 +421,166 @@ export function FindTime({
               onChange={(event) => setMinutes(Number(event.target.value))}
             />
           </label>
-          <label>
-            Provider
-            <select value={providerId} onChange={(event) => setProviderId(event.target.value)}>
-              <option value="">Any</option>
-              {options.providers.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
-        <fieldset className="weekday-picker">
-          <legend>Days</legend>
-          {[1, 2, 3, 4, 5, 6, 0].map((day) => (
-            <label key={day} className={weekdays.includes(day) ? 'on' : ''}>
-              <input
-                type="checkbox"
-                checked={weekdays.includes(day)}
-                onChange={() =>
-                  setWeekdays((current) =>
-                    current.includes(day)
-                      ? current.filter((item) => item !== day)
-                      : [...current, day],
-                  )
-                }
-              />
-              {dayNames[day]}
-            </label>
-          ))}
-        </fieldset>
-        <fieldset className="segmented time-window" aria-label="Time of day">
-          {(Object.keys(windows) as (keyof typeof windows)[]).map((key) => (
+        <fieldset className="when-choices" aria-label="When">
+          <legend>When</legend>
+          {choices.map((item) => (
             <button
               type="button"
-              key={key}
-              aria-pressed={window === key}
-              onClick={() => setWindow(key)}
+              key={item.key}
+              aria-pressed={when === item.key}
+              onClick={() => choose(item.key)}
             >
-              {windows[key].label}
+              {item.label}
             </button>
           ))}
         </fieldset>
-        {window === 'custom' && (
-          <div className="find-time-row">
-            <label>
-              From
-              <input
-                type="time"
-                value={custom.from}
-                onChange={(event) => setCustom({ ...custom, from: event.target.value })}
-              />
-            </label>
-            <label>
-              To
-              <input
-                type="time"
-                value={custom.to}
-                onChange={(event) => setCustom({ ...custom, to: event.target.value })}
-              />
-            </label>
-          </div>
+        {when === 'date' && (
+          <>
+            <MiniMonth
+              value={date}
+              today={today}
+              openDays={new Set()}
+              minDate={today}
+              openings={shading.data}
+              onMonth={setMonth}
+              onPick={(next) => {
+                setDate(next);
+                setPage(0);
+              }}
+            />
+            {ready && (
+              <p className="open-day-legend muted">
+                <span className="open-many-swatch" /> Wide open <span className="open-few-swatch" />{' '}
+                A few times <span className="open-none-swatch" /> Full or closed
+              </p>
+            )}
+          </>
         )}
-        <label>
-          Look ahead
-          <select value={weeks} onChange={(event) => setWeeks(Number(event.target.value))}>
-            <option value={2}>2 weeks</option>
-            <option value={4}>4 weeks</option>
-            <option value={8}>8 weeks</option>
-          </select>
-        </label>
-        <button className="primary-button" disabled={!patient || !typeId || weekdays.length === 0}>
-          Search
+        <button
+          type="button"
+          className="text-button more-options"
+          aria-expanded={moreOptions}
+          onClick={() => setMoreOptions(!moreOptions)}
+        >
+          {moreOptions ? 'Fewer options' : 'Provider, days and time of day'}
         </button>
-      </form>
+        {moreOptions && (
+          <>
+            <label>
+              Provider
+              <select value={providerId} onChange={(event) => setProviderId(event.target.value)}>
+                <option value="">Any</option>
+                {options.providers.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {when !== 'date' && (
+              <fieldset className="weekday-picker">
+                <legend>Days</legend>
+                {[1, 2, 3, 4, 5, 6, 0].map((day) => (
+                  <label key={day} className={weekdays.includes(day) ? 'on' : ''}>
+                    <input
+                      type="checkbox"
+                      checked={weekdays.includes(day)}
+                      onChange={() =>
+                        setWeekdays((current) =>
+                          current.includes(day)
+                            ? current.filter((item) => item !== day)
+                            : [...current, day],
+                        )
+                      }
+                    />
+                    {dayNames[day]}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <fieldset className="segmented time-window" aria-label="Time of day">
+              {(Object.keys(windows) as (keyof typeof windows)[]).map((key) => (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={window === key}
+                  onClick={() => setWindow(key)}
+                >
+                  {windows[key].label}
+                </button>
+              ))}
+            </fieldset>
+            {window === 'custom' && (
+              <div className="find-time-row">
+                <label>
+                  From
+                  <input
+                    type="time"
+                    value={custom.from}
+                    onChange={(event) => setCustom({ ...custom, from: event.target.value })}
+                  />
+                </label>
+                <label>
+                  To
+                  <input
+                    type="time"
+                    value={custom.to}
+                    onChange={(event) => setCustom({ ...custom, to: event.target.value })}
+                  />
+                </label>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      {!patient && !(usePreset && preset.isPending) && (
+        <p className="muted">Choose a patient to see open times.</p>
+      )}
+      {ready && (
+        <div className="find-time-range">
+          <strong>
+            {span.oneDay
+              ? `Open on ${DateTime.fromISO(span.start).toFormat('cccc, LLL d')}`
+              : rangeText}
+          </strong>
+          {!span.oneDay && (
+            <span className="inline-actions">
+              {page > 0 && (
+                <button type="button" className="text-button" onClick={() => setPage(page - 1)}>
+                  Earlier
+                </button>
+              )}
+              <button type="button" className="text-button" onClick={() => setPage(page + 1)}>
+                Later
+              </button>
+            </span>
+          )}
+        </div>
+      )}
       {results.isFetching && <p role="status">Searching…</p>}
       {results.isError && (
         <p className="error" role="alert">
           {results.error.message}
         </p>
       )}
-      {results.data && results.data.length === 0 && (
-        <p className="muted">No openings match. Try more days or a wider time.</p>
+      {ready && results.data && slots.length === 0 && (
+        <p className="muted">
+          {span.oneDay
+            ? 'Nothing open that day. Pick a shaded day.'
+            : 'Nothing open in these weeks. Try Later or a wider time.'}
+        </p>
       )}
       <div className="find-time-results">
-        {[...byDay.entries()].map(([date, slots]) => (
-          <div key={date}>
-            <h3>{DateTime.fromISO(date).toFormat('cccc, LLL d')}</h3>
+        {[...byDay.entries()].map(([day, list]) => (
+          <div key={day}>
+            <h3>{DateTime.fromISO(day).toFormat('cccc, LLL d')}</h3>
             <ul>
-              {slots.map((slot) => (
+              {list.map((slot) => (
                 <li key={slot.start + slot.providerId}>
                   <button
                     className="slot-button"
-                    onClick={() =>
-                      patient &&
-                      pick(slot, {
-                        patientId: patient.id,
-                        typeId,
-                        minutes,
-                        treatmentId: initial.treatmentId,
-                      })
-                    }
+                    onClick={() => patient && pick(slot, { patientId: patient.id, ...searchFor })}
                   >
                     <strong>{DateTime.fromISO(slot.start, { zone }).toFormat('h:mm a')}</strong>
                     <span>
@@ -419,6 +593,13 @@ export function FindTime({
           </div>
         ))}
       </div>
+      <button
+        type="button"
+        className="text-button"
+        onClick={() => manual({ patientId: patient?.id, ...searchFor })}
+      >
+        Place it on the calendar yourself
+      </button>
     </section>
   );
 }

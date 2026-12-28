@@ -45,6 +45,32 @@ public sealed class CalendarTests(PmsTestHost host) : IClassFixture<PmsTestHost>
     }
 
     [Fact]
+    public async Task FindATime_StartsFromAChosenDate_MonthsAhead_AndCountsOpenDays()
+    {
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var options = (await desk.GetFromJsonAsync<ScheduleOptions>("/api/v1/scheduling/options", Json))!;
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(options.Timezone);
+        // Six months out, written in the practice's own offset, as the browser sends it.
+        var local = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow.AddMonths(6), zone).Date;
+        var from = new DateTimeOffset(local, zone.GetUtcOffset(local));
+        var query = $"patientId={Id(7, 6)}&appointmentTypeId={Id(9, 1)}&from={Uri.EscapeDataString(from.ToString("O"))}";
+        var result = (await desk.GetFromJsonAsync<SlotSearchResult>($"/api/v1/availability/next?{query}&days=21&limit=20", Json))!;
+        Assert.NotEmpty(result.Slots);
+        Assert.All(result.Slots, slot => Assert.True(slot.Start >= from, $"{slot.Start} is before the chosen date"));
+
+        var days = (await desk.GetFromJsonAsync<OpenDaysResult>($"/api/v1/availability/days?{query}&days=42", Json))!;
+        Assert.NotEmpty(days.Days);
+        Assert.All(days.Days, day => Assert.True(day.Openings > 0 && day.Date >= DateOnly.FromDateTime(local)));
+        // A closed day has no openings at all.
+        var closed = options.PracticeHours.Select(item => item.DayOfWeek).ToHashSet();
+        Assert.All(days.Days, day => Assert.Contains(day.Date.DayOfWeek, closed));
+
+        var tooFar = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddYears(3).ToString("O"));
+        using var bad = await desk.GetAsync($"/api/v1/availability/next?patientId={Id(7, 6)}&appointmentTypeId={Id(9, 1)}&from={tooFar}");
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+    }
+
+    [Fact]
     public async Task BlockedTime_ShowsOnTheCalendar_AndFindATimeSkipsIt()
     {
         using var desk = await host.SignInAsAsync("frontdesk");

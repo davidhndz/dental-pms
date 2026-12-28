@@ -71,6 +71,7 @@ test("find next available fills the booking form and saves", async ({ page }) =>
   await signInAsFrontDesk(page);
   await page.goto("/schedule");
   await page.getByRole("button", { name: "Book appointment", exact: true }).click();
+  await page.getByRole("button", { name: "Place it on the calendar yourself" }).click();
   await page.getByLabel("Find a patient").fill("Brooks");
   await page.getByRole("complementary").getByRole("button", { name: /^Theo Brooks/ }).click();
   await page.locator("#schedule-type").selectOption({ label: "Exam" });

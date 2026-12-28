@@ -70,7 +70,7 @@ export function RecallPanel({ patientId }: { patientId: string }) {
                     !recall.paused && (
                       <Link
                         className="text-button"
-                        to={recallBookingLink(patientId, recall.appointmentTypeId)}
+                        to={recallBookingLink(patientId, recall.appointmentTypeId, recall.dueOn)}
                       >
                         Book
                       </Link>

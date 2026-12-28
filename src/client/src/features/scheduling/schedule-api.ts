@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon';
 import { z } from 'zod';
 import { getJson, writeJson } from '../../lib/http';
 import { weeklyHours } from '../practice/practice-api';
@@ -163,25 +164,28 @@ export type SlotSearch = {
   operatoryId: string;
 };
 
-/** Find a time: which days and part of the day to look in, and over how many weeks. */
+/** Book a visit: which days and part of the day to look in, from when, and over how many days. */
 export type OpeningSearch = SlotSearch & {
   weekdays: number[];
   timeFrom?: string;
   timeTo?: string;
+  /** Practice-local start of the search, as an ISO time with offset. Leave it out to start now. */
   from?: string;
-  weeks: number;
+  days: number;
+  /** Most times per day; null lists every opening (for one chosen day). */
+  perDay?: number | null;
 };
 
-/** Builds the query string for Find a time, so the rules can be tested without a server. */
+/** Builds the query string for the openings search, so the rules can be tested without a server. */
 export function openingQuery(search: OpeningSearch) {
   const parameters = new URLSearchParams({
     patientId: search.patientId,
     appointmentTypeId: search.appointmentTypeId,
     durationMinutes: String(search.durationMinutes),
-    days: String(Math.min(60, search.weeks * 7)),
-    limit: '45',
-    perDay: '3',
+    days: String(Math.min(60, Math.max(1, search.days))),
+    limit: search.perDay === null ? '60' : '45',
   });
+  if (search.perDay !== null) parameters.set('perDay', String(search.perDay ?? 3));
   if (search.providerId) parameters.set('providerId', search.providerId);
   if (search.operatoryId) parameters.set('operatoryId', search.operatoryId);
   if (search.weekdays.length && search.weekdays.length < 7)
@@ -190,6 +194,61 @@ export function openingQuery(search: OpeningSearch) {
   if (search.timeTo) parameters.set('timeTo', search.timeTo);
   if (search.from) parameters.set('from', search.from);
   return parameters;
+}
+
+/** When to look: soonest, a set time from today, a recall's due date, or one chosen day. */
+export type WhenChoice = 'soonest' | '1w' | '2w' | '1m' | '3m' | '6m' | 'due' | 'date';
+
+/** How many days one page of results covers before Later moves on. */
+export const SEARCH_PAGE_DAYS = 21;
+
+/**
+ * The first day to search and how many days to cover. Dates are practice-local YYYY-MM-DD. A start in the past (an
+ * overdue recall) starts today instead. One chosen day searches just that day.
+ */
+export function searchWindow(
+  when: WhenChoice,
+  today: string,
+  page: number,
+  dueOn?: string,
+  date?: string,
+): { start: string; days: number; oneDay: boolean } {
+  const base = DateTime.fromISO(today);
+  const offsets: Partial<Record<WhenChoice, object>> = {
+    '1w': { weeks: 1 },
+    '2w': { weeks: 2 },
+    '1m': { months: 1 },
+    '3m': { months: 3 },
+    '6m': { months: 6 },
+  };
+  if (when === 'date') return { start: date ?? today, days: 1, oneDay: true };
+  let first = base;
+  if (when === 'due' && dueOn) first = DateTime.fromISO(dueOn);
+  else if (offsets[when]) first = base.plus(offsets[when]);
+  if (first < base) first = base;
+  const start = first.plus({ days: page * SEARCH_PAGE_DAYS }).toISODate() ?? today;
+  return { start, days: SEARCH_PAGE_DAYS, oneDay: false };
+}
+
+/** The search start to send: nothing for today (search from now), else midnight of that day in the practice. */
+export function startParam(start: string, today: string, zone: string) {
+  return start <= today
+    ? undefined
+    : (DateTime.fromISO(start, { zone }).startOf('day').toISO() ?? undefined);
+}
+
+const openDays = z.object({
+  days: z.array(z.object({ date: z.iso.date(), openings: z.number().int() })),
+});
+
+/** How many start times are open on each day, for shading the month calendar. */
+export async function findOpenDays(search: OpeningSearch, signal: AbortSignal) {
+  const query = openingQuery({ ...search, perDay: null });
+  query.delete('limit');
+  query.delete('operatoryId');
+  query.set('days', String(Math.min(42, search.days)));
+  const result = await getJson(`/availability/days?${query}`, openDays, signal);
+  return new Map(result.days.map((item) => [item.date, item.openings]));
 }
 
 export async function findOpenings(search: OpeningSearch, signal: AbortSignal) {

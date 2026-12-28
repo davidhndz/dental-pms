@@ -5,14 +5,7 @@ import luxonPlugin from '@fullcalendar/luxon3';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DateTime } from 'luxon';
-import {
-  Ban,
-  CalendarPlus,
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { Ban, CalendarPlus, ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ApiError } from '../../lib/http';
@@ -110,18 +103,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
   const [mode, setMode] = useState<ColumnMode>('provider');
   const [providerId, setProvider] = useState('');
   const [operatoryId, setOperatory] = useState('');
-  const [editor, setEditor] = useState<AppointmentEditorInput | null>(
-    incomingPatient
-      ? {
-          patientId: incomingPatient,
-          start: `${currentDate}T09:00`,
-          treatmentId,
-          appointmentTypeId: incomingType?.id,
-          treatmentMinutes:
-            Number.isInteger(duration) && duration >= 1 && duration <= 1440 ? duration : undefined,
-        }
-      : null,
-  );
+  const [editor, setEditor] = useState<AppointmentEditorInput | null>(null);
   const [draft, setDraft] = useState<DraftAppointment | null>(null);
   const [slotRequest, setSlotRequest] = useState<SlotRequest>();
   const [selectedId, setSelected] = useState<string | null>(() => params.get('visit'));
@@ -129,9 +111,23 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
   const [panel, setPanel] = useState<'treatment' | 'recall'>(
     params.get('panel') === 'recall' ? 'recall' : 'treatment',
   );
-  const [side, setSide] = useState<'book' | 'find' | 'block'>(params.get('find') ? 'find' : 'book');
-  const [findRequest, setFindRequest] = useState<FindRequest>({});
-  // The command bar can open Find a time or a To book list while the schedule is already open.
+  // A link with a patient (from their page, a plan or a recall) opens Book a visit already filled in.
+  const [side, setSide] = useState<'book' | 'find' | 'block'>(
+    params.get('find') || incomingPatient ? 'find' : 'book',
+  );
+  const [findRequest, setFindRequest] = useState<FindRequest>(() =>
+    incomingPatient
+      ? {
+          patientId: incomingPatient,
+          treatmentId,
+          typeId: incomingType?.id,
+          minutes:
+            Number.isInteger(duration) && duration >= 1 && duration <= 1440 ? duration : undefined,
+          dueOn: params.get('due') ?? undefined,
+        }
+      : {},
+  );
+  // The command bar can open Book a visit or a To book list while the schedule is already open.
   const sideParam = `${params.get('find') ?? ''}|${params.get('panel') ?? ''}`;
   const [seenSideParam, setSeenSideParam] = useState(sideParam);
   if (sideParam !== seenSideParam) {
@@ -657,13 +653,9 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
           <button className="secondary-button" onClick={() => setSide('block')}>
             <Ban size={16} aria-hidden="true" /> <span className="toolbar-label">Block time</span>
           </button>
-          <button className="secondary-button" onClick={() => findTime({})}>
-            <Search size={16} aria-hidden="true" />{' '}
-            <span className="toolbar-label">Find a time</span>
-          </button>
         </div>
         {/* Its own item: below 1400px it moves up beside the date, so the toolbar stays two lines. */}
-        <button className="primary-button" onClick={() => newAppointment()}>
+        <button className="primary-button" onClick={() => findTime({})}>
           <CalendarPlus size={18} aria-hidden="true" /> Book appointment
         </button>
       </div>
@@ -695,6 +687,18 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
               options={options}
               initial={findRequest}
               close={() => setSide('book')}
+              manual={(search) => {
+                setSide('book');
+                setSelected(null);
+                setSlotRequest(undefined);
+                setEditor({
+                  patientId: search.patientId,
+                  start: `${currentDate}T09:00`,
+                  appointmentTypeId: search.typeId,
+                  treatmentId: search.treatmentId,
+                  treatmentMinutes: search.minutes,
+                });
+              }}
               pick={(slot, search) => {
                 setSelected(null);
                 setSlotRequest(undefined);
@@ -732,21 +736,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
                 openDays={practiceOpenDayNumbers}
                 onPick={pickDate}
               />
-              <ToBook
-                panel={panel}
-                setPanel={setPanel}
-                find={findTime}
-                book={(request) => {
-                  setSelected(null);
-                  setSlotRequest(undefined);
-                  setEditor({
-                    patientId: request.patientId,
-                    start: `${currentDate}T09:00`,
-                    treatmentId: request.treatmentId,
-                    treatmentMinutes: request.minutes,
-                  });
-                }}
-              />
+              <ToBook panel={panel} setPanel={setPanel} find={findTime} />
             </>
           )}
         </aside>

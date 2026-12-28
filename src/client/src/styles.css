@@ -4655,6 +4655,87 @@ kbd {
   opacity: 0;
   pointer-events: none;
 }
+/* Book a visit: when to look, as one row of choices that wraps. */
+.when-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.when-choices legend {
+  font-size: 0.85rem;
+  margin-bottom: 0.15rem;
+}
+.when-choices button {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid #cfdad5;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.when-choices button[aria-pressed='true'] {
+  background: #1d5a3f;
+  border-color: #1d5a3f;
+  color: #fff;
+}
+.more-options {
+  justify-self: start;
+  font-size: 0.78rem;
+}
+.find-time-range {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.6rem 0 0.3rem;
+  font-size: 0.82rem;
+}
+/* How open each day is, on the date picker. */
+.mini-month-grid button.open-many {
+  background: #d6eee1;
+}
+.mini-month-grid button.open-few {
+  background: #f6e7c4;
+}
+.mini-month-grid button.open-none:not(.other) {
+  color: #a8b2ae;
+  text-decoration: line-through;
+}
+.mini-month-grid button:disabled {
+  color: #c9d1cd;
+  background: none;
+  cursor: default;
+  text-decoration: none;
+}
+.mini-month-grid button.selected {
+  background: #1d5a3f;
+}
+.open-day-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  font-size: 0.72rem;
+}
+.open-day-legend span {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 0.2rem;
+}
+.open-many-swatch {
+  background: #d6eee1;
+}
+.open-few-swatch {
+  background: #f6e7c4;
+}
+.open-none-swatch {
+  border: 1px solid #cfdad5;
+}
 .time-window {
   border: 0;
   padding: 0;

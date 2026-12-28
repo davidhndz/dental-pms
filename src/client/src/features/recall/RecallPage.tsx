@@ -92,7 +92,7 @@ export function RecallPage() {
                       ) : (
                         <Link
                           className="text-button"
-                          to={recallBookingLink(row.patientId, row.appointmentTypeId)}
+                          to={recallBookingLink(row.patientId, row.appointmentTypeId, row.dueOn)}
                         >
                           Book visit
                         </Link>

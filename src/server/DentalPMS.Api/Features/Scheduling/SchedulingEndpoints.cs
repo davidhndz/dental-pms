@@ -17,6 +17,7 @@ internal static class SchedulingEndpoints
         schedule.MapGet("/patients/{id:guid}/appointments", PatientAppointmentsAsync);
         schedule.MapGet("/availability", CheckAvailabilityAsync);
         schedule.MapGet("/availability/next", NextAvailableAsync);
+        schedule.MapGet("/availability/days", OpenDaysAsync);
         schedule.MapPost("/appointments", CreateAsync);
         schedule.MapPut("/appointments/{id:guid}", RescheduleAsync);
         MapAction(schedule, "/check-in", AppointmentStatus.CheckedIn);
@@ -132,9 +133,51 @@ internal static class SchedulingEndpoints
     }
 
     private static async Task<IResult> NextAvailableAsync(
-        Guid patientId, Guid appointmentTypeId, HttpContext context, SlotFinder finder, CancellationToken cancellationToken,
-        int? durationMinutes = null, Guid? providerId = null, Guid? operatoryId = null, string? from = null,
-        int days = 28, int limit = 5, string? weekdays = null, string? timeFrom = null, string? timeTo = null, int? perDay = null)
+        Guid patientId, Guid appointmentTypeId, HttpContext context, SlotFinder finder, TimeProvider clock,
+        CancellationToken cancellationToken, int? durationMinutes = null, Guid? providerId = null, Guid? operatoryId = null,
+        string? from = null, int days = 28, int limit = 5, string? weekdays = null, string? timeFrom = null,
+        string? timeTo = null, int? perDay = null)
+    {
+        if (limit is < 1 or > 60) return ApiProblem.Invalid(context, "Ask for up to 60 results.");
+        var (search, error) = ParseSearch(patientId, appointmentTypeId, durationMinutes, providerId, operatoryId, from, days,
+            60, limit, weekdays, timeFrom, timeTo, perDay, clock);
+        if (error is not null) return ApiProblem.Invalid(context, error);
+        var result = await finder.FindAsync(search!, cancellationToken);
+        return result is null
+            ? ApiProblem.Invalid(context, "Select an active patient and appointment type.")
+            : Results.Ok(result);
+    }
+
+    /// <summary>
+    /// How many start times are open on each day, for shading a month calendar. Uses the same search as Find a time.
+    /// </summary>
+    private static async Task<IResult> OpenDaysAsync(
+        Guid patientId, Guid appointmentTypeId, HttpContext context, SlotFinder finder, PmsDbContext database,
+        TimeProvider clock, CancellationToken cancellationToken, int? durationMinutes = null, Guid? providerId = null,
+        string? from = null, int days = 42, string? weekdays = null, string? timeFrom = null, string? timeTo = null)
+    {
+        var (search, error) = ParseSearch(patientId, appointmentTypeId, durationMinutes, providerId, null, from, days, 42,
+            MaxCountedStarts, weekdays, timeFrom, timeTo, null, clock);
+        if (error is not null) return ApiProblem.Invalid(context, error);
+        var result = await finder.FindAsync(search!, cancellationToken);
+        if (result is null) return ApiProblem.Invalid(context, "Select an active patient and appointment type.");
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(
+            await database.Practice.Select(item => item.Timezone).SingleAsync(cancellationToken));
+        var counts = result.Slots
+            .GroupBy(slot => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(slot.Start, zone).DateTime))
+            .Select(group => new OpenDay(group.Key, group.Select(slot => slot.Start).Distinct().Count()))
+            .OrderBy(item => item.Date).ToList();
+        return Results.Ok(new OpenDaysResult(counts));
+    }
+
+    private const int MaxCountedStarts = 5000;
+
+    /// <summary>The furthest ahead a search may start: far enough for a yearly recall booked early.</summary>
+    internal static readonly TimeSpan FurthestStart = TimeSpan.FromDays(2 * 366);
+
+    private static (SlotSearch? Search, string? Error) ParseSearch(
+        Guid patientId, Guid appointmentTypeId, int? durationMinutes, Guid? providerId, Guid? operatoryId, string? from,
+        int days, int maxDays, int limit, string? weekdays, string? timeFrom, string? timeTo, int? perDay, TimeProvider clock)
     {
         // weekdays is a comma list of day numbers, 0 = Sunday; timeFrom/timeTo are practice-local HH:mm.
         HashSet<DayOfWeek>? wanted = null;
@@ -144,7 +187,7 @@ internal static class SchedulingEndpoints
             foreach (var part in weekdays.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 if (!int.TryParse(part, out var number) || number is < 0 or > 6)
-                    return ApiProblem.Invalid(context, "Choose days of the week as numbers from 0 (Sunday) to 6.");
+                    return (null, "Choose days of the week as numbers from 0 (Sunday) to 6.");
                 wanted.Add((DayOfWeek)number);
             }
         }
@@ -153,41 +196,32 @@ internal static class SchedulingEndpoints
         if (timeFrom is not null)
         {
             if (!TimeOnly.TryParse(timeFrom, System.Globalization.CultureInfo.InvariantCulture, out var parsedFrom))
-                return ApiProblem.Invalid(context, "Enter the earliest time as HH:mm.");
+                return (null, "Enter the earliest time as HH:mm.");
             windowFrom = parsedFrom;
         }
 
         if (timeTo is not null)
         {
             if (!TimeOnly.TryParse(timeTo, System.Globalization.CultureInfo.InvariantCulture, out var parsedTo))
-                return ApiProblem.Invalid(context, "Enter the latest time as HH:mm.");
+                return (null, "Enter the latest time as HH:mm.");
             windowTo = parsedTo;
         }
 
-        if (windowFrom >= windowTo) return ApiProblem.Invalid(context, "The earliest time must be before the latest time.");
-        if (perDay is < 1 or > 10) return ApiProblem.Invalid(context, "Show between 1 and 10 times per day.");
+        if (windowFrom >= windowTo) return (null, "The earliest time must be before the latest time.");
+        if (perDay is < 1 or > 10) return (null, "Show between 1 and 10 times per day.");
         DateTimeOffset? start = null;
         if (from is not null)
         {
-            if (!ScheduleTime.TryInstant(from, out var parsed))
-            {
-                return ApiProblem.Invalid(context, "Enter a search start time with a UTC offset.");
-            }
-
-            start = parsed;
+            if (!ScheduleTime.TryInstant(from, out var parsed)) return (null, "Enter a search start time with a UTC offset.");
+            if (parsed > clock.GetUtcNow() + FurthestStart) return (null, "Search up to two years ahead.");
+            start = parsed.ToUniversalTime();
         }
 
-        if (durationMinutes is < 1 or > 1440 || days is < 1 or > 60 || limit is < 1 or > 60)
-        {
-            return ApiProblem.Invalid(context, "Enter a duration up to 1440 minutes, up to 60 days, and up to 60 results.");
-        }
+        if (durationMinutes is < 1 or > 1440 || days < 1 || days > maxDays)
+            return (null, $"Enter a duration up to 1440 minutes and up to {maxDays} days.");
 
-        var result = await finder.FindAsync(new SlotSearch(
-            patientId, appointmentTypeId, durationMinutes, providerId, operatoryId, start, days, limit, wanted, windowFrom,
-            windowTo, perDay), cancellationToken);
-        return result is null
-            ? ApiProblem.Invalid(context, "Select an active patient and appointment type.")
-            : Results.Ok(result);
+        return (new SlotSearch(patientId, appointmentTypeId, durationMinutes, providerId, operatoryId, start, days, limit,
+            wanted, windowFrom, windowTo, perDay), null);
     }
 
     private static Task<IResult> CreateAsync(

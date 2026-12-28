@@ -155,3 +155,7 @@ public sealed record SuggestedSlot(
     DateTimeOffset Start, DateTimeOffset End, Guid ProviderId, string ProviderName, Guid OperatoryId, string OperatoryName);
 
 public sealed record SlotSearchResult(IReadOnlyList<SuggestedSlot> Slots);
+
+public sealed record OpenDay(DateOnly Date, int Openings);
+
+public sealed record OpenDaysResult(IReadOnlyList<OpenDay> Days);

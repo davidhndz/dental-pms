@@ -78,9 +78,14 @@ export const saveRecallType = (
     recallType,
   );
 
-/** A booking link that opens the schedule with the patient and visit type ready. */
-export function recallBookingLink(patientId: string, appointmentTypeId: string | null) {
+/** A booking link that opens Book a visit with the patient and visit type ready, searching from the due date. */
+export function recallBookingLink(
+  patientId: string,
+  appointmentTypeId: string | null,
+  dueOn?: string,
+) {
   const params = new URLSearchParams({ patient: patientId });
   if (appointmentTypeId) params.set('type', appointmentTypeId);
+  if (dueOn) params.set('due', dueOn);
   return `/schedule?${params}`;
 }

@@ -23,6 +23,12 @@ const payment = z.object({
   label: z.string(),
 });
 export const optionKind = z.enum(['SameDay', 'Lab', 'InOffice', 'Defer']);
+const proposedTime = z.object({
+  start: z.string(),
+  end: z.string(),
+  providerName: z.string(),
+  text: z.string(),
+});
 const option = z.object({
   kind: optionKind,
   title: z.string(),
@@ -35,6 +41,11 @@ const option = z.object({
   estimate: estimate.nullable(),
   payments: z.array(payment),
   note: z.string().nullable(),
+  // Soonest open times for a visit booked later. Presentations saved before this existed have none.
+  times: z
+    .array(proposedTime)
+    .nullish()
+    .transform((value) => value ?? []),
 });
 const item = z.object({
   treatmentItemId: z.uuid(),

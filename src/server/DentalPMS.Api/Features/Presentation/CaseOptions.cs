@@ -2,6 +2,7 @@ using System.Globalization;
 using DentalPMS.Api.Features.Appliances;
 using DentalPMS.Api.Features.Billing;
 using DentalPMS.Api.Features.Insurance;
+using DentalPMS.Api.Features.Scheduling;
 using DentalPMS.Api.Features.Imaging;
 using DentalPMS.Api.Features.Treatments;
 using DentalPMS.Api.Infrastructure.Persistence;
@@ -12,12 +13,15 @@ namespace DentalPMS.Api.Features.Presentation;
 /// <summary>
 /// Builds the choices for each treatment the doctor planned: printed here (with the live ready time from the production
 /// planner), made by a lab, done in the office, or waiting. Fees and estimates come from plain code, never from a model.
-/// The builder reserves nothing; accepting a choice is a separate step.
+/// Visits booked later (in the office, or fitting a lab-made piece) show the soonest open times. The builder reserves
+/// nothing; accepting a choice is a separate step.
 /// </summary>
 internal sealed class CaseOptionBuilder(
-    PmsDbContext database, ApplianceOrderPlanner planner, IConfiguration configuration, TimeProvider clock)
+    PmsDbContext database, ApplianceOrderPlanner planner, SlotFinder slots, IConfiguration configuration, TimeProvider clock)
 {
     public const int MaxItems = 6;
+    private const int ProposedTimes = 3;
+    private const int SearchDays = 28;
 
     public async Task<(IReadOnlyList<PresentedItem>? Items, string? Error)> BuildAsync(
         Guid patientId, Guid? scanId, IReadOnlyList<Guid> itemIds, Guid actor, CancellationToken token)
@@ -47,6 +51,10 @@ internal sealed class CaseOptionBuilder(
         var now = clock.GetUtcNow();
         // Items are estimated in order, so earlier ones use up the deductible and annual maximum for later ones.
         var benefits = await BenefitLedger.ForPatientAsync(database, patientId, now, token);
+        var provider = await ProviderForAsync(patientId, actor, token);
+        var types = await database.AppointmentTypes.AsNoTracking().Where(item => item.Active)
+            .Select(item => new { item.Id, item.Name }).ToListAsync(token);
+        var treatmentType = types.FirstOrDefault(item => item.Name == "Treatment")?.Id ?? types.FirstOrDefault()?.Id;
 
         var built = new List<PresentedItem>();
         foreach (var (item, index) in itemIds.Select(id => items.Single(row => row.Id == id)).Select((item, index) => (item, index)))
@@ -68,13 +76,17 @@ internal sealed class CaseOptionBuilder(
                     true, labReady,
                     "about " + TimeZoneInfo.ConvertTime(labReady, zone).ToString("ddd MMM d", CultureInfo.InvariantCulture),
                     null, null, estimate,
-                    payments, $"Usual lab turnaround is {LabDays} working days."));
+                    payments, $"Usual lab turnaround is {LabDays} working days.",
+                    await ProposeAsync(patientId, provider, profile.DeliveryAppointmentTypeId, null, labReady, zone, now, token)));
             }
             else
             {
+                var times = treatmentType is Guid type
+                    ? await ProposeAsync(patientId, provider, type, item.DurationMinutes, now, zone, now, token)
+                    : [];
                 options.Add(new CaseOption(OptionKinds.InOffice, "Done here in the office",
                     "We book a visit for this treatment at a time that suits you.", true, null, null, null, null, estimate,
-                    payments, null));
+                    payments, null, times));
             }
 
             options.Add(new CaseOption(OptionKinds.Defer, "Not now",
@@ -122,6 +134,29 @@ internal sealed class CaseOptionBuilder(
         BenefitEstimate estimate, IReadOnlyList<PaymentOption> payments, Guid actor, TimeZoneInfo zone, DateTimeOffset now,
         CancellationToken token) =>
         (await PlanSameDayAsync(item, profile, scanId, estimate, payments, actor, zone, now, token)).Option;
+
+    /// <summary>The patient's own dentist, else the presenting provider, else whoever is free (null).</summary>
+    private async Task<Guid?> ProviderForAsync(Guid patientId, Guid actor, CancellationToken token) =>
+        await database.Patients.Where(item => item.Id == patientId && item.PrimaryProvider != null && item.PrimaryProvider.Active)
+            .Select(item => item.PrimaryProviderId).SingleOrDefaultAsync(token)
+        ?? await database.Providers.Where(item => item.Active && item.StaffId == actor)
+            .Select(item => (Guid?)item.Id).FirstOrDefaultAsync(token);
+
+    /// <summary>
+    /// The soonest open times, one per day so the patient sees real choices. Tries the chosen provider first, then anyone.
+    /// </summary>
+    private async Task<IReadOnlyList<ProposedTime>> ProposeAsync(Guid patientId, Guid? provider, Guid type, int? minutes,
+        DateTimeOffset from, TimeZoneInfo zone, DateTimeOffset now, CancellationToken token)
+    {
+        var length = minutes is > 0 ? minutes : null;
+        var found = await slots.FindAsync(
+            new SlotSearch(patientId, type, length, provider, null, from.ToUniversalTime(), SearchDays, ProposedTimes, PerDay: 1), token);
+        if (provider is not null && found is { Slots.Count: 0 })
+            found = await slots.FindAsync(
+                new SlotSearch(patientId, type, length, null, null, from.ToUniversalTime(), SearchDays, ProposedTimes, PerDay: 1), token);
+        return found?.Slots.Select(slot => new ProposedTime(slot.Start, slot.End, slot.ProviderName, When(slot.Start, zone, now)))
+            .ToList() ?? [];
+    }
 
     private int LabDays => Math.Clamp(configuration.GetValue<int?>("Presentation:LabTurnaroundDays") ?? 10, 1, 60);
 

@@ -175,6 +175,21 @@ public sealed class ChairsidePresentationTests(PmsTestHost host) : IClassFixture
         var fillingOptions = items[1].GetProperty("options").EnumerateArray().Select(option => option.GetProperty("kind").GetString());
         Assert.Equal(["InOffice", "Defer"], fillingOptions);
 
+        // A visit booked later shows the soonest open times: in the future, soonest first, one per day, with a provider.
+        var inOffice = items[1].GetProperty("options")[0].GetProperty("times").EnumerateArray().ToList();
+        Assert.InRange(inOffice.Count, 1, 3);
+        var starts = inOffice.Select(time => time.GetProperty("start").GetDateTimeOffset()).ToList();
+        Assert.All(starts, start => Assert.True(start > DateTimeOffset.UtcNow.AddMinutes(-1)));
+        Assert.Equal(starts.Order(), starts);
+        Assert.Equal(starts.Count, starts.Select(start => start.UtcDateTime.Date).Distinct().Count());
+        Assert.All(inOffice, time => Assert.False(string.IsNullOrWhiteSpace(time.GetProperty("providerName").GetString())));
+        // A lab-made crown is fitted only after the lab sends it back.
+        var lab = options["Lab"];
+        var labReady = lab.GetProperty("readyAt").GetDateTimeOffset();
+        Assert.All(lab.GetProperty("times").EnumerateArray(),
+            time => Assert.True(time.GetProperty("start").GetDateTimeOffset() >= labReady));
+        Assert.Equal(0, sameDay.GetProperty("times").ValueKind == JsonValueKind.Array ? sameDay.GetProperty("times").GetArrayLength() : 0);
+
         var id = presentation.GetProperty("id").GetGuid();
         using var early = await AcceptAsync(desk, presentation, crown, filling);
         Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);

@@ -2830,6 +2830,11 @@ td {
   color: #0f5a4c;
 }
 
+.option-times {
+  display: grid;
+  gap: 0.15rem;
+}
+
 .option-fitting,
 .option-note {
   font-size: 0.88rem;

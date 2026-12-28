@@ -67,7 +67,13 @@ public sealed record PresentedItem(
 public sealed record CaseOption(
     string Kind, string Title, string Description, bool Available, DateTimeOffset? ReadyAt, string? ReadyText,
     DateTimeOffset? FittingStart, string? FittingText, BenefitEstimate? Estimate, IReadOnlyList<PaymentOption> Payments,
-    string? Note);
+    string? Note, IReadOnlyList<ProposedTime>? Times = null);
+
+/// <summary>
+/// An open time the visit could be booked at, soonest first, found with the booking rules when the options were built.
+/// Nothing is held: the time is booked only when front desk books it.
+/// </summary>
+public sealed record ProposedTime(DateTimeOffset Start, DateTimeOffset End, string ProviderName, string Text);
 
 public sealed record PresentationChoice(Guid TreatmentItemId, string Kind, int Months, string Outcome,
     DateTimeOffset? ReadyAt, DateTimeOffset? FittingStart, Guid? JobId, Guid? AppointmentId, string? PaymentLabel);

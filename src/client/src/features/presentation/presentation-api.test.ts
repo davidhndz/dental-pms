@@ -14,6 +14,7 @@ function option(kind: CaseOption['kind'], available: boolean): CaseOption {
     estimate: null,
     payments: [],
     note: null,
+    times: [],
   };
 }
 

@@ -1,4 +1,4 @@
-import { Clock, Printer, Truck, PauseCircle, Stethoscope } from 'lucide-react';
+import { CalendarClock, Clock, Printer, Truck, PauseCircle, Stethoscope } from 'lucide-react';
 import { usd, type CaseOption, type OptionKind } from './presentation-api';
 
 const icons: Record<OptionKind, typeof Printer> = {
@@ -17,6 +17,7 @@ export function OptionSummary({ option }: { option: CaseOption }) {
       <span>
         <strong>{option.title}</strong>
         {option.readyText ? ` · ready ${option.readyText}` : ''}
+        {option.times[0] ? ` · soonest visit ${option.times[0].text}` : ''}
         {option.estimate ? ` · you pay ${usd(option.estimate.patientPays)}` : ''}
         {!option.available && option.note ? ` · ${option.note}` : ''}
       </span>
@@ -68,6 +69,24 @@ export function OptionCard({
           </span>
         )}
         {option.fittingText && <span className="option-fitting">{option.fittingText}</span>}
+        {option.times.length > 0 && (
+          <span className="option-times">
+            <span className="option-ready">
+              <CalendarClock size={15} aria-hidden="true" />
+              {option.kind === 'Lab' ? 'Soonest fitting' : 'Soonest visit'} {option.times[0].text}
+            </span>
+            <span className="option-fitting">with {option.times[0].providerName}</span>
+            {option.times.length > 1 && (
+              <span className="option-fitting">
+                Also open{' '}
+                {option.times
+                  .slice(1)
+                  .map((time) => time.text)
+                  .join(' or ')}
+              </span>
+            )}
+          </span>
+        )}
         {estimate ? (
           <span className="option-price">
             <span className="option-you-pay">{usd(estimate.patientPays)}</span>

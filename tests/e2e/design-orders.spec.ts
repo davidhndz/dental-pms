@@ -6,9 +6,8 @@ test("dentist sends a crown design back, then approves the new revision", async 
   await page.getByLabel("Password").fill(process.env.PMS_DEMO_PASSWORD ?? "DentalDemo!2026");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("link", { name: "Production", exact: true }).click();
-  await page.getByRole("button", { name: "List", exact: true }).click();
 
-  const crown = page.locator(".case-row").filter({ hasText: "design is ready" }).first();
+  const crown = page.locator(".ready-row").filter({ hasText: "Approve design" }).first();
   // A rerun finds the crown already approved; this test needs a fresh demo for its first half.
   test.skip(!(await crown.isVisible()), "No design waiting for review (demo already used).");
   const caseTitle = (await crown.locator(".case-title").innerText()).trim();
@@ -43,7 +42,6 @@ test("dentist sends a crown design back, then approves the new revision", async 
   expect(fired).toBe(200);
   await admin.context().close();
   await page.reload();
-  await page.getByRole("button", { name: "List", exact: true }).click();
   // Reopen the same case: other tests may have their own designs ready by now.
   await page.locator(".case-title", { hasText: caseTitle }).first().click();
   await expect(design).toContainText("Revision 2 is ready for review");

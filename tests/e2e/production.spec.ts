@@ -12,10 +12,9 @@ test("admin opens printer setup and schedules the demo print with operator estim
   await expect(page.getByRole("heading", { name: "Printers", exact: true })).toBeVisible();
   await expect(page.locator('input[value="Pro 2 class production printer"]')).toBeVisible();
   await page.getByRole("button", { name: "Board", exact: true }).click();
-  await page.getByRole("button", { name: "List", exact: true }).click();
 
   // Other orders may share the database, so open the one case whose scan is not confirmed yet.
-  const demo = page.locator(".case-row").filter({ hasText: "Waiting for the scan to be confirmed" }).first();
+  const demo = page.locator(".ready-row").filter({ hasText: "Confirm scan" }).first();
   await demo.locator(".case-title").click();
   await page.getByRole("complementary", { name: "Appliance details" }).getByText("Advanced", { exact: true }).click();
   const card = page.locator("aside section.production-requirement");
@@ -133,4 +132,33 @@ test("the notification bell opens and the materials tab lists tanks and bottles"
   await expect(page.getByRole("heading", { name: "Payback on the printer" })).toBeVisible();
   await page.getByText("Cost assumptions").click();
   await expect(page.getByLabel(/Staff cost per hour/)).toHaveValue("35");
+});
+
+test("a failed print shows under Needs you, and Reprint there schedules it again", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill(process.env.PMS_DEMO_PASSWORD ?? "DentalDemo!2026");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("link", { name: "Production", exact: true }).click();
+  const fail = page.getByRole("button", { name: "Fail a print" });
+  await expect(page.getByRole("region", { name: "Needs you" })).toBeVisible();
+  test.skip(!(await fail.isVisible()), "Failing a print needs the demo simulator (PMS_SIMULATOR).");
+
+  const list = page.getByRole("region", { name: "Appliances by when they're needed" });
+  const reprints = list.getByRole("button", { name: /^Reprint/ });
+  const before = await reprints.count();
+  await fail.click();
+  await expect(reprints).toHaveCount(before + 1, { timeout: 15_000 });
+
+  // One failure gets its own Reprint button; several share a row that shows them in the list.
+  const row = page.locator(".needs-row.danger").filter({ hasText: /failed/ }).first();
+  const button = row.getByRole("button");
+  if ((await button.innerText()).startsWith("Show them")) {
+    await button.click();
+    await expect(page.locator(".ready-filter")).toContainText("prints failed");
+    await reprints.first().click();
+  } else {
+    await button.click();
+  }
+  await expect(reprints).toHaveCount(before, { timeout: 15_000 });
 });

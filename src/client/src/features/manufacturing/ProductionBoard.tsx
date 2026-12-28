@@ -6,8 +6,9 @@ import type { StaffSession } from '../auth/staff-session';
 import { reprintJob } from '../orders/order-api';
 import { ProposalList } from '../agents/ProposalCard';
 import { CaseDrawer } from './CaseDrawer';
-import { CaseKanban } from './CaseKanban';
-import { CaseList, matches, sectionOf, type CaseFilter } from './CaseList';
+import { NeedsYouStrip } from './NeedsYouStrip';
+import { ReadyByList, type ListFilter } from './ReadyByList';
+import { needsYou, type StepKind } from './production-summary';
 import { PrinterCalendar, weekStart, type CalendarView } from './PrinterCalendar';
 import { ReplanNow } from './ReplanNow';
 import { ScheduleWaiting } from './ScheduleWaiting';
@@ -47,13 +48,12 @@ export function ProductionBoard({
   const admin = session.roles.includes('Administrator');
   const [day, setDay] = useState(() => DateTime.now().setZone(zone).toISODate() ?? '');
   const [view, setView] = useState<CalendarView>('day');
-  const [filter, setFilter] = useState<CaseFilter>(null);
+  const [filter, setFilter] = useState<ListFilter>(null);
   const [params] = useSearchParams();
   const [selectedId, setSelectedId] = useState<string | undefined>(
     () => params.get('case') ?? undefined,
   );
   const [ordering, setOrdering] = useState(false);
-  const [layout, setLayout] = useState<'board' | 'list'>('board');
 
   const first =
     view === 'week' ? weekStart(day, zone) : DateTime.fromISO(day, { zone }).startOf('day');
@@ -77,25 +77,9 @@ export function ProductionBoard({
   const cases = board.data.cases;
   const selected = cases.find((item) => item.id === selectedId);
   const count = (test: (item: BoardCase) => boolean) => cases.filter(test).length;
-  const chips: { key: Exclude<CaseFilter, null>; label: string; value: number }[] = [
-    {
-      key: 'attention',
-      label: 'Needs attention',
-      value: count((item) => sectionOf(item) === 'attention'),
-    },
-    { key: 'order', label: 'Needs an order', value: count((item) => item.stage === 'NeedsOrder') },
-    {
-      key: 'waiting',
-      label: 'Waiting or scheduled',
-      value: count((item) => item.stage === 'Waiting' || item.stage === 'Scheduled'),
-    },
-    {
-      key: 'printing',
-      label: 'In production',
-      value: count((item) => ['Printing', 'Finishing'].includes(item.stage)),
-    },
-    { key: 'ready', label: 'Ready for fitting', value: count((item) => item.stage === 'Ready') },
-  ];
+  const now = DateTime.fromISO(board.data.now);
+  const rows = needsYou(cases, zone, now);
+  const waiting = count((item) => item.stage === 'Waiting' && item.inputReady);
 
   function select(id: string, order = false) {
     setSelectedId(id);
@@ -143,47 +127,43 @@ export function ProductionBoard({
       if (item.jobId && item.jobVersion) run(() => reprintJob(item.jobId!, item.jobVersion!));
     },
   };
+  function doStep(kind: StepKind, item: BoardCase) {
+    if (kind === 'reprint') actions.reprint(item);
+    else if (kind === 'order') actions.order(item);
+    else if (kind === 'confirmScan') actions.confirmScan(item);
+    else if (kind === 'advance') actions.advance(item);
+    else select(item.id);
+  }
+
+  function show(ids: string[], label: string) {
+    setFilter({ ids, label });
+    document.querySelector('.ready-by')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
 
   return (
     <div className={`production-board${selected ? ' has-drawer' : ''}`}>
-      <ProposalList kind="ProductionRecovery" showPatient />
       <div className="board-toolbar">
-        <div className="board-chips" role="group" aria-label="Filter appliances">
-          {chips.map((chip) => (
-            <button
-              key={chip.key}
-              type="button"
-              aria-pressed={filter === chip.key}
-              className={`board-chip${filter === chip.key ? ' selected' : ''}${chip.key === 'attention' && chip.value ? ' alert' : ''}`}
-              onClick={() => setFilter(filter === chip.key ? null : chip.key)}
-            >
-              <strong>{chip.value}</strong> {chip.label}
-            </button>
-          ))}
-        </div>
-        <div className="board-actions">
-          {board.data?.utilisation && (
-            <span className="printer-load" role="status">
-              <span className="load-bar" aria-hidden="true">
-                <i
-                  style={{
-                    width: `${(100 * board.data.utilisation.busy) / Math.max(1, board.data.utilisation.total)}%`,
-                  }}
-                />
-              </span>
-              <strong>
-                {board.data.utilisation.busy} of {board.data.utilisation.total}
-              </strong>{' '}
-              printers busy
+        {board.data?.utilisation && (
+          <span className="printer-load" role="status">
+            <span className="load-bar" aria-hidden="true">
+              <i
+                style={{
+                  width: `${(100 * board.data.utilisation.busy) / Math.max(1, board.data.utilisation.total)}%`,
+                }}
+              />
             </span>
-          )}
-          <ReplanNow />
-        </div>
+            <strong>
+              {board.data.utilisation.busy} of {board.data.utilisation.total}
+            </strong>{' '}
+            printers busy
+          </span>
+        )}
+        <ReplanNow />
       </div>
-      <ScheduleWaiting
-        waiting={count((item) => item.stage === 'Waiting' && item.inputReady)}
-        cases={cases}
-      />
+      <NeedsYouStrip rows={rows} doStep={doStep} show={show} busy={waiting > 0}>
+        <ProposalList kind="ProductionRecovery" showPatient />
+        <ScheduleWaiting waiting={waiting} cases={cases} />
+      </NeedsYouStrip>
       <PrinterCalendar
         board={board.data}
         zone={zone}
@@ -197,29 +177,16 @@ export function ProductionBoard({
           run(() => productionPost(`jobs/${jobId}/release`, { version, reason: '' }))
         }
       />
-      <div className="layout-toggle" role="group" aria-label="Appliance layout">
-        <button
-          type="button"
-          aria-pressed={layout === 'board'}
-          className={layout === 'board' ? 'selected' : ''}
-          onClick={() => setLayout('board')}
-        >
-          Columns
-        </button>
-        <button
-          type="button"
-          aria-pressed={layout === 'list'}
-          className={layout === 'list' ? 'selected' : ''}
-          onClick={() => setLayout('list')}
-        >
-          List
-        </button>
-      </div>
-      {layout === 'board' ? (
-        <CaseKanban cases={cases.filter((item) => matches(item, filter))} actions={actions} />
-      ) : (
-        <CaseList cases={cases.filter((item) => matches(item, filter))} actions={actions} />
-      )}
+      <ReadyByList
+        cases={cases}
+        zone={zone}
+        now={now}
+        selectedId={selectedId}
+        select={(id) => select(id)}
+        doStep={doStep}
+        filter={filter}
+        clearFilter={() => setFilter(null)}
+      />
       {admin && (
         <details className="panel">
           <summary>Advanced: create a fabrication requirement manually</summary>

@@ -76,7 +76,6 @@ export function PrinterCalendar({
         </div>
       </div>
       {board.printers.length === 0 && <p>No printers are set up yet.</p>}
-      <OnThePrinters board={board} zone={zone} cases={cases} select={select} />
       {view === 'day' ? (
         <DayLanes
           board={board}
@@ -99,9 +98,8 @@ export function PrinterCalendar({
         />
       )}
       <p className="calendar-legend" aria-hidden="true">
-        <span className="swatch kind-setup" /> Setup <span className="swatch kind-print" /> Printing{' '}
-        <span className="swatch kind-finish" /> Wash and cure <span className="swatch done" /> Done{' '}
-        <span className="swatch live" /> Printing now
+        <span className="swatch live" /> Printing <span className="swatch planned" /> Planned{' '}
+        <span className="swatch hand" /> Needs a hand <span className="swatch failed" /> Failed
       </p>
     </section>
   );
@@ -168,6 +166,10 @@ function DayLanes({ board, zone, day, cases, selectedId, select, clear }: LanePr
           <span className="cal-name">
             <span className={`printer-dot state-${printer.state ?? 'Idle'}`} aria-hidden="true" />
             {printer.name}
+            {(() => {
+              const status = laneStatus(printer, board, zone);
+              return <small className={`lane-status tone-${status.tone}`}>{status.text}</small>;
+            })()}
             {printer.holding &&
               (printer.holding.canClear ? (
                 <button
@@ -267,13 +269,22 @@ function Track({
         const finished = DateTime.fromISO(block.end) <= now;
         const live = block.kind === 'Print' && owner?.stage === 'Printing' && !finished;
         const kind = block.kind === 'Print' ? 'print' : block.kind === 'Setup' ? 'setup' : 'finish';
+        // Four states only: printing, planned, needs a hand (done but not unloaded, or late to start), failed.
+        const failed = owner?.stage === 'Failed';
+        const hand =
+          !failed &&
+          ((owner?.next?.action === 'release' && owner.next.ready && block.kind === 'Print') ||
+            (DateTime.fromISO(block.start) < now &&
+              !finished &&
+              owner?.stage === 'Scheduled' &&
+              block.kind !== 'Wash and cure'));
         const text = `${block.label}. ${block.kind} ${clockLabel(block.start, zone)} to ${clockLabel(block.end, zone)}${owner ? `. ${stageLabel[owner.stage]}` : ''}`;
         const title = owner?.appliance ?? block.label;
         return (
           <button
             key={block.caseId + block.kind + block.start}
             type="button"
-            className={`cal-block kind-${kind}${finished ? ' done' : ''}${live ? ' live' : ''}${selectedId === block.caseId ? ' selected' : ''}`}
+            className={`cal-block kind-${kind}${finished && !hand && !failed ? ' done' : ''}${live && !hand ? ' live' : ''}${hand ? ' hand' : ''}${failed ? ' failed' : ''}${selectedId === block.caseId ? ' selected' : ''}`}
             style={{
               left: `${left}%`,
               width: `${Math.max(0.8, right - left)}%`,
@@ -303,81 +314,34 @@ function Track({
   );
 }
 
-/** What each printer is doing right now, and who it is for. */
-function OnThePrinters({
-  board,
-  zone,
-  cases,
-  select,
-}: {
-  board: Board;
-  zone: string;
-  cases: Map<string, BoardCase>;
-  select: (id: string) => void;
-}) {
+/** One line under a printer's name: what it is doing and how long is left. */
+function laneStatus(printer: Board['printers'][number], board: Board, zone: string) {
   const now = DateTime.fromISO(board.now);
-  return (
-    <section aria-label="On the printers now">
-      <h3 className="on-printers-title">On the printers now</h3>
-      <ul className="on-printers">
-        {board.printers
-          .filter((printer) => printer.active)
-          .map((printer) => {
-            const current = board.cases.find(
-              (item) => item.stage === 'Printing' && item.printer === printer.name,
-            );
-            const next = printer.blocks
-              .filter((block) => block.kind === 'Print' && DateTime.fromISO(block.start) > now)
-              .sort((a, b) => a.start.localeCompare(b.start))[0];
-            const upcoming = next ? cases.get(next.caseId) : undefined;
-            const state = printer.state ?? 'Idle';
-            return (
-              <li key={printer.id}>
-                <button
-                  type="button"
-                  className={`on-printer state-${state}${current ? ' busy' : ''}`}
-                  disabled={!current && !upcoming}
-                  onClick={() => select((current ?? upcoming)!.id)}
-                >
-                  <span className="on-printer-name">
-                    <span className={`printer-dot state-${state}`} aria-hidden="true" />
-                    {printer.name}
-                  </span>
-                  {current ? (
-                    <>
-                      <strong>{current.appliance}</strong>
-                      <span>{current.patientName}</span>
-                      <span className="muted">
-                        {state === 'Finished'
-                          ? 'Printed · waiting to unload'
-                          : `${current.telemetryPercent != null ? `${current.telemetryPercent}% · ` : ''}${
-                              current.readyAt
-                                ? `ready ${clockLabel(current.readyAt, zone)}`
-                                : 'printing'
-                            }`}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <strong className={state === 'Fault' ? undefined : 'muted'}>
-                        {state === 'Fault' ? 'Print failed' : 'Idle'}
-                      </strong>
-                      <span className="muted">
-                        {state === 'Fault'
-                          ? `${printer.holding?.label ?? 'A failed print'} is still on the plate. Clear it to print again.`
-                          : upcoming && next
-                            ? `Next: ${upcoming.appliance}, ${upcoming.patientName} at ${clockLabel(next.start, zone)}`
-                            : 'Nothing planned'}
-                      </span>
-                    </>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-      </ul>
-    </section>
+  const state = printer.state ?? 'Idle';
+  if (state === 'Fault' || printer.holding) return { text: 'Failed', tone: 'danger' };
+  const current = board.cases.find(
+    (item) => item.stage === 'Printing' && item.printer === printer.name,
   );
+  if (current) {
+    if (state === 'Finished' || (current.next?.action === 'release' && current.next.ready))
+      return { text: 'Done · unload', tone: 'warning' };
+    const left = current.readyAt
+      ? DateTime.fromISO(current.readyAt).diff(now, ['hours', 'minutes'])
+      : null;
+    const text =
+      left && left.as('minutes') > 0
+        ? `Printing · ${left.hours ? `${left.hours} h ` : ''}${Math.round(left.minutes)} m left`
+        : 'Printing';
+    return { text, tone: 'live' };
+  }
+  if (!printer.active) return { text: 'Off', tone: 'neutral' };
+  const next = printer.blocks
+    .filter((block) => block.kind === 'Print' && DateTime.fromISO(block.start) > now)
+    .sort((x, y) => x.start.localeCompare(y.start))[0];
+  return {
+    text: next ? `Idle · next ${clockLabel(next.start, zone)}` : 'Idle',
+    tone: 'neutral',
+  };
 }
 
 function WeekRows({ board, zone, day, cases, selectedId, select }: LaneProps) {

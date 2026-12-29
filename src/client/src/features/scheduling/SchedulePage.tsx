@@ -594,6 +594,28 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
               </button>
             ))}
           </div>
+          {view === 'week' && (
+            // The week shows one doctor or one room, so the choice sits beside the switch, not inside Filters.
+            <label className="week-resource">
+              <span className="visually-hidden">
+                {mode === 'provider' ? 'Provider to show' : 'Operatory to show'}
+              </span>
+              <select
+                value={weekResourceId}
+                onChange={(event) =>
+                  mode === 'provider'
+                    ? setProvider(event.target.value)
+                    : setOperatory(event.target.value)
+                }
+              >
+                {(mode === 'provider' ? options.providers : options.operatories).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <details className="filter-menu">
             <summary className="secondary-button">
               <SlidersHorizontal size={16} aria-hidden="true" />{' '}

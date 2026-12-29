@@ -85,3 +85,13 @@ test("find next available fills the booking form and saves", async ({ page }) =>
   await page.getByRole("button", { name: "Confirm appointment" }).click();
   await expect(page.getByText("Appointment booked.")).toBeVisible();
 });
+
+test("week view picks which doctor or room to show beside the switch", async ({ page }) => {
+  await signInAsFrontDesk(page);
+  await page.goto("/schedule?view=week");
+  await page.getByLabel("Provider to show").selectOption({ label: "Dr. Morgan Ellis" });
+  await expect(page.locator(".schedule-title")).toContainText("Dr. Morgan Ellis");
+  await page.getByRole("button", { name: "By operatory" }).click();
+  await page.getByLabel("Operatory to show").selectOption({ label: "Operatory 2" });
+  await expect(page.locator(".schedule-title")).toContainText("Operatory 2");
+});

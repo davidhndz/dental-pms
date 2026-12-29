@@ -6014,3 +6014,12 @@ kbd {
 .booking-summary strong {
   font-size: 1.05rem;
 }
+
+/* Week view: which doctor or room the week shows. */
+.week-resource select {
+  min-height: 2.5rem;
+  padding: 0 2rem 0 0.75rem;
+  border-radius: 8px;
+  font-weight: 600;
+  max-width: 14rem;
+}

@@ -124,3 +124,20 @@ test("Filters, the profile menu and notifications close on a click elsewhere or 
   await away();
   await expect(bell).toHaveCount(0);
 });
+
+test("Escape closes the selected visit's side panel", async ({ page }) => {
+  await signInAsFrontDesk(page);
+  const from = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const to = new Date(Date.now() + 14 * 86_400_000).toISOString();
+  const list = await page.request.get(`/api/v1/appointments?${new URLSearchParams({ from, to })}`);
+  expect(list.ok()).toBeTruthy();
+  const first = (await list.json()).items[0];
+  test.skip(!first, "No visits to open");
+  const date = first.scheduledStart.slice(0, 10);
+  await page.goto(`/schedule?date=${date}&visit=${first.id}`);
+  const panel = page.getByRole("region", { name: "Selected appointment" });
+  await expect(panel).toBeVisible();
+  await page.locator(".schedule-title").click();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});

@@ -173,6 +173,19 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
   });
   const items = appointments.data ?? [];
   const selected = items.find((item) => item.id === selectedId);
+  // Escape closes the visit panel, unless the key is for a field being typed in (such as the cancel reason).
+  const panelOpen = !!selected && !editor;
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, details[open]')) return;
+      setSelected(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [panelOpen]);
   const visible = items.filter((item) => item.status !== 'Cancelled' && item.status !== 'NoShow');
 
   const localDate = (instant: string) => DateTime.fromISO(instant, { zone }).toISODate() ?? '';

@@ -9,6 +9,26 @@ async function signIn(page: Page, username: string) {
   await expect(page.getByRole("heading", { name: "Patients", exact: true })).toBeVisible();
 }
 
+function cubeStl() {
+  const s = 10;
+  const v = (x: number, y: number, z: number) => `vertex ${x * s} ${y * s} ${z * s}`;
+  const faces: [number[], number[][]][] = [
+    [[0, 0, 1], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]],
+    [[0, 0, -1], [[-1, -1, -1], [-1, 1, -1], [1, 1, -1], [1, -1, -1]]],
+    [[0, 1, 0], [[-1, 1, -1], [-1, 1, 1], [1, 1, 1], [1, 1, -1]]],
+    [[0, -1, 0], [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]]],
+    [[1, 0, 0], [[1, -1, -1], [1, 1, -1], [1, 1, 1], [1, -1, 1]]],
+    [[-1, 0, 0], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]]],
+  ];
+  const lines = ["solid synthetic_cube"];
+  for (const [n, [a, b, c, d]] of faces)
+    for (const tri of [[a, b, c], [a, c, d]]) {
+      lines.push(`facet normal ${n.join(" ")}`, "outer loop", ...tri.map((p) => v(p[0], p[1], p[2])), "endloop", "endfacet");
+    }
+  lines.push("endsolid synthetic_cube");
+  return Buffer.from(lines.join("\n"));
+}
+
 async function signOut(page: Page) {
   await page.locator(".user-menu > summary").click();
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -38,6 +58,12 @@ test("order a night guard with a scan and let the system plan printing and the f
   await procedure.selectOption({ label: (await procedure.locator("option").filter({ hasText: /Night guard/ }).first().textContent()) ?? "" });
   await page.getByRole("button", { name: "Save proposal" }).click();
   await expect(page.getByText("Proposed", { exact: true })).toBeVisible();
+  // Orders use a scan already on the record, so the patient's scan goes on the chart first.
+  await page.getByRole("button", { name: "Chart", exact: true }).click();
+  await page.getByLabel(/Scan file/).setInputFiles({ name: "synthetic-guard.stl", mimeType: "model/stl", buffer: cubeStl() });
+  await page.getByLabel("Arch").selectOption("upper");
+  await page.getByRole("button", { name: "Upload scan" }).click();
+  await expect(page.getByText(/12 triangles/)).toBeVisible();
 
   await signOut(page);
   await signIn(page, "frontdesk");
@@ -45,13 +71,9 @@ test("order a night guard with a scan and let the system plan printing and the f
   await page.getByRole("button", { name: "Treatments", exact: true }).click();
   await page.getByRole("button", { name: "Order appliance" }).click();
   const order = page.getByRole("region", { name: "Order appliance" });
-  await expect(order.getByRole("button", { name: "Plan order" })).toBeDisabled();
-  await order.getByLabel("Scan file").setInputFiles({
-    name: "synthetic-guard.stl",
-    mimeType: "application/octet-stream",
-    buffer: Buffer.from("solid synthetic\nendsolid synthetic\n"),
-  });
-  await expect(order.getByText(/synthetic-guard.stl.*attached/)).toBeVisible();
+  // No file to attach: the scan on the record is picked already.
+  await expect(order.locator('input[type="file"]')).toHaveCount(0);
+  await expect(order.getByLabel("Scan")).toContainText("synthetic-guard.stl");
   await order.getByRole("button", { name: "In 2 weeks" }).click();
   await order.getByRole("button", { name: "Plan order" }).click();
   const plan = order.getByLabel("Order plan");

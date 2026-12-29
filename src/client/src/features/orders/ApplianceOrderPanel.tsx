@@ -6,15 +6,8 @@ import { getScheduleOptions } from '../scheduling/schedule-api';
 import { displayAppointmentDate, displayTime } from '../scheduling/schedule-time';
 import { invalidateTreatment, type TreatmentItem } from '../treatments/treatment-api';
 import { productionKey } from '../manufacturing/production-api';
-import {
-  confirmOrder,
-  fileSize,
-  planOrder,
-  uploadScan,
-  type OrderConfirmation,
-  type OrderPlan,
-  type UploadedScan,
-} from './order-api';
+import { imagingKeys, listScans } from '../imaging/imaging-api';
+import { confirmOrder, planOrder, type OrderConfirmation, type OrderPlan } from './order-api';
 
 const chips = [
   { label: 'As soon as possible', days: null },
@@ -37,7 +30,14 @@ export function ApplianceOrderPanel({
     queryFn: ({ signal }) => getScheduleOptions(signal),
   });
   const zone = options.data?.timezone ?? 'UTC';
-  const [scan, setScan] = useState<UploadedScan | null>(null);
+  // Orders use a scan already on the patient's record (from the chairside scanner or the scan inbox), newest first.
+  const scans = useQuery({
+    queryKey: imagingKeys.scans(patientId),
+    queryFn: ({ signal }) => listScans(patientId, signal),
+  });
+  const onRecord = [...(scans.data ?? [])].sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
+  const [pickedScan, setPickedScan] = useState('');
+  const scan = onRecord.find((item) => item.id === pickedScan) ?? onRecord[0] ?? null;
   const [neededDate, setNeededDate] = useState('');
   const [plan, setPlan] = useState<OrderPlan | null>(null);
   const [choice, setChoice] = useState(0);
@@ -51,13 +51,9 @@ export function ApplianceOrderPanel({
     return DateTime.fromISO(neededDate, { zone }).set({ hour: 17 }).toISO() ?? undefined;
   }
 
-  const upload = useMutation({
-    mutationFn: (file: File) => uploadScan(patientId, file),
-    onSuccess: setScan,
-  });
   const planning = useMutation({
     mutationFn: () => {
-      if (!scan) throw new Error('Upload a scan first.');
+      if (!scan) throw new Error('This patient has no scan on record yet.');
       return planOrder({ treatmentItemId: item.id, scanId: scan.id, neededBy: neededBy() });
     },
     onSuccess: (result) => {
@@ -101,7 +97,7 @@ export function ApplianceOrderPanel({
     );
   }
 
-  const error = [upload, planning, confirm].find(
+  const error = [planning, confirm].find(
     (mutation) =>
       mutation.isError &&
       !(
@@ -115,27 +111,35 @@ export function ApplianceOrderPanel({
     <section className="panel order-panel" aria-label="Order appliance">
       <h3>Order {item.procedureName}</h3>
       <p className="muted">
-        Add the scan and when it is needed. The system plans the printing and the fitting visit.
+        Pick the scan and when it is needed. The system plans the printing and the fitting visit.
       </p>
       <div className="order-fields">
         <div className="field">
-          <label htmlFor={`scan-${item.id}`}>Scan file (.stl, .ply or .obj)</label>
-          <input
-            id={`scan-${item.id}`}
-            type="file"
-            accept=".stl,.ply,.obj"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              setPlan(null);
-              setScan(null);
-              if (file) upload.mutate(file);
-            }}
-          />
-          {upload.isPending && <span role="status">Uploading…</span>}
-          {scan && (
-            <span className="record-reference" role="status">
-              {scan.fileName} · {fileSize(scan.sizeBytes)} attached
-            </span>
+          <label htmlFor={`scan-${item.id}`}>Scan</label>
+          {scans.isPending ? (
+            <span role="status">Loading scans…</span>
+          ) : onRecord.length === 0 ? (
+            <p className="muted" role="status">
+              No scan on this patient's record yet. Scans arrive from the chairside scanner through
+              the scan inbox.
+            </p>
+          ) : (
+            <select
+              id={`scan-${item.id}`}
+              value={scan?.id ?? ''}
+              onChange={(event) => {
+                setPickedScan(event.target.value);
+                setPlan(null);
+              }}
+            >
+              {onRecord.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.arch ? `${entry.arch[0].toUpperCase()}${entry.arch.slice(1)} · ` : ''}
+                  {DateTime.fromISO(entry.uploadedAt).setZone(zone).toFormat('LLL d, yyyy')} ·{' '}
+                  {entry.fileName}
+                </option>
+              ))}
+            </select>
           )}
         </div>
         <div className="field">

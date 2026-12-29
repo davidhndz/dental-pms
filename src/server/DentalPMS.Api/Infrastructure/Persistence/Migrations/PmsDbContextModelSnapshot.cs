@@ -2504,6 +2504,10 @@ namespace DentalPMS.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("printer_id");
 
+                    b.Property<int>("ResinSwapMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("resin_swap_minutes");
+
                     b.Property<decimal>("ResinUsedMl")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)")

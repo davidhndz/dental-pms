@@ -121,6 +121,52 @@ public sealed class SegmentationTests(PmsTestHost host) : IClassFixture<PmsTestH
         Assert.Equal(1, await database.ScanSegmentations.CountAsync(row => row.SubjectId == scanId));
     }
 
+    [Fact]
+    public async Task ATimeout_DoesNotStopTheWorker_AndAScanThatKeepsTimingOutIsLeftUnlabelled()
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+        // Only this scan: the worker always takes the oldest one first.
+        await database.ScanInboxItems.Where(item => item.Status == InboxStatus.Waiting).ExecuteDeleteAsync();
+        var obj = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"u8.ToArray();
+        await ScanInboxEndpoints.ReceiveCoreAsync(database, DateTimeOffset.UtcNow.AddDays(-9), "ScanOS", $"slow-{Guid.NewGuid():N}",
+            "Chair 1 scanner", "Someone Unknown", null, "upper", "slow.obj", "obj", obj, null, DateTimeOffset.UtcNow, DemoSeed.DemoId(1, 2),
+            CancellationToken.None);
+        var handler = new HangingHandler();
+        var segmentation = new SegmentationService(database, new SegmenterClient(new HttpClient(handler)
+        {
+            BaseAddress = new Uri("http://segmenter:8000"),
+            Timeout = TimeSpan.FromMilliseconds(100)
+        }), TimeProvider.System);
+        await using var services = new ServiceCollection().AddSingleton(database).AddSingleton(segmentation).BuildServiceProvider();
+        using var worker = new InboxSegmentationWorker(services.GetRequiredService<IServiceScopeFactory>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<InboxSegmentationWorker>.Instance);
+
+        // An error that ends ExecuteTask is what stops the app, so it has to be running still after the timeout.
+        await worker.StartAsync(CancellationToken.None);
+        for (var wait = 0; wait < 100 && handler.Slow == 0; wait++) await Task.Delay(100);
+        await Task.Delay(500);
+        Assert.Equal(1, handler.Slow);
+        Assert.False(worker.ExecuteTask!.IsCompleted);
+        await worker.StopAsync(CancellationToken.None);
+
+        for (var pass = 0; pass < 5; pass++) await worker.RunOnceAsync(services, CancellationToken.None);
+        Assert.Equal(3, handler.Slow);
+    }
+
+    /// <summary>A service that never answers, until the client gives up.</summary>
+    private sealed class HangingHandler : HttpMessageHandler
+    {
+        public int Slow { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            if ((await request.Content!.ReadAsStringAsync(token)).Contains("slow.obj")) Slow++;
+            await Task.Delay(Timeout.Infinite, token);
+            throw new InvalidOperationException();
+        }
+    }
+
     private sealed class StubHandler(string json) : HttpMessageHandler
     {
         public string? Path { get; private set; }

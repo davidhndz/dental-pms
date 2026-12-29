@@ -31,6 +31,7 @@ async function bookViaApi(
   patient: number,
   operatory: string,
   provider = ELLIS,
+  exam: object = {},
 ) {
   const csrf = await (await page.request.get("/api/v1/auth/csrf")).json();
   const response = await page.request.post("/api/v1/appointments", {
@@ -42,6 +43,7 @@ async function bookViaApi(
       appointmentTypeId: EXAM,
       scheduledStart: `${date}T${time}:00${offsetOn(date)}`,
       durationMinutes: 30,
+      ...exam,
     },
   });
   expect(response.status()).toBe(201);
@@ -95,6 +97,32 @@ test("staff drag appointments between provider columns and a conflicting drop is
   await drag(first.patientName, hartHeader.x + hartHeader.width / 2, 0);
   await expect(page.getByRole("status").filter({ hasText: "moved to" })).toBeVisible();
   expect((await startOf(page, first.id)).providerId).toBe(HART);
+});
+
+test("dragging a visit keeps the doctor's exam the same number of minutes in", async ({ page }) => {
+  await signInAsFrontDesk(page);
+  const date = await emptyWeekday(page, 75);
+  const visit = await bookViaApi(page, date, "09:00", 1, OPERATORY_ONE, ELLIS, {
+    examProviderId: HART,
+    examOffsetMinutes: 15,
+    examMinutes: 10,
+  });
+  await page.goto(`/schedule?date=${date}`);
+  const event = page.locator(".fc-timegrid-event").filter({ hasText: visit.patientName });
+  const box = await event.boundingBox();
+  if (!box) throw new Error("The visit is not on the calendar");
+  await page.mouse.move(box.x + box.width / 2, box.y + 6);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 60, { steps: 6 });
+  await page.mouse.move(box.x + box.width / 2, box.y + 92, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.getByRole("status").filter({ hasText: "moved to" })).toBeVisible();
+
+  const moved = await (await page.request.get(`/api/v1/appointments/${visit.id}`)).json();
+  expect(Date.parse(moved.scheduledStart)).toBeGreaterThan(Date.parse(`${date}T09:00:00${offsetOn(date)}`));
+  expect(moved.exam.providerId).toBe(HART);
+  expect(Date.parse(moved.exam.start) - Date.parse(moved.scheduledStart)).toBe(15 * 60_000);
+  expect(Date.parse(moved.exam.end) - Date.parse(moved.exam.start)).toBe(10 * 60_000);
 });
 
 test("clicking a slot opens the booking drawer with the column's provider selected", async ({ page }) => {

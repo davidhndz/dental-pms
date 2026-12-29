@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openingQuery, searchWindow, startParam } from './schedule-api';
+import { examFields, openingQuery, searchWindow, startParam } from './schedule-api';
 
 const base = {
   patientId: 'p',
@@ -9,6 +9,24 @@ const base = {
   operatoryId: '',
   days: 28,
 };
+
+describe('examFields', () => {
+  it('keeps the doctor exam the same number of minutes into a moved visit', () => {
+    const scheduledStart = '2027-02-02T18:00:00+00:00';
+    const exam = {
+      providerId: 'doctor',
+      providerName: 'Dr. Hart',
+      start: '2027-02-02T18:40:00+00:00',
+      end: '2027-02-02T18:50:00+00:00',
+    };
+    expect(examFields({ scheduledStart, exam })).toEqual({
+      examProviderId: 'doctor',
+      examOffsetMinutes: 40,
+      examMinutes: 10,
+    });
+    expect(examFields({ scheduledStart, exam: null })).toEqual({});
+  });
+});
 
 describe('openingQuery', () => {
   it('sends only the chosen weekdays and the time window', () => {

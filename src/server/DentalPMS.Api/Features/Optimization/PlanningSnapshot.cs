@@ -112,7 +112,8 @@ internal sealed class PlanningSnapshot(PmsDbContext database, TimeProvider clock
             var job = row.Job;
             return new PlanningJob(job.Id, job.Version, $"{row.ProcedureName} · Attempt {job.AttemptNumber}",
                 row.CompatibilityTag, deadline, row.InputReadyAt.HasValue,
-                job.SetupMinutes, job.PrintMinutes, job.UnloadMinutes, job.PostProcessMinutes,
+                // Without the time an earlier plan added for a resin swap; this plan decides again whether it needs one.
+                job.SetupMinutes - job.ResinSwapMinutes, job.PrintMinutes, job.UnloadMinutes, job.PostProcessMinutes,
                 resinPerAppliance.GetValueOrDefault(job.FabricationRequirementId), resinNames.GetValueOrDefault(row.CompatibilityTag));
         }).ToImmutableArray();
 

@@ -41,7 +41,7 @@ internal sealed class ApplianceReprint(
                 Id = Guid.NewGuid(),
                 FabricationRequirementId = failed.FabricationRequirementId,
                 AttemptNumber = failed.AttemptNumber + 1,
-                SetupMinutes = failed.SetupMinutes,
+                SetupMinutes = failed.SetupMinutes - failed.ResinSwapMinutes,
                 PrintMinutes = failed.PrintMinutes,
                 UnloadMinutes = failed.UnloadMinutes,
                 PostProcessMinutes = failed.PostProcessMinutes
@@ -71,7 +71,7 @@ internal sealed class ApplianceReprint(
         {
             var scheduled = await jobs.ScheduleAsync(attemptId, new PlanJobRequest(plan.Version, Iso(plan.Start), plan.PrinterId,
                 plan.StationId, plan.SetupStaffId, plan.UnloadStaffId, plan.PostProcessStaffId,
-                new JobEstimates(plan.SetupMinutes, plan.PrintMinutes, plan.UnloadMinutes, plan.PostProcessMinutes),
+                plan.ToEstimates(),
                 Iso(plan.UnloadStart), Iso(plan.PostProcessStart)), false, context, token);
             if (scheduled is not IStatusCodeHttpResult { StatusCode: 200 })
                 return Results.Ok(new { jobId = attemptId, scheduled = false, reason = "Availability changed. Review Recommendations." });

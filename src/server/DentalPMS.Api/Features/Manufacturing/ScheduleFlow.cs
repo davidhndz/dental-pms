@@ -164,7 +164,7 @@ internal sealed class ScheduleFlow(PmsDbContext database, PlanningSnapshot snaps
                     var job = current[plan.JobId];
                     var response = await jobs.ScheduleAsync(plan.JobId, new PlanJobRequest(job.Version, Iso(plan.Start), plan.PrinterId,
                         plan.StationId, plan.SetupStaffId, plan.UnloadStaffId, plan.PostProcessStaffId,
-                        new JobEstimates(plan.SetupMinutes, plan.PrintMinutes, plan.UnloadMinutes, plan.PostProcessMinutes),
+                        plan.ToEstimates(),
                         Iso(plan.UnloadStart), Iso(plan.PostProcessStart)), job.Status == PrintJobStatus.Scheduled, context, token);
                     if (response is not IStatusCodeHttpResult { StatusCode: 200 })
                     {

@@ -37,7 +37,8 @@ internal sealed class AgentWorker(IServiceScopeFactory scopes, AgentSignal signa
                 await using (var scope = scopes.CreateAsyncScope())
                     await scope.ServiceProvider.GetRequiredService<MessageAgent>().RunAsync(stoppingToken);
             }
-            catch (Exception error) when (error is not OperationCanceledException)
+            // A timeout is not a shutdown: only the app stopping may end this loop.
+            catch (Exception error) when (!stoppingToken.IsCancellationRequested)
             {
                 log.LogWarning(error, "An agent run failed");
             }

@@ -197,7 +197,8 @@ internal sealed class ReminderWorker(IServiceScopeFactory scopes, IConfiguration
                 await using var scope = scopes.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<MessagingService>().SendRemindersAsync(stoppingToken);
             }
-            catch (Exception error) when (error is not OperationCanceledException)
+            // A timeout is not a shutdown: only the app stopping may end this loop.
+            catch (Exception error) when (!stoppingToken.IsCancellationRequested)
             {
                 log.LogWarning(error, "The reminder pass failed; it will try again.");
             }

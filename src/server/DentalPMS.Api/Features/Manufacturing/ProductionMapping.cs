@@ -81,6 +81,7 @@ internal static class ProductionMapping
             entity.Property(item => item.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(24);
             entity.Property(item => item.PrinterId).HasColumnName("printer_id");
             entity.Property(item => item.SetupMinutes).HasColumnName("setup_minutes");
+            entity.Property(item => item.ResinSwapMinutes).HasColumnName("resin_swap_minutes");
             entity.Property(item => item.PrintMinutes).HasColumnName("print_minutes");
             entity.Property(item => item.UnloadMinutes).HasColumnName("unload_minutes");
             entity.Property(item => item.PostProcessMinutes).HasColumnName("post_process_minutes");

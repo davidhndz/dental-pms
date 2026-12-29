@@ -214,9 +214,10 @@ app.UseStatusCodePages();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthentication();
+// Before authorization, so a request it refuses is written down too.
+app.UseMiddleware<DentalPMS.Api.Features.Audit.AuditMiddleware>();
 app.UseAuthorization();
 app.UseRateLimiter();
-app.UseMiddleware<DentalPMS.Api.Features.Audit.AuditMiddleware>();
 
 var api = app.MapGroup("/api/v1").AddEndpointFilter(async (invocation, next) =>
 {

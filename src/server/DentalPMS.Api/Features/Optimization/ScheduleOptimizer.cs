@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using DentalPMS.Api.Features.Manufacturing;
 using DentalPMS.Api.Features.Practice;
 using DentalPMS.Api.Features.Scheduling;
 
@@ -290,4 +291,10 @@ internal sealed record RecommendedJob(Guid JobId, Guid Version, string Label, Gu
     public double LatenessMinutes => Math.Max(0, -(SlackMinutes ?? 0));
     public double WaitingMinutes => (UnloadStart - PrintEnd).TotalMinutes;
     public double OccupiedMinutes => (Release - Start).TotalMinutes;
+
+    /// <summary>The durations to book, keeping apart the setup time that is only there for a resin swap.</summary>
+    public JobEstimates ToEstimates() => new(SetupMinutes, PrintMinutes, UnloadMinutes, PostProcessMinutes)
+    {
+        ResinSwap = ResinSwap ? ScheduleOptimizer.ResinSwapMinutes : 0
+    };
 }

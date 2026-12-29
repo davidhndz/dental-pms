@@ -190,7 +190,9 @@ public sealed class SegmentationService(PmsDbContext database, SegmenterClient s
 /// <summary>Labels each new inbox scan in the background, one at a time, and passes the labels on once it is filed.</summary>
 internal sealed class InboxSegmentationWorker(IServiceScopeFactory scopes, ILogger<InboxSegmentationWorker> log) : BackgroundService
 {
+    private const int MaxTimeouts = 3;
     private readonly HashSet<Guid> failed = [];
+    private readonly Dictionary<Guid, int> timeouts = [];
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -202,7 +204,9 @@ internal sealed class InboxSegmentationWorker(IServiceScopeFactory scopes, ILogg
                 await using var scope = scopes.CreateAsyncScope();
                 await RunOnceAsync(scope.ServiceProvider, stoppingToken);
             }
-            catch (Exception error) when (error is not OperationCanceledException)
+            // A request that times out also throws OperationCanceledException. Only shutting down may end this loop:
+            // an error that escapes a background service stops the whole app.
+            catch (Exception error) when (!stoppingToken.IsCancellationRequested)
             {
                 log.LogWarning(error, "Inbox segmentation failed; trying again shortly.");
             }
@@ -240,6 +244,15 @@ internal sealed class InboxSegmentationWorker(IServiceScopeFactory scopes, ILogg
             // A scan the model can't read is left unlabelled rather than retried forever.
             failed.Add(next.Id);
             log.LogWarning(error, "Inbox scan {Id} could not be segmented.", next.Id);
+            return false;
+        }
+
+        catch (OperationCanceledException error) when (!token.IsCancellationRequested)
+        {
+            // The service took too long. Try a few times, then leave the scan unlabelled so it can't hold up the others.
+            timeouts[next.Id] = timeouts.GetValueOrDefault(next.Id) + 1;
+            if (timeouts[next.Id] >= MaxTimeouts) failed.Add(next.Id);
+            log.LogWarning(error, "Labelling inbox scan {Id} timed out (try {Try} of {Max}).", next.Id, timeouts[next.Id], MaxTimeouts);
             return false;
         }
 

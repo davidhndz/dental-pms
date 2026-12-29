@@ -416,7 +416,8 @@ internal sealed class ClaimsWorker(IServiceScopeFactory scopes, IConfiguration c
                 await claims.BuildAsync(null, stoppingToken);
                 await claims.CheckEligibilityAsync(2, stoppingToken);
             }
-            catch (Exception error) when (error is not OperationCanceledException)
+            // A timeout is not a shutdown: only the app stopping may end this loop.
+            catch (Exception error) when (!stoppingToken.IsCancellationRequested)
             {
                 log.LogWarning(error, "The claims pass failed; it will try again.");
             }

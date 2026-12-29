@@ -45,15 +45,32 @@ internal static class AuditMapping
 }
 
 /// <summary>
-/// Records every change, and every read of a patient's record, after the request finishes. Rows are only ever
-/// added: there is no endpoint that edits or deletes them.
+/// Records every change, every read of a patient's record and every refusal, after the request finishes, including
+/// requests that failed. Rows are only ever added: there is no endpoint that edits or deletes them.
 /// </summary>
 internal sealed class AuditMiddleware(RequestDelegate next, ILogger<AuditMiddleware> logger)
 {
     public async Task InvokeAsync(HttpContext context, IServiceScopeFactory scopes, TimeProvider clock)
     {
-        await next(context);
+        int? failed = null;
+        try
+        {
+            await next(context);
+        }
+        catch (Exception error)
+        {
+            // The error page that sets the real status runs after this, so work the status out here.
+            failed = error is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError;
+            throw;
+        }
+        finally
+        {
+            await RecordAsync(context, failed ?? context.Response.StatusCode, scopes, clock);
+        }
+    }
 
+    private async Task RecordAsync(HttpContext context, int status, IServiceScopeFactory scopes, TimeProvider clock)
+    {
         var staff = context.Features.Get<StaffMember>();
         if (staff is null || context.GetEndpoint() is not RouteEndpoint endpoint) return;
         var route = endpoint.RoutePattern.RawText ?? "";
@@ -73,13 +90,16 @@ internal sealed class AuditMiddleware(RequestDelegate next, ILogger<AuditMiddlew
             patient = queried;
         if (patient is null && Guid.TryParse(values["id"]?.ToString(), out var routeRecord)) record = routeRecord;
 
-        // Reads are logged only when they open a patient's record; everything that changes data is logged.
-        if (read && patient is null) return;
+        // Reads are logged when they open a patient's record, by the patient or by something of theirs such as a scan.
+        // Everything that changes data is logged, and so is every refusal.
+        var subject = record is null ? null : Subject(route);
+        if (read && patient is null && subject is null && status != StatusCodes.Status403Forbidden) return;
 
         try
         {
             await using var scope = scopes.CreateAsyncScope();
             var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+            if (subject is not null) patient = await PatientOfAsync(database, subject, record!.Value);
             database.AuditEvents.Add(new AuditEvent
             {
                 At = clock.GetUtcNow(),
@@ -89,7 +109,7 @@ internal sealed class AuditMiddleware(RequestDelegate next, ILogger<AuditMiddlew
                 Route = route.Length > 200 ? route[..200] : route,
                 PatientId = patient,
                 RecordId = record,
-                Status = context.Response.StatusCode
+                Status = status
             });
             await database.SaveChangesAsync(CancellationToken.None);
         }
@@ -97,6 +117,36 @@ internal sealed class AuditMiddleware(RequestDelegate next, ILogger<AuditMiddlew
         {
             logger.LogError(error, "Unable to write an audit event for {Route}", route);
         }
+    }
+
+    /// <summary>The kind of patient record a route opens by its own ID, or null when it isn't one.</summary>
+    private static string? Subject(string route)
+    {
+        var path = route["/api/v1/".Length..];
+        // The scan inbox page checks for labels again and again; only opening the scan itself counts.
+        if (path.StartsWith("scan-inbox/{id", StringComparison.Ordinal)) return path.EndsWith("/file", StringComparison.Ordinal) ? "scan-inbox" : null;
+        string[] kinds = ["appointments", "scans", "images", "perio-exams", "presentations", "requirements", "agent/proposals"];
+        return kinds.FirstOrDefault(kind => path.StartsWith(kind + "/{id", StringComparison.Ordinal));
+    }
+
+    private static Task<Guid?> PatientOfAsync(PmsDbContext database, string subject, Guid id)
+    {
+        var patient = subject switch
+        {
+            "appointments" => database.Appointments.Where(item => item.Id == id).Select(item => (Guid?)item.PatientId),
+            "scans" => database.PatientScans.Where(item => item.Id == id).Select(item => (Guid?)item.PatientId),
+            "images" => database.ClinicalImages.Where(item => item.Id == id).Select(item => (Guid?)item.PatientId),
+            "perio-exams" => database.PerioExams.Where(item => item.Id == id).Select(item => (Guid?)item.PatientId),
+            "presentations" => database.CasePresentations.Where(item => item.Id == id).Select(item => (Guid?)item.PatientId),
+            "agent/proposals" => database.AgentProposals.Where(item => item.Id == id).Select(item => (Guid?)item.PatientId),
+            // A scan still waiting in the inbox belongs to nobody yet.
+            "scan-inbox" => database.ScanInboxItems.Where(item => item.Id == id).Select(item => item.FiledPatientId),
+            _ => from requirement in database.FabricationRequirements
+                 join item in database.TreatmentItems on requirement.TreatmentItemId equals item.Id
+                 where requirement.Id == id
+                 select (Guid?)item.Plan.PatientId
+        };
+        return patient.SingleOrDefaultAsync(CancellationToken.None);
     }
 }
 

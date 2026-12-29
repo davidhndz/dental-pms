@@ -58,7 +58,7 @@ internal static class RecommendationEndpoints
             {
                 var request = new PlanJobRequest(item.Version, Iso(item.Start), item.PrinterId, item.StationId,
                     item.SetupStaffId, item.UnloadStaffId, item.PostProcessStaffId,
-                    new JobEstimates(item.SetupMinutes, item.PrintMinutes, item.UnloadMinutes, item.PostProcessMinutes),
+                    item.ToEstimates(),
                     Iso(item.UnloadStart), Iso(item.PostProcessStart));
                 var result = await jobs.ScheduleAsync(item.JobId, request, reschedule: false, context, token);
                 if (result is not IStatusCodeHttpResult { StatusCode: 200 }) return Stale(context);

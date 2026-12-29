@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using DentalPMS.Api.Features.Auth;
 using DentalPMS.Api.Features.Notifications;
 using DentalPMS.Api.Features.Practice;
@@ -193,7 +194,10 @@ internal sealed class ProductionJobs(
                 var station = tasks.Single(item => item.Type == ProductionTaskType.PostProcess).StationId!.Value;
                 var plan = new PlanJobRequest(next.Version, start.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"), printerId, station,
                     setupStaff, unloadStaff, postStaff,
-                    new JobEstimates(next.SetupMinutes, next.PrintMinutes, next.UnloadMinutes, next.PostProcessMinutes));
+                    new JobEstimates(next.SetupMinutes, next.PrintMinutes, next.UnloadMinutes, next.PostProcessMinutes)
+                    {
+                        ResinSwap = next.ResinSwapMinutes
+                    });
                 await ScheduleAsync(next.Id, plan, true, context, token);
                 await database.Entry(next).ReloadAsync(token);
             }
@@ -514,12 +518,17 @@ internal sealed class ProductionJobs(
 
 internal sealed record JobEstimates(int Setup, int Print, int Unload, int PostProcess)
 {
+    /// <summary>Minutes of Setup the planner added for a resin swap. Set by the planner, never read from a request.</summary>
+    [JsonIgnore]
+    public int ResinSwap { get; init; }
+
     public bool Valid => Setup is > 0 and <= 1440 && Print is > 0 and <= 1440 &&
         Unload is > 0 and <= 1440 && PostProcess is > 0 and <= 1440;
 
     public void Apply(PrintJob job)
     {
         job.SetupMinutes = Setup;
+        job.ResinSwapMinutes = ResinSwap;
         job.PrintMinutes = Print;
         job.UnloadMinutes = Unload;
         job.PostProcessMinutes = PostProcess;

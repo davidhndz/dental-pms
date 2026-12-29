@@ -103,6 +103,48 @@ public sealed class ApplianceOrderTests(PmsTestHost host) : IClassFixture<PmsTes
     }
 
     [Fact]
+    public async Task Plan_ChecksResin_AndConfirmKeepsTheExtraTimeForASwap()
+    {
+        await SeedAsync();
+        using var provider = await host.SignInAsAsync("provider");
+        using var desk = await host.SignInAsAsync("frontdesk");
+        var patient = Id(7, 9);
+        var scan = await UploadAsync(desk, patient, "resin.stl", Stl);
+        var item = await ProposeAsync(provider, patient, Id(10, 7));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+        var tanks = await database.Printers.AsNoTracking().ToDictionaryAsync(row => row.Id, row => row.TankMl);
+        var bottles = await database.ResinLots.AsNoTracking().ToDictionaryAsync(row => row.Id, row => row.RemainingMl);
+        try
+        {
+            await database.Printers.ExecuteUpdateAsync(set => set.SetProperty(row => row.TankMl, 0m));
+            await database.ResinLots.ExecuteUpdateAsync(set => set.SetProperty(row => row.RemainingMl, 0m));
+            var empty = await PlanAsync(desk, item, scan);
+            Assert.Equal(JsonValueKind.Null, empty.GetProperty("production").ValueKind);
+            Assert.Contains("Not enough", empty.GetProperty("risk").GetString());
+
+            // A bottle on the shelf makes it possible again, with 15 extra setup minutes to load it.
+            await database.ResinLots.ExecuteUpdateAsync(set => set.SetProperty(row => row.RemainingMl, 500m));
+            var swap = await PlanAsync(desk, item, scan);
+            Assert.Contains("resin refill or swap", swap.GetProperty("summary").GetString());
+            using var confirmed = await PostAsync(desk, $"/api/v1/appliance-orders/{swap.GetProperty("id").GetGuid()}/confirm", new { });
+            Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+            var order = await confirmed.Content.ReadFromJsonAsync<JsonElement>();
+            var jobId = order.GetProperty("jobId").GetGuid();
+            var job = await database.PrintJobs.AsNoTracking().SingleAsync(row => row.Id == jobId);
+            Assert.Equal(25, job.SetupMinutes);
+            Assert.Equal(15, job.ResinSwapMinutes);
+            Assert.Equal(order.GetProperty("readyAt").GetDateTimeOffset(), job.PredictedReadyAt);
+        }
+        finally
+        {
+            foreach (var (id, ml) in tanks) await database.Printers.Where(row => row.Id == id).ExecuteUpdateAsync(set => set.SetProperty(row => row.TankMl, ml));
+            foreach (var (id, ml) in bottles) await database.ResinLots.Where(row => row.Id == id).ExecuteUpdateAsync(set => set.SetProperty(row => row.RemainingMl, ml));
+        }
+    }
+
+    [Fact]
     public async Task Scan_RejectsWrongFilesAndAnotherPatientsScan()
     {
         await SeedAsync();

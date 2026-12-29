@@ -96,7 +96,7 @@ internal sealed class ApplianceOrderConfirmation(
             var chosen = stored.Job;
             var scheduled = await jobs.ScheduleAsync(job.Id, new PlanJobRequest(job.Version, Iso(chosen.Start), chosen.PrinterId,
                 chosen.StationId, chosen.SetupStaffId, chosen.UnloadStaffId, chosen.PostProcessStaffId,
-                new JobEstimates(profile.SetupMinutes, profile.PrintMinutes, profile.UnloadMinutes, profile.PostProcessMinutes),
+                chosen.ToEstimates(),
                 Iso(chosen.UnloadStart), Iso(chosen.PostProcessStart)), false, context, token);
             if (scheduled is not IStatusCodeHttpResult { StatusCode: 200 }) return Stale(context);
 

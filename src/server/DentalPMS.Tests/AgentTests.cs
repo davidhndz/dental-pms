@@ -285,6 +285,79 @@ public sealed class AgentTests(PmsTestHost host) : IClassFixture<PmsTestHost>
     }
 
     [Fact]
+    public async Task FailedPrint_WhenNoPrinterIsFreeAnyMore_LeavesTheFittingAndTextsNobody()
+    {
+        await SeedAsync();
+        using var provider = await host.SignInAsAsync("provider");
+        using var desk = await host.SignInAsAsync("frontdesk");
+        using var admin = await host.SignInAsAsync("admin");
+        var patient = Id(7, 8);
+        var (jobId, visitId) = await OrderAsync(provider, desk, patient);
+        DateTimeOffset fitting;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+            await FailAsync(database, jobId);
+            var visit = await database.Appointments.SingleAsync(item => item.Id == visitId);
+            var length = visit.ScheduledEnd - visit.ScheduledStart;
+            visit.ScheduledStart = fitting = DateTimeOffset.UtcNow.AddMinutes(20);
+            visit.ScheduledEnd = visit.ScheduledStart + length;
+            visit.MarkChanged(null, DateTimeOffset.UtcNow);
+            (await database.Patients.SingleAsync(item => item.Id == patient)).Phone = "555-0111";
+            await database.SaveChangesAsync();
+        }
+
+        using (var consent = await PmsTestHost.SendVerifiedAsync(desk, HttpMethod.Put, $"/api/v1/patients/{patient}/contact-preferences",
+                   new { textConsent = true, emailConsent = false, source = "Asked at the desk" }))
+            consent.EnsureSuccessStatusCode();
+        using (await Post(admin, "/api/v1/agent/run", new { })) { }
+        var proposal = await RecoveryAsync(desk, patient);
+        var option = proposal.GetProperty("options")[0];
+        Assert.Contains(option.GetProperty("steps").EnumerateArray(), step => step.GetProperty("kind").GetString() == "move");
+
+        // Every printer goes out of service after the plan was drafted.
+        const string outage = "Synthetic outage";
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+            foreach (var resource in await database.Printers.Select(item => item.ResourceId).ToListAsync())
+                database.ResourceUnavailability.Add(new ResourceUnavailability
+                {
+                    Id = Guid.NewGuid(),
+                    ResourceId = resource,
+                    StartAt = DateTimeOffset.UtcNow.AddDays(-1),
+                    EndAt = DateTimeOffset.UtcNow.AddDays(14),
+                    Reason = outage
+                });
+            await database.SaveChangesAsync();
+        }
+
+        try
+        {
+            using var applied = await Post(desk, $"/api/v1/agent/proposals/{proposal.GetProperty("id")}/apply",
+                new { version = proposal.GetProperty("version").GetGuid(), option = option.GetProperty("key").GetString() });
+            Assert.Equal(HttpStatusCode.Conflict, applied.StatusCode);
+            var after = await desk.GetFromJsonAsync<JsonElement>($"/api/v1/agent/proposals/{proposal.GetProperty("id")}");
+            Assert.Equal("Failed", after.GetProperty("status").GetString());
+            Assert.Contains("the fitting was not moved", after.GetProperty("outcome").GetString());
+        }
+        finally
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<PmsDbContext>().ResourceUnavailability.Where(item => item.Reason == outage)
+                .ExecuteDeleteAsync();
+        }
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<PmsDbContext>();
+            var visit = await database.Appointments.AsNoTracking().SingleAsync(item => item.Id == visitId);
+            Assert.Equal(fitting.ToUnixTimeMilliseconds(), visit.ScheduledStart.ToUnixTimeMilliseconds());
+            Assert.False(await database.PatientMessages.AnyAsync(item => item.PatientId == patient && item.Kind == "Update"));
+        }
+    }
+
+    [Fact]
     public async Task FailedPrint_WithTimeBeforeTheFitting_OnlyReprints()
     {
         await SeedAsync();

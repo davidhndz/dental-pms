@@ -41,7 +41,7 @@ internal sealed class DisruptionAgent(
                             where item.Status == TreatmentStatus.Accepted || item.Status == TreatmentStatus.Scheduled
                             orderby job.UpdatedAt
                             select new FailedPrint(job.Id, job.Version, job.AttemptNumber, job.PrinterId, job.OutcomeReason,
-                                job.SetupMinutes, job.PrintMinutes, job.UnloadMinutes, job.PostProcessMinutes, requirement.CompatibilityTag,
+                                job.SetupMinutes - job.ResinSwapMinutes, job.PrintMinutes, job.UnloadMinutes, job.PostProcessMinutes, requirement.CompatibilityTag,
                                 requirement.RequiredBy, requirement.DeliveryAppointmentId, item.ProcedureName, item.CatalogId, plan.PatientId))
             .Take(10).ToListAsync(token);
 

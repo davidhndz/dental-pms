@@ -53,8 +53,11 @@ internal sealed class ApplianceOrderPlanner(
         var buffer = TimeSpan.FromMinutes(profile.DeliveryBufferMinutes);
         var (revision, captured) = await snapshot.CaptureAsync(token, HorizonDays);
         var from = captured.From.AddMinutes(StartLeadMinutes);
+        var resinName = await database.ResinTypes.AsNoTracking().Where(value => value.Tag == profile.CompatibilityTag)
+            .Select(value => value.Name).SingleOrDefaultAsync(token);
         var job = new PlanningJob(Guid.NewGuid(), Guid.Empty, item.ProcedureName, profile.CompatibilityTag,
-            neededBy - buffer, true, profile.SetupMinutes, profile.PrintMinutes, profile.UnloadMinutes, profile.PostProcessMinutes);
+            neededBy - buffer, true, profile.SetupMinutes, profile.PrintMinutes, profile.UnloadMinutes, profile.PostProcessMinutes,
+            profile.ResinMl, resinName);
         var result = optimizer.Optimize(captured with { From = from, Jobs = [job] }, token);
         var plan = result.Plans.FirstOrDefault();
         var zone = captured.Zone;

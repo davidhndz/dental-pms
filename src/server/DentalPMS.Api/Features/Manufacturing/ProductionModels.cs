@@ -75,6 +75,9 @@ public sealed class PrintJob : VersionedRecord
     public PrintJobStatus Status { get; set; }
     public Guid? PrinterId { get; set; }
     public int SetupMinutes { get; set; }
+
+    /// <summary>The part of SetupMinutes the planner added for a resin swap, so planning again doesn't add it twice.</summary>
+    public int ResinSwapMinutes { get; set; }
     public int PrintMinutes { get; set; }
     public int UnloadMinutes { get; set; }
     public int PostProcessMinutes { get; set; }

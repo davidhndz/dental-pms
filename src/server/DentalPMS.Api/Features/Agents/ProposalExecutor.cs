@@ -72,13 +72,15 @@ internal sealed class ProposalExecutor(
         }
 
         var done = new List<string>();
-        foreach (var step in option.Steps)
+        // Reprints go first: the fitting only moves, and the patient is only told, once the new print really has a time.
+        var fitting = option.Steps.FirstOrDefault(step => step.Kind == StepKinds.Move)?.Start;
+        foreach (var step in option.Steps.OrderBy(step => step.Kind == StepKinds.Reprint ? 0 : 1))
         {
             bool ok;
             string? detail;
             try
             {
-                (ok, detail) = await RunAsync(step, context, token);
+                (ok, detail) = await RunAsync(step, fitting, context, token);
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
@@ -179,7 +181,8 @@ internal sealed class ProposalExecutor(
         return null;
     }
 
-    private async Task<(bool Ok, string? Detail)> RunAsync(ProposalStep step, HttpContext context, CancellationToken token)
+    private async Task<(bool Ok, string? Detail)> RunAsync(
+        ProposalStep step, DateTimeOffset? fitting, HttpContext context, CancellationToken token)
     {
         switch (step.Kind)
         {
@@ -216,11 +219,15 @@ internal sealed class ProposalExecutor(
                     if (scheduled && value.TryGetProperty("readyAt", out var ready) && ready.TryGetDateTimeOffset(out var readyAt))
                     {
                         var zone = TimeZoneInfo.FindSystemTimeZoneById(await database.Practice.Select(item => item.Timezone).SingleAsync(token));
-                        return (true, $"Reprint scheduled, ready {MessagingService.When(readyAt, zone)}.");
+                        var when = MessagingService.When(readyAt, zone);
+                        return fitting < readyAt
+                            ? (false, $"The reprint is now ready {when}, after the new fitting time, so the fitting was not moved.")
+                            : (true, $"Reprint scheduled, ready {when}.");
                     }
 
                     var reason = value.ValueKind == JsonValueKind.Object && value.TryGetProperty("reason", out var why) ? why.GetString() : null;
-                    return (true, $"Reprint queued{(reason is null ? "" : $" ({reason})")}.");
+                    var queued = $"Reprint queued{(reason is null ? "" : $" ({reason})")}.";
+                    return fitting is null ? (true, queued) : (false, $"{queued} It has no print time yet, so the fitting was not moved.");
                 }
             default:
                 return (false, "Unknown step.");

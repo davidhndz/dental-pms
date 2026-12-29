@@ -19,6 +19,7 @@ import {
 import { VisitDetails } from './VisitDetails';
 import { BlockTime, FindTime, MiniMonth, ToBook, type FindRequest } from './ScheduleSidePanel';
 import {
+  examFields,
   getAppointments,
   getBlocks,
   getScheduleOptions,
@@ -479,6 +480,8 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
           scheduledStart,
           durationMinutes: virtualMinutes(info.event.startStr, info.event.endStr),
           treatmentItemIds: item.treatments.filter((link) => link.active).map((link) => link.id),
+          // The server reads a missing exam as "no exam", so a moved visit has to carry it.
+          ...examFields(item),
         },
       });
       await invalidateTreatment(queryClient, saved.patientId);

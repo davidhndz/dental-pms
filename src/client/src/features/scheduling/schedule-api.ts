@@ -117,6 +117,18 @@ export async function getAppointments(
   }
 }
 
+/** The doctor's exam inside a visit, as many minutes in as it is now, to send along when the visit is moved. */
+export function examFields(item: Pick<Appointment, 'scheduledStart' | 'exam'>) {
+  if (!item.exam) return {};
+  const minutes = (from: string, to: string) =>
+    Math.round((Date.parse(to) - Date.parse(from)) / 60_000);
+  return {
+    examProviderId: item.exam.providerId,
+    examOffsetMinutes: minutes(item.scheduledStart, item.exam.start),
+    examMinutes: minutes(item.exam.start, item.exam.end),
+  };
+}
+
 export function saveAppointment(values: AppointmentFields, previous?: Appointment) {
   const path = previous ? `/appointments/${previous.id}` : '/appointments';
   return writeJson(

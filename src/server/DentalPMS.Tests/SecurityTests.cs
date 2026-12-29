@@ -108,6 +108,38 @@ public sealed class SecurityTests(PmsTestHost host) : IClassFixture<PmsTestHost>
         Assert.Equal(HttpStatusCode.OK, back.StatusCode);
     }
 
+    [Fact]
+    public async Task RefusedRequests_AndRecordsOpenedByTheirOwnId_AreAudited()
+    {
+        var patient = Id(7, 5);
+        using var desk = await host.SignInAsAsync("frontdesk");
+        using var billing = await host.SignInAsAsync("billing");
+        Assert.Equal(HttpStatusCode.Forbidden, (await desk.GetAsync($"/api/v1/patients/{patient}/chart")).StatusCode);
+        // Refused even though the list names no patient.
+        Assert.Equal(HttpStatusCode.Forbidden, (await billing.GetAsync("/api/v1/messages/inbox")).StatusCode);
+
+        using var csrf = JsonDocument.Parse(await desk.GetStringAsync("/api/v1/auth/csrf"));
+        using var upload = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/patients/{patient}/scans?fileName=audit.stl");
+        upload.Headers.Add("X-CSRF-TOKEN", csrf.RootElement.GetProperty("token").GetString());
+        upload.Content = new ByteArrayContent("solid synthetic\nendsolid synthetic\n"u8.ToArray());
+        upload.Content.Headers.ContentType = new("application/octet-stream");
+        using var uploaded = await desk.SendAsync(upload);
+        uploaded.EnsureSuccessStatusCode();
+        var scan = (await uploaded.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await desk.GetAsync($"/api/v1/scans/{scan}")).StatusCode);
+
+        using var admin = await host.SignInAsAsync("admin");
+        var rows = (await admin.GetFromJsonAsync<JsonElement>($"/api/v1/audit?patientId={patient}")).GetProperty("items").EnumerateArray().ToList();
+        Assert.Contains(rows, row => row.GetProperty("route").GetString()!.EndsWith("/chart") && row.GetProperty("status").GetInt32() == 403 &&
+            row.GetProperty("staffName").GetString() == "Jamie Ortiz");
+        // The scan's address has no patient in it, but the entry still says whose scan it was.
+        Assert.Contains(rows, row => row.GetProperty("route").GetString() == "/api/v1/scans/{id:guid}" &&
+            row.GetProperty("recordId").GetGuid() == scan && row.GetProperty("status").GetInt32() == 200);
+        var everyone = await admin.GetFromJsonAsync<JsonElement>("/api/v1/audit?action=Read");
+        Assert.Contains(everyone.GetProperty("items").EnumerateArray(), row =>
+            row.GetProperty("route").GetString() == "/api/v1/messages/inbox" && row.GetProperty("status").GetInt32() == 403);
+    }
+
     private static Task<HttpResponseMessage> Login(HttpClient client, string code) =>
         PmsTestHost.SendVerifiedAsync(client, HttpMethod.Post, "/api/v1/auth/login",
             new { username = "assistant", password = PmsTestHost.Password, code });

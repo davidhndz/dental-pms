@@ -43,6 +43,9 @@ test("front desk registers and finds a patient while clinical alert details stay
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Staff sign in" })).toBeVisible();
   await signIn(page, "provider");
+  await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Patients" }).click();
+  await page.getByLabel("Search by name or patient ID").fill("garcia ana");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("link", { name: "Ana García" }).click();
   await expect(
     page.getByRole("complementary", { name: "Clinical alerts" }).getByText("Synthetic allergy alert. Review the patient's reported history."),

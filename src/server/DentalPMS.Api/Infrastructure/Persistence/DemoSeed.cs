@@ -83,6 +83,8 @@ public static class DemoSeed
 
             // Before insurance and X-rays, so the demo patient gets both like everyone else.
             await JourneyDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
+            // After the story seeds, so it only fills times they left open.
+            await PracticeDayDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await MaterialsDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await InsuranceDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);
             await AccountDemoSeed.ApplyAsync(database, clock.GetUtcNow(), cancellationToken);

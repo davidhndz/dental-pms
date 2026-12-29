@@ -106,8 +106,8 @@ test("pin a finding on the 3D scan, present the options and book the same-day pr
 
   await page.goto(patientUrl);
   await page.getByRole("link", { name: "Production" }).click();
-  // A crown is designed and approved before it prints, so the case waits in Design and plan. Its print slot may be
-  // today or a later day depending on the clock, so the calendar is not checked here.
-  const designColumn = page.getByRole("region", { name: "Design and plan", exact: true });
-  await expect(designColumn.getByRole("link", { name: fullName })).toBeVisible();
+  // The case is on the board, grouped by when it's needed. Its print slot may be today or a later day depending on
+  // the clock, so the calendar is not checked here.
+  const board = page.getByRole("region", { name: "Appliances by when they're needed" });
+  await expect(board.getByRole("link", { name: fullName })).toBeVisible();
 });

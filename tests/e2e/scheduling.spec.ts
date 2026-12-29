@@ -177,7 +177,8 @@ test("Book a visit finds times six months out and on a picked date", async ({ pa
 
   // See open days lists every opening that day; shaded days show how open they are.
   await panel.getByRole("button", { name: "See open days" }).click();
-  const openDay = panel.locator(".mini-month-grid button.open-many").first();
+  // Late in a busy month the remaining days may only be a little open.
+  const openDay = panel.locator(".mini-month-grid button.open-many, .mini-month-grid button.open-few").first();
   await expect(openDay).toBeVisible();
   await openDay.click();
   await expect(panel.getByText(/^Open on /)).toBeVisible();

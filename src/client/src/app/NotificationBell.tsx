@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import { DateTime } from 'luxon';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useClickAway } from '../lib/use-click-away';
 import { useNavigate } from 'react-router';
 import { z } from 'zod';
 import { getJson, post } from '../lib/http';
@@ -66,8 +67,11 @@ export function NotificationBell() {
   }, [toast]);
 
   const unread = data?.unread ?? 0;
+  const box = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useClickAway(box, open, close);
   return (
-    <div className="notification-bell">
+    <div className="notification-bell" ref={box}>
       <button
         className="secondary-button bell-button"
         type="button"

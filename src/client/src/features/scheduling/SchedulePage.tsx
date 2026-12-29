@@ -616,7 +616,7 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
               </select>
             </label>
           )}
-          <details className="filter-menu">
+          <details className="filter-menu" data-popover>
             <summary className="secondary-button">
               <SlidersHorizontal size={16} aria-hidden="true" />{' '}
               <span className="toolbar-label">Filters</span>

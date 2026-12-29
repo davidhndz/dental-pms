@@ -23,6 +23,7 @@ import {
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { NotificationBell } from './NotificationBell';
+import { useDetailsPopovers } from '../lib/use-click-away';
 import { CommandBar, openCommandBar } from '../features/workday/CommandBar';
 import { getInbox } from '../features/messaging/messaging-api';
 import {
@@ -57,6 +58,7 @@ export function StaffShell({ session }: { session: StaffSession }) {
   const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
   const menuOpen = menuOpenOn === here;
   const setMenuOpen = (open: boolean) => setMenuOpenOn(open ? here : null);
+  useDetailsPopovers();
   const canSchedule = can(session, 'ManageAppointments');
   const inbox = useQuery({
     queryKey: ['inbox'],
@@ -180,7 +182,7 @@ export function StaffShell({ session }: { session: StaffSession }) {
           </button>
           <div className="topbar-actions">
             <NotificationBell />
-            <details className="user-menu">
+            <details className="user-menu" data-popover>
               <summary>
                 <UserRound size={18} aria-hidden="true" />
                 <span className="user-menu-name">{session.name}</span>

@@ -95,3 +95,32 @@ test("week view picks which doctor or room to show beside the switch", async ({ 
   await page.getByLabel("Operatory to show").selectOption({ label: "Operatory 2" });
   await expect(page.locator(".schedule-title")).toContainText("Operatory 2");
 });
+
+test("Filters, the profile menu and notifications close on a click elsewhere or Escape", async ({ page }) => {
+  await signInAsFrontDesk(page);
+  await page.goto("/schedule");
+  const away = () => page.locator(".schedule-title").click();
+
+  const filters = page.locator("details.filter-menu");
+  await filters.locator("summary").click();
+  await expect(filters).toHaveAttribute("open", "");
+  await filters.getByLabel("Provider").selectOption({ label: "Dr. Morgan Ellis" });
+  await expect(filters).toHaveAttribute("open", "");
+  await away();
+  await expect(filters).not.toHaveAttribute("open", "");
+
+  const profile = page.locator("details.user-menu");
+  await profile.locator("summary").click();
+  await expect(profile).toHaveAttribute("open", "");
+  await away();
+  await expect(profile).not.toHaveAttribute("open", "");
+  await profile.locator("summary").click();
+  await page.keyboard.press("Escape");
+  await expect(profile).not.toHaveAttribute("open", "");
+
+  await page.getByRole("button", { name: /^Notifications/ }).click();
+  const bell = page.getByRole("region", { name: "Notifications" });
+  await expect(bell).toBeVisible();
+  await away();
+  await expect(bell).toHaveCount(0);
+});

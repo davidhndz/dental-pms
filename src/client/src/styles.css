@@ -6023,3 +6023,42 @@ kbd {
   font-weight: 600;
   max-width: 14rem;
 }
+
+/* The selected visit's card on the schedule. */
+.visit-details .section-heading {
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+.visit-details .section-heading h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.visit-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1.1rem;
+}
+.visit-facts p {
+  margin: 0;
+}
+.visit-details .visit-time {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.visit-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 1.1rem;
+}
+.visit-links p {
+  margin: 0;
+}
+.visit-details .visit-actions {
+  gap: 0.6rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid #e3e8e5;
+}

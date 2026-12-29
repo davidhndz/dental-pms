@@ -73,35 +73,44 @@ export function VisitDetails({
   }
 
   return (
-    <section className="surface form-surface scheduling-editor" aria-label="Selected appointment">
+    <section
+      className="surface form-surface scheduling-editor visit-details"
+      aria-label="Selected appointment"
+    >
       <div className="section-heading">
         <h2>{item.patientName}</h2>
         <button className="secondary-button" onClick={close}>
           Close visit
         </button>
       </div>
-      <p>
-        <strong>{statusLabel[item.status]}</strong> · {item.appointmentTypeName}
-      </p>
-      {treatmentNames.length > 0 && <p>Linked treatment: {treatmentNames.join(', ')}</p>}
-      <p className="muted">
-        {displayAppointmentDate(item.scheduledStart, options.timezone)}
-        {' – '}
-        {displayTime(item.scheduledEnd, options.timezone)} · {item.providerName} ·{' '}
-        {item.operatoryName}
-      </p>
-      {item.exam && (
-        <p className="muted">
-          Exam: {item.exam.providerName} at {displayTime(item.exam.start, options.timezone)}–
-          {displayTime(item.exam.end, options.timezone)}
+      <div className="visit-facts">
+        <p>
+          <strong>{statusLabel[item.status]}</strong> · {item.appointmentTypeName}
         </p>
-      )}
-      <Link className="text-button" to={`/patients/${item.patientId}`}>
-        Open patient profile
-      </Link>
-      {['Scheduled', 'CheckedIn'].includes(item.status) && (
-        <VisitLinkButton appointmentId={item.id} />
-      )}
+        {treatmentNames.length > 0 && <p>Linked treatment: {treatmentNames.join(', ')}</p>}
+        <p className="visit-time">
+          {displayAppointmentDate(item.scheduledStart, options.timezone)}
+          {' – '}
+          {displayTime(item.scheduledEnd, options.timezone)}
+        </p>
+        <p className="muted">
+          {item.providerName} · {item.operatoryName}
+        </p>
+        {item.exam && (
+          <p className="muted">
+            Exam: {item.exam.providerName} at {displayTime(item.exam.start, options.timezone)}–
+            {displayTime(item.exam.end, options.timezone)}
+          </p>
+        )}
+      </div>
+      <div className="visit-links">
+        <Link className="text-button" to={`/patients/${item.patientId}`}>
+          Open patient profile
+        </Link>
+        {['Scheduled', 'CheckedIn'].includes(item.status) && (
+          <VisitLinkButton appointmentId={item.id} />
+        )}
+      </div>
       {['InTreatment', 'Completed', 'CheckedOut'].includes(item.status) && (
         <p>
           <Link className="primary-button" to={`/appointments/${item.id}/checkout`}>

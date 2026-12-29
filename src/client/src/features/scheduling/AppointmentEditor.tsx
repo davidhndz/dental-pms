@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { DateTime } from 'luxon';
 import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { ApiError } from '../../lib/http';
@@ -123,6 +124,16 @@ export function AppointmentEditor({
         ? (Date.parse(previous.exam.end) - Date.parse(previous.exam.start)) / 60_000
         : 10,
     },
+  });
+  // New bookings start as a short confirm card. Only what is still missing is asked; the rest sits behind More options.
+  const [expanded, setExpanded] = useState(!!previous);
+  const [missing] = useState(() => {
+    const values = getValues();
+    return {
+      provider: !values.providerId,
+      operatory: !values.operatoryId,
+      type: !values.appointmentTypeId,
+    };
   });
   const watchedExam = useWatch({ control, name: 'examProviderId' });
   const [pickedInstant, setPickedInstant] = useState<string>();
@@ -264,10 +275,24 @@ export function AppointmentEditor({
     });
   }
 
+  const start = DateTime.fromISO(watchedStart ?? '', { zone: options.timezone });
+  const summaryWhen = start.isValid
+    ? start.toFormat('ccc LLL d, h:mm a')
+    : 'Pick a time on the calendar';
+  const providerName = options.providers.find((item) => item.id === watchedProvider)?.name ?? '';
+  const operatoryName =
+    options.operatories.find((item) => item.id === watchedOperatory)?.name ?? '';
+  const linkedNames = treatments
+    .filter((item) => treatmentIds.includes(item.id))
+    .map((item) => item.procedureName)
+    .join(', ');
+
   return (
     <section className="surface form-surface scheduling-editor">
       <div className="section-heading">
-        <h2>{previous ? 'Reschedule appointment' : 'Book appointment'}</h2>
+        <h2>
+          {previous ? 'Reschedule appointment' : expanded ? 'Book appointment' : 'Confirm visit'}
+        </h2>
         <button className="secondary-button" type="button" onClick={close}>
           Close
         </button>
@@ -308,122 +333,152 @@ export function AppointmentEditor({
       </div>
       {!previous && (
         <p className="muted schedule-draft-note">
-          Click the calendar to try a time. The dashed block is a draft; nothing is booked until you
-          confirm.
+          {expanded
+            ? 'Click the calendar to try a time. The dashed block is a draft; nothing is booked until you confirm.'
+            : 'Click the calendar to pick another time. Nothing is booked until you confirm.'}
         </p>
+      )}
+      {!expanded && (
+        <div className="booking-summary" aria-label="Visit summary">
+          <strong>{summaryWhen}</strong>
+          <span>
+            {[providerName, operatoryName, `${Number(watchedDuration) || 0} min`]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+          {typeName && <span>{typeName}</span>}
+          {linkedNames && <span className="muted">With {linkedNames}</span>}
+        </div>
       )}
       <form className="workspace-form" onSubmit={handleSubmit(submit)}>
         <div className="form-grid">
-          <div className="field">
-            <label htmlFor="schedule-provider">Provider</label>
-            <select id="schedule-provider" required {...register('providerId')}>
-              <option value="">Select provider</option>
-              {options.providers.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="schedule-operatory">Operatory</label>
-            <select id="schedule-operatory" required {...register('operatoryId')}>
-              <option value="">Select operatory</option>
-              {options.operatories.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="schedule-type">Appointment type</label>
-            <select
-              id="schedule-type"
-              required
-              {...register('appointmentTypeId', {
-                onChange: (event) => {
-                  const type = options.appointmentTypes.find(
-                    (item) => item.id === event.target.value,
-                  );
-                  if (type && !treatmentIds.length) {
-                    setValue('durationMinutes', type.defaultDurationMinutes);
-                  }
-                },
-              })}
-            >
-              <option value="">Select appointment type</option>
-              {options.appointmentTypes.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="schedule-start">Start time</label>
-            <input id="schedule-start" type="datetime-local" required {...register('localStart')} />
-            <span className="record-reference">{options.timezone}</span>
-          </div>
-          <div className="field">
-            <label htmlFor="schedule-duration">Duration (minutes)</label>
-            <input
-              id="schedule-duration"
-              type="number"
-              min={1}
-              max={1440}
-              required
-              {...register('durationMinutes', { valueAsNumber: true })}
-            />
-          </div>
-        </div>
-        <fieldset className="schedule-fields exam-fields">
-          <legend>Doctor exam (optional)</legend>
-          <div className="form-grid">
+          {(expanded || missing.provider) && (
             <div className="field">
-              <label htmlFor="schedule-exam-provider">Examining doctor</label>
-              <select id="schedule-exam-provider" {...register('examProviderId')}>
-                <option value="">No exam</option>
-                {options.providers
-                  .filter((item) => item.id !== watchedProvider)
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
+              <label htmlFor="schedule-provider">Provider</label>
+              <select id="schedule-provider" required {...register('providerId')}>
+                <option value="">Select provider</option>
+                {options.providers.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
               </select>
             </div>
-            {watchedExam && (
-              <>
-                <div className="field">
-                  <label htmlFor="schedule-exam-offset">Minutes into the visit</label>
-                  <input
-                    id="schedule-exam-offset"
-                    type="number"
-                    min={0}
-                    max={1440}
-                    {...register('examOffsetMinutes', { valueAsNumber: true })}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="schedule-exam-minutes">Exam length (minutes)</label>
-                  <input
-                    id="schedule-exam-minutes"
-                    type="number"
-                    min={5}
-                    max={60}
-                    {...register('examMinutes', { valueAsNumber: true })}
-                  />
-                </div>
-              </>
-            )}
-          </div>
-          <p className="muted">
-            The doctor is held only for the exam minutes, so they stay free for the rest of the
-            visit.
-          </p>
-        </fieldset>
-        {!previous && selection && (
+          )}
+          {(expanded || missing.operatory) && (
+            <div className="field">
+              <label htmlFor="schedule-operatory">Operatory</label>
+              <select id="schedule-operatory" required {...register('operatoryId')}>
+                <option value="">Select operatory</option>
+                {options.operatories.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {(expanded || missing.type) && (
+            <div className="field">
+              <label htmlFor="schedule-type">Appointment type</label>
+              <select
+                id="schedule-type"
+                required
+                {...register('appointmentTypeId', {
+                  onChange: (event) => {
+                    const type = options.appointmentTypes.find(
+                      (item) => item.id === event.target.value,
+                    );
+                    if (type && !treatmentIds.length) {
+                      setValue('durationMinutes', type.defaultDurationMinutes);
+                    }
+                  },
+                })}
+              >
+                <option value="">Select appointment type</option>
+                {options.appointmentTypes.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {expanded && (
+            <>
+              <div className="field">
+                <label htmlFor="schedule-start">Start time</label>
+                <input
+                  id="schedule-start"
+                  type="datetime-local"
+                  required
+                  {...register('localStart')}
+                />
+                <span className="record-reference">{options.timezone}</span>
+              </div>
+              <div className="field">
+                <label htmlFor="schedule-duration">Duration (minutes)</label>
+                <input
+                  id="schedule-duration"
+                  type="number"
+                  min={1}
+                  max={1440}
+                  required
+                  {...register('durationMinutes', { valueAsNumber: true })}
+                />
+              </div>
+            </>
+          )}
+        </div>
+        {expanded && (
+          <fieldset className="schedule-fields exam-fields">
+            <legend>Doctor exam (optional)</legend>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="schedule-exam-provider">Examining doctor</label>
+                <select id="schedule-exam-provider" {...register('examProviderId')}>
+                  <option value="">No exam</option>
+                  {options.providers
+                    .filter((item) => item.id !== watchedProvider)
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              {watchedExam && (
+                <>
+                  <div className="field">
+                    <label htmlFor="schedule-exam-offset">Minutes into the visit</label>
+                    <input
+                      id="schedule-exam-offset"
+                      type="number"
+                      min={0}
+                      max={1440}
+                      {...register('examOffsetMinutes', { valueAsNumber: true })}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="schedule-exam-minutes">Exam length (minutes)</label>
+                    <input
+                      id="schedule-exam-minutes"
+                      type="number"
+                      min={5}
+                      max={60}
+                      {...register('examMinutes', { valueAsNumber: true })}
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+            <p className="muted">
+              The doctor is held only for the exam minutes, so they stay free for the rest of the
+              visit.
+            </p>
+          </fieldset>
+        )}
+        {expanded && !previous && selection && (
           <fieldset className="schedule-fields">
             <legend>Next available</legend>
             <p className="muted">
@@ -468,7 +523,7 @@ export function AppointmentEditor({
             )}
           </fieldset>
         )}
-        {selection && (
+        {expanded && selection && (
           <fieldset className="schedule-fields">
             <legend>Accepted treatment</legend>
             {choices.isPending && <p role="status">Loading available treatment…</p>}
@@ -524,8 +579,19 @@ export function AppointmentEditor({
         )}
         <div className="inline-actions">
           <button className="primary-button" disabled={mutation.isPending}>
-            {mutation.isPending ? 'Saving…' : previous ? 'Save reschedule' : 'Confirm appointment'}
+            {mutation.isPending
+              ? 'Saving…'
+              : previous
+                ? 'Save reschedule'
+                : expanded
+                  ? 'Confirm appointment'
+                  : 'Book it'}
           </button>
+          {!expanded && (
+            <button className="secondary-button" type="button" onClick={() => setExpanded(true)}>
+              More options
+            </button>
+          )}
         </div>
       </form>
     </section>

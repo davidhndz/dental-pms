@@ -70,17 +70,13 @@ test("chart a finding, propose treatment, then book and release it from the work
   await page.goto("/schedule?panel=treatment");
   const row = page.getByRole("region", { name: "To book" }).getByRole("listitem").filter({ hasText: fullName });
   await row.getByRole("button", { name: "Book", exact: true }).click();
-  await expect(page.getByLabel(/Composite restoration/)).toBeChecked();
-  await page.locator("#schedule-provider").selectOption({ label: "Dr. Morgan Ellis" });
-  await page.locator("#schedule-operatory").selectOption({ label: "Operatory 1" });
-  await page.locator("#schedule-type").selectOption({ label: "Treatment" });
-  await expect(page.getByLabel("Duration (minutes)")).toHaveValue("40");
-  // Take the first open time rather than a fixed one, so demo bookings and the day of the week never collide.
-  await page.getByRole("button", { name: "Find next available" }).click();
-  const suggestion = page.getByRole("complementary").locator(".record-list button").first();
-  await expect(suggestion).toBeVisible();
-  await suggestion.click();
-  await page.getByRole("button", { name: "Confirm appointment" }).click();
+  // Book opens Book a visit with the treatment and its length filled in; the first open time goes to the confirm card.
+  const panel = page.getByRole("region", { name: "Book a visit" });
+  await expect(panel.getByText("· Composite restoration")).toBeVisible();
+  await expect(panel.getByLabel("Minutes")).toHaveValue("40");
+  await panel.locator(".find-time-results .slot-button").first().click();
+  await expect(page.getByLabel("Visit summary")).toContainText("With Composite restoration");
+  await page.getByRole("button", { name: "Book it" }).click();
   await expect(page.getByText("Appointment booked.")).toBeVisible();
   await expect(page.getByText("Linked treatment: Composite restoration")).toBeVisible();
 

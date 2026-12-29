@@ -5998,3 +5998,19 @@ kbd {
     display: none;
   }
 }
+
+/* The short confirm card for a new booking. */
+.booking-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.75rem 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #d8dfdb;
+  border-radius: 10px;
+  background: #f3f6f4;
+  overflow-wrap: anywhere;
+}
+.booking-summary strong {
+  font-size: 1.05rem;
+}

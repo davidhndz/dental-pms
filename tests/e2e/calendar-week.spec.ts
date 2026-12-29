@@ -74,6 +74,7 @@ test("find next available fills the booking form and saves", async ({ page }) =>
   await page.getByRole("button", { name: "Place it on the calendar yourself" }).click();
   await page.getByLabel("Find a patient").fill("Brooks");
   await page.getByRole("complementary").getByRole("button", { name: /^Theo Brooks/ }).click();
+  await page.getByRole("button", { name: "More options" }).click();
   await page.locator("#schedule-type").selectOption({ label: "Exam" });
   await page.locator("#schedule-provider").selectOption({ label: "Dr. Avery Hart" });
   await page.getByRole("button", { name: "Find next available" }).click();

@@ -228,7 +228,7 @@ const whenChoices: { key: WhenChoice; label: string }[] = [
   { key: '1m', label: '1 month' },
   { key: '3m', label: '3 months' },
   { key: '6m', label: '6 months' },
-  { key: 'date', label: 'Pick a date' },
+  { key: 'date', label: 'See open days' },
 ];
 
 /**

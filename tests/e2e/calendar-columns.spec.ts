@@ -133,7 +133,9 @@ test("clicking a slot opens the booking drawer with the column's provider select
   if (!hartHeader) throw new Error("Column header is not visible");
   await page.mouse.click(hartHeader.x + hartHeader.width / 2, hartHeader.y + hartHeader.height + 120);
   const drawer = page.getByRole("complementary", { name: "Appointment panel" });
-  await expect(drawer.getByRole("heading", { name: "Book appointment" })).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Confirm visit" })).toBeVisible();
+  await expect(drawer.getByLabel("Visit summary")).toContainText("Dr. Avery Hart");
+  await drawer.getByRole("button", { name: "More options" }).click();
   await expect(drawer.locator("#schedule-provider")).toHaveValue(HART);
   await expect(page.getByRole("region", { name: "Daily calendar" })).toBeVisible();
 });

@@ -130,6 +130,38 @@ public sealed class AgentTests(PmsTestHost host) : IClassFixture<PmsTestHost>
     }
 
     [Fact]
+    public async Task NextWeekText_BecomesAProposalForNextWeek()
+    {
+        // Monday 15 March 2027, noon in the practice; the visit is Wednesday. "Next week" searches from local midnight,
+        // which once reached the database with a -07:00 offset and failed, so no suggestion was made.
+        var clock = new TestClock { Now = new DateTimeOffset(2027, 3, 15, 19, 0, 0, TimeSpan.Zero) };
+        var patient = Id(7, 11);
+        var zone = await ZoneAsync();
+        await BookAsync(patient, clock.Now.AddDays(2), clock.Now);
+
+        using var desk = await host.SignInAsAsync("frontdesk", clock);
+        using var admin = await host.SignInAsAsync("admin", clock);
+        using (var consent = await PmsTestHost.SendVerifiedAsync(desk, HttpMethod.Put, $"/api/v1/patients/{patient}/contact-preferences",
+                   new { textConsent = true, emailConsent = false, source = "Asked at the desk" }))
+            consent.EnsureSuccessStatusCode();
+
+        const string text = "Hi I wont be able to make it on wednesday could we schedule something for next week?";
+        using (await Post(desk, $"/api/v1/patients/{patient}/messages/simulate-reply", new { body = text })) { }
+        using (var run = await Post(admin, "/api/v1/agent/run", new { }))
+            Assert.Equal(1, (await run.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("schedule").GetInt32());
+
+        var proposal = await OpenAsync(desk, patient);
+        var options = proposal.GetProperty("options").EnumerateArray().ToList();
+        Assert.NotEmpty(options);
+        var nextMonday = new DateTime(2027, 3, 22);
+        foreach (var option in options)
+        {
+            var start = TimeZoneInfo.ConvertTime(option.GetProperty("steps")[0].GetProperty("start").GetDateTimeOffset(), zone);
+            Assert.True(start.DateTime >= nextMonday, $"{start} is not next week");
+        }
+    }
+
+    [Fact]
     public async Task PatientText_BecomesARescheduleProposal_ThatStaffApplyWithOneClick()
     {
         // Monday 1 March 2027, 8 AM in the practice; the visit is Wednesday at 9 AM.

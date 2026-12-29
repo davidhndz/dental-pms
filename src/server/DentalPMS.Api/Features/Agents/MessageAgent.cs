@@ -254,7 +254,7 @@ internal sealed class MessageAgent(
     {
         var local = TimeZoneInfo.ConvertTime(now, zone);
         DateTimeOffset LocalMidnight(DateTime day) =>
-            new(day.Date, zone.GetUtcOffset(day.Date));
+            new DateTimeOffset(day.Date, zone.GetUtcOffset(day.Date)).ToUniversalTime();
         var from = Later(now, earliest);
         var days = 14;
         if (intent.Tomorrow)

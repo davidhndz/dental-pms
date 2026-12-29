@@ -41,7 +41,8 @@ internal sealed class SlotFinder(PmsDbContext database, TimeProvider clock)
         rooms.RemoveAll(item => inactive.Contains(item.ResourceId));
 
         var now = clock.GetUtcNow();
-        var earliest = Max(search.From ?? now, now);
+        // The database only takes UTC times, so a local start (say, midnight Pacific) is converted first.
+        var earliest = Max((search.From ?? now).ToUniversalTime(), now);
         // The loop visits Days + 1 calendar dates, so busy time must cover the last visited date in full.
         var latest = earliest.AddDays(search.Days + 1);
         var resourceIds = providers.Concat(rooms).Select(item => item.ResourceId).Append(patient).ToArray();

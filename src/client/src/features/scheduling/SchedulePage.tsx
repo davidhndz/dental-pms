@@ -827,11 +827,12 @@ function ScheduleWorkspace({ options }: { options: ScheduleOptions }) {
                   <>
                     <span className="schedule-event-time">{event.timeText}</span>
                     <strong>{item.patientName}</strong>
+                    {/* Status shares the type line, so a 30-minute block keeps everything inside it. */}
                     <span>
                       {item.appointmentTypeName}
                       {item.treatments.some((link) => link.active) ? ' · Tx' : ''}
+                      {item.status !== 'Scheduled' ? ` · ${statusLabel[item.status]}` : ''}
                     </span>
-                    {item.status !== 'Scheduled' && <span>{statusLabel[item.status]}</span>}
                     <span className="event-flags">
                       {item.status === 'Scheduled' && item.confirmedAt && (
                         <span

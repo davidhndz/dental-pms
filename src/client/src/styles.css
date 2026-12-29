@@ -6062,3 +6062,19 @@ kbd {
   padding-top: 1.1rem;
   border-top: 1px solid #e3e8e5;
 }
+
+/* Calendar blocks never spill: each line is cut with an ellipsis inside the block. */
+.schedule-calendar .fc-timegrid-event .fc-event-main {
+  overflow: hidden;
+  height: 100%;
+}
+.schedule-calendar .fc-timegrid-event .fc-event-main > span:not(.event-flags),
+.schedule-calendar .fc-timegrid-event .fc-event-main > strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.schedule-calendar .fc-timegrid-event .fc-event-main > .schedule-event-time {
+  padding-right: 3.5rem;
+}

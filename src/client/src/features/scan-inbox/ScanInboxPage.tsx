@@ -158,14 +158,10 @@ function WaitingScan({ item, onDone }: { item: InboxItem; onDone: () => void }) 
       <div className="inbox-head">
         <div>
           <strong>{item.typedName}</strong>
-          <span className="muted">
-            {' '}
-            · born{' '}
-            {item.typedBirthDate
-              ? DateTime.fromISO(item.typedBirthDate).toFormat('MMM d, yyyy')
-              : 'not typed'}{' '}
-            · {item.arch ?? 'arch not set'} · {item.scannerName} · {when(item.scannedAt)}
-          </span>
+          <div className="inbox-meta">
+            {item.arch ? `${item.arch[0].toUpperCase()}${item.arch.slice(1)} jaw` : 'Jaw not set'} ·{' '}
+            {item.scannerName} · {when(item.scannedAt)}
+          </div>
         </div>
         <button type="button" className="text-button" onClick={() => setPreview((value) => !value)}>
           {preview ? 'Hide 3D' : 'Show 3D'}
@@ -200,17 +196,22 @@ function WaitingScan({ item, onDone }: { item: InboxItem; onDone: () => void }) 
         onLabels={setLabels}
       />
       {item.suggestions.length > 0 && (
-        <ul className="record-list inbox-suggestions" aria-label="Suggested patients">
+        <ul className="inbox-suggestions" aria-label="Suggested patients">
           {item.suggestions.map((suggestion) => (
             <li key={suggestion.patientId}>
-              <div>
-                <Link to={`/patients/${suggestion.patientId}`}>{suggestion.name}</Link>{' '}
+              <div className="inbox-match">
+                <Link to={`/patients/${suggestion.patientId}`}>{suggestion.name}</Link>
                 <span className="muted">
-                  #{suggestion.patientNumber} · born{' '}
-                  {DateTime.fromISO(suggestion.birthDate).toFormat('MMM d, yyyy')}
+                  {' '}
+                  · born {DateTime.fromISO(suggestion.birthDate).toFormat('MMM d, yyyy')}
                 </span>
-                <div className="muted">
-                  {matchStrength(suggestion.score)}: {suggestion.why}
+                <div className="inbox-why">
+                  <span
+                    className={`match-chip score-${suggestion.score >= 90 ? 'strong' : suggestion.score >= 60 ? 'possible' : 'weak'}`}
+                  >
+                    {matchStrength(suggestion.score)}
+                  </span>{' '}
+                  {suggestion.why}
                   {suggestion.appointmentLabel && ` · visit ${suggestion.appointmentLabel}`}
                 </div>
               </div>
@@ -231,18 +232,18 @@ function WaitingScan({ item, onDone }: { item: InboxItem; onDone: () => void }) 
           ))}
         </ul>
       )}
-      <div className="inline-actions">
-        <button
-          type="button"
-          className="secondary-button"
-          disabled={busy}
-          onClick={() => setChoosing((value) => !value)}
-        >
-          Another patient
-        </button>
+      <div className="inbox-actions">
         <button
           type="button"
           className="text-button"
+          disabled={busy}
+          onClick={() => setChoosing((value) => !value)}
+        >
+          {item.suggestions.length > 0 ? 'Someone else?' : 'Choose a patient'}
+        </button>
+        <button
+          type="button"
+          className="text-button muted-link"
           disabled={busy}
           onClick={() => discard.mutate()}
         >
@@ -313,12 +314,13 @@ function InboxSegmentation({
     );
   if (!preview)
     return (
-      <p className="muted inbox-ai">
-        Teeth labelled by AI in {result.data.seconds.toFixed(1)} s
-        {result.data.score
-          ? ` · ${Math.round(result.data.score.teethVsGumDice * 100)}% outline agreement`
-          : ''}
-        . Filing it puts the labelled scan on the patient's record.
+      <p className="inbox-ai">
+        <span className="ai-chip">
+          Teeth labelled by AI
+          {result.data.score
+            ? ` · ${Math.round(result.data.score.teethVsGumDice * 100)}% match`
+            : ''}
+        </span>
       </p>
     );
   return (

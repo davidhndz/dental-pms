@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { clockLabel, stageLabel, whenLabel } from './production-labels';
 import type { Board, BoardCase } from './production-api';
 import { packRows } from './calendar-layout';
@@ -28,12 +29,18 @@ export function PrinterCalendar({
 }) {
   const today = DateTime.now().setZone(zone).toISODate() ?? day;
   const step = view === 'week' ? 7 : 1;
-  const move = (days: number) =>
-    setDay(DateTime.fromISO(day, { zone }).plus({ days }).toISODate() ?? day);
+  // The day timeline scrolls across three days, so the heading and the arrows follow the day in view.
+  const [visible, setVisible] = useState(day);
+  const [jump, setJump] = useState(0);
+  const shown = view === 'day' ? visible : day;
+  const move = (days: number) => {
+    setDay(DateTime.fromISO(shown, { zone }).plus({ days }).toISODate() ?? day);
+    setJump((value) => value + 1);
+  };
   const cases = new Map(board.cases.map((item) => [item.id, item]));
   const heading =
     view === 'day'
-      ? DateTime.fromISO(day, { zone }).toFormat('cccc, LLLL d')
+      ? DateTime.fromISO(shown, { zone }).toFormat('cccc, LLLL d')
       : `Week of ${weekStart(day, zone).toFormat('LLLL d')}`;
 
   return (
@@ -49,8 +56,15 @@ export function PrinterCalendar({
           >
             ‹
           </button>
-          <button className="secondary-button" type="button" onClick={() => setDay(today)}>
-            Today
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => {
+              setDay(today);
+              setJump((value) => value + 1);
+            }}
+          >
+            {view === 'day' ? 'Now' : 'Today'}
           </button>
           <button
             className="secondary-button"
@@ -81,6 +95,8 @@ export function PrinterCalendar({
           board={board}
           zone={zone}
           day={day}
+          jump={jump}
+          onVisibleDay={setVisible}
           cases={cases}
           selectedId={selectedId}
           select={select}
@@ -118,88 +134,160 @@ type LaneProps = {
   clear: (jobId: string, version: string) => void;
 };
 
-function DayLanes({ board, zone, day, cases, selectedId, select, clear }: LaneProps) {
-  const start = DateTime.fromISO(day, { zone }).startOf('day');
-  const end = start.plus({ days: 1 });
+const HOUR_PX = 96;
+const WINDOW_HOURS = 72;
+
+function DayLanes({
+  board,
+  zone,
+  day,
+  jump,
+  onVisibleDay,
+  cases,
+  selectedId,
+  select,
+  clear,
+}: LaneProps & { jump: number; onVisibleDay: (day: string) => void }) {
+  // Yesterday, the chosen day and tomorrow on one strip you can scroll or drag through.
+  const rangeStart = DateTime.fromISO(day, { zone }).startOf('day').minus({ days: 1 });
+  const rangeEnd = rangeStart.plus({ hours: WINDOW_HOURS });
   const inDay = board.printers.map((printer) =>
     printer.blocks.filter(
-      (block) => DateTime.fromISO(block.start) < end && DateTime.fromISO(block.end) > start,
+      (block) =>
+        DateTime.fromISO(block.start) < rangeEnd && DateTime.fromISO(block.end) > rangeStart,
     ),
   );
-  const hoursOf = inDay
-    .flat()
-    .flatMap((block) => [
-      DateTime.fromISO(block.start).diff(start, 'hours').hours,
-      DateTime.fromISO(block.end).diff(start, 'hours').hours,
-    ]);
-  const nowHour = DateTime.fromISO(board.now).diff(start, 'hours').hours;
-  const isToday = nowHour >= 0 && nowHour < 24;
-  // Today shows a 10 hour window around now, so blocks stay wide enough to read; other days show working hours.
-  const first = isToday
-    ? Math.max(0, Math.min(12, Math.floor(nowHour) - 2))
-    : Math.max(0, Math.min(8, Math.floor(Math.min(...hoursOf, 8))));
-  const last = isToday
-    ? first + 10
-    : Math.min(24, Math.max(18, Math.ceil(Math.max(...hoursOf, 18))));
-  const rangeStart = start.plus({ hours: first });
-  const span = (last - first) * 60;
+  const span = WINDOW_HOURS * 60;
   const pct = (instant: string) =>
     (DateTime.fromISO(instant).diff(rangeStart, 'minutes').minutes / span) * 100;
   const now = DateTime.fromISO(board.now);
-  const nowPct =
-    now >= rangeStart && now <= rangeStart.plus({ minutes: span }) ? pct(board.now) : null;
+  const nowPct = now >= rangeStart && now <= rangeEnd ? pct(board.now) : null;
+  const width = WINDOW_HOURS * HOUR_PX;
+
+  const scroller = useRef<HTMLDivElement>(null);
+  const nameWidth = () =>
+    scroller.current?.querySelector<HTMLElement>('.cal-lane .cal-name')?.offsetWidth ?? 0;
+  // Open on now (two hours back) for today, or 7 am on another day; again whenever Now or an arrow is pressed.
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const dayStart = rangeStart.plus({ days: 1 });
+    const target =
+      nowPct !== null && now >= dayStart && now < dayStart.plus({ days: 1 })
+        ? now.minus({ hours: 2 })
+        : dayStart.plus({ hours: 7 });
+    box.scrollLeft = (target.diff(rangeStart, 'minutes').minutes / span) * width;
+    // Only when the day or a jump changes, not on every board refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day, jump]);
+  const onScroll = () => {
+    const box = scroller.current;
+    if (!box) return;
+    const middle = box.scrollLeft + (box.clientWidth - nameWidth()) / 2;
+    const at = rangeStart.plus({ minutes: (middle / width) * span });
+    onVisibleDay(at.toISODate() ?? day);
+  };
+  useEffect(onScroll);
+
+  // Drag the empty timeline to scroll, like a map. Clicks on blocks still open them.
+  const drag = useRef<{ x: number; left: number } | null>(null);
+  const down = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
+    drag.current = { x: event.clientX, left: scroller.current?.scrollLeft ?? 0 };
+    scroller.current?.setPointerCapture(event.pointerId);
+  };
+  const moveDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!drag.current || !scroller.current) return;
+    scroller.current.scrollLeft = drag.current.left - (event.clientX - drag.current.x);
+  };
+  const up = () => {
+    drag.current = null;
+  };
 
   return (
-    <div className="cal-day" role="list" aria-label="Printers">
-      <div className="cal-axis" aria-hidden="true">
-        <span className="cal-name" />
-        <div className="cal-track">
-          {Array.from({ length: last - first }, (_, index) => (
-            <span key={index} style={{ left: `${(index / (last - first)) * 100}%` }}>
-              {rangeStart.plus({ hours: index }).toFormat('h a').toLowerCase()}
-            </span>
-          ))}
-        </div>
-      </div>
-      {board.printers.map((printer, row) => (
-        <div className="cal-lane" key={printer.id} role="listitem">
-          <span className="cal-name">
-            <span className={`printer-dot state-${printer.state ?? 'Idle'}`} aria-hidden="true" />
-            {printer.name}
-            {(() => {
-              const status = laneStatus(printer, board, zone);
-              return <small className={`lane-status tone-${status.tone}`}>{status.text}</small>;
-            })()}
-            {printer.holding &&
-              (printer.holding.canClear ? (
-                <button
-                  className="secondary-button lane-clear"
-                  type="button"
-                  title={`${printer.holding.label} failed and is still on this printer`}
-                  onClick={() => clear(printer.holding!.jobId, printer.holding!.version)}
-                >
-                  Clear failed print
-                </button>
-              ) : (
-                <span className="muted lane-clear">Failed print waiting to be cleared</span>
-              ))}
-            {printer.tankCapacityMl ? (
-              <span
-                className={`resin-gauge${printer.tankMl! / printer.tankCapacityMl < 0.2 ? ' low' : ''}`}
-                role="img"
-                aria-label={`${printer.resinName ?? 'Resin'} tank ${Math.round(printer.tankMl ?? 0)} of ${Math.round(printer.tankCapacityMl)} millilitres, printer ${(printer.state ?? 'Idle').toLowerCase()}`}
-                title={`${printer.resinName ?? 'Resin'}: ${Math.round(printer.tankMl ?? 0)} mL left · ${printer.state ?? 'Idle'}`}
-              >
+    <div
+      className="cal-scroll"
+      ref={scroller}
+      onScroll={onScroll}
+      onPointerDown={down}
+      onPointerMove={moveDrag}
+      onPointerUp={up}
+      onPointerCancel={up}
+      style={{ ['--hour' as string]: `${HOUR_PX}px`, ['--track' as string]: `${width}px` }}
+    >
+      <div className="cal-day" role="list" aria-label="Printers">
+        <div className="cal-axis" aria-hidden="true">
+          <span className="cal-name" />
+          <div className="cal-track">
+            {Array.from({ length: WINDOW_HOURS }, (_, index) => {
+              const hour = rangeStart.plus({ hours: index });
+              return (
                 <span
-                  style={{
-                    width: `${Math.min(100, ((printer.tankMl ?? 0) / printer.tankCapacityMl) * 100)}%`,
-                  }}
-                />
-              </span>
-            ) : null}
-          </span>
+                  key={index}
+                  className={hour.hour === 0 ? 'cal-midnight' : undefined}
+                  style={{ left: `${(index / WINDOW_HOURS) * 100}%` }}
+                >
+                  {hour.hour === 0
+                    ? hour.toFormat('ccc LLL d')
+                    : hour.toFormat('h a').toLowerCase()}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+        {board.printers.map((printer, row) => (
+          <div className="cal-lane" key={printer.id} role="listitem">
+            <span className="cal-name">
+              <span className={`printer-dot state-${printer.state ?? 'Idle'}`} aria-hidden="true" />
+              {printer.name}
+              {(() => {
+                const status = laneStatus(printer, board, zone);
+                return <small className={`lane-status tone-${status.tone}`}>{status.text}</small>;
+              })()}
+              {printer.holding &&
+                (printer.holding.canClear ? (
+                  <button
+                    className="secondary-button lane-clear"
+                    type="button"
+                    title={`${printer.holding.label} failed and is still on this printer`}
+                    onClick={() => clear(printer.holding!.jobId, printer.holding!.version)}
+                  >
+                    Clear failed print
+                  </button>
+                ) : (
+                  <span className="muted lane-clear">Failed print waiting to be cleared</span>
+                ))}
+              {printer.tankCapacityMl ? (
+                <span
+                  className={`resin-gauge${printer.tankMl! / printer.tankCapacityMl < 0.2 ? ' low' : ''}`}
+                  role="img"
+                  aria-label={`${printer.resinName ?? 'Resin'} tank ${Math.round(printer.tankMl ?? 0)} of ${Math.round(printer.tankCapacityMl)} millilitres, printer ${(printer.state ?? 'Idle').toLowerCase()}`}
+                  title={`${printer.resinName ?? 'Resin'}: ${Math.round(printer.tankMl ?? 0)} mL left · ${printer.state ?? 'Idle'}`}
+                >
+                  <span
+                    style={{
+                      width: `${Math.min(100, ((printer.tankMl ?? 0) / printer.tankCapacityMl) * 100)}%`,
+                    }}
+                  />
+                </span>
+              ) : null}
+            </span>
+            <Track
+              blocks={inDay[row].filter((block) => block.kind !== 'Wash and cure')}
+              nowPct={nowPct}
+              now={now}
+              pct={pct}
+              cases={cases}
+              zone={zone}
+              selectedId={selectedId}
+              select={select}
+            />
+          </div>
+        ))}
+        <div className="cal-lane cal-wash" role="listitem">
+          <span className="cal-name">Wash and cure</span>
           <Track
-            blocks={inDay[row].filter((block) => block.kind !== 'Wash and cure')}
+            blocks={inDay.flat().filter((block) => block.kind === 'Wash and cure')}
             nowPct={nowPct}
             now={now}
             pct={pct}
@@ -209,19 +297,6 @@ function DayLanes({ board, zone, day, cases, selectedId, select, clear }: LanePr
             select={select}
           />
         </div>
-      ))}
-      <div className="cal-lane cal-wash" role="listitem">
-        <span className="cal-name">Wash and cure</span>
-        <Track
-          blocks={inDay.flat().filter((block) => block.kind === 'Wash and cure')}
-          nowPct={nowPct}
-          now={now}
-          pct={pct}
-          cases={cases}
-          zone={zone}
-          selectedId={selectedId}
-          select={select}
-        />
       </div>
     </div>
   );

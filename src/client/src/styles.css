@@ -6155,3 +6155,51 @@ kbd {
 .schedule-calendar .fc-timegrid-event .fc-event-main > .schedule-event-time {
   padding-right: 3.5rem;
 }
+
+/* Day timeline: three days on one strip that scrolls or drags sideways; printer names stay put. */
+.cal-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  cursor: grab;
+  scrollbar-width: thin;
+  padding-bottom: 0.35rem;
+}
+.cal-scroll:active {
+  cursor: grabbing;
+}
+.cal-scroll .cal-day {
+  width: max-content;
+}
+.cal-scroll .cal-lane,
+.cal-scroll .cal-axis {
+  grid-template-columns: 11rem var(--track);
+}
+.cal-scroll .cal-name {
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  align-self: stretch;
+  padding: 0.35rem 0.5rem 0.35rem 0;
+  background: #fff;
+}
+.cal-scroll .cal-track {
+  background: repeating-linear-gradient(
+    90deg,
+    #f3f7f4 0,
+    #f3f7f4 calc(var(--hour) - 1px),
+    #e2ebe5 calc(var(--hour) - 1px),
+    #e2ebe5 var(--hour)
+  );
+}
+.cal-scroll .cal-axis .cal-track {
+  background: none;
+}
+.cal-scroll .cal-axis .cal-track span {
+  padding-left: 3px;
+  white-space: nowrap;
+}
+.cal-axis .cal-track span.cal-midnight {
+  font-weight: 700;
+  color: #1f3d33;
+  border-left: 2px solid #9fb8ad;
+}

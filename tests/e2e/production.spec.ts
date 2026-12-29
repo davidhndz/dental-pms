@@ -162,3 +162,25 @@ test("a failed print shows under Needs you, and Reprint there schedules it again
   }
   await expect(reprints).toHaveCount(before, { timeout: 15_000 });
 });
+
+test("the printer timeline scrolls across days and the heading follows", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill(process.env.PMS_DEMO_PASSWORD ?? "DentalDemo!2026");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("link", { name: "Production", exact: true }).click();
+  const calendar = page.getByRole("region", { name: "Printer calendar" });
+  const strip = calendar.locator(".cal-scroll");
+  await expect(strip).toBeVisible();
+  // Three days on one strip, wider than the screen, opened partway in (on now or 7 am).
+  const size = await strip.evaluate((el) => ({ left: el.scrollLeft, width: el.scrollWidth, view: el.clientWidth }));
+  expect(size.width).toBeGreaterThan(size.view * 2);
+  expect(size.left).toBeGreaterThan(0);
+  const heading = calendar.getByRole("heading", { level: 2 });
+  const first = await heading.innerText();
+  // Scrolling a full day ahead moves the heading to the next day.
+  await strip.evaluate((el) => el.scrollBy({ left: 24 * 96 }));
+  await expect(heading).not.toHaveText(first);
+  await calendar.getByRole("button", { name: "Now" }).click();
+  await expect(heading).toHaveText(first);
+});

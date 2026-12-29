@@ -22,6 +22,7 @@ import {
 import { RequirementPanel } from './ProductionPage';
 import { inProgress, stageText, whenLabel } from './production-labels';
 import type { Submit } from './production-form';
+import { nextStep, type StepKind } from './production-summary';
 
 const stepLabel: Record<string, string> = {
   Setup: 'Set up printer',
@@ -39,6 +40,7 @@ export function CaseDrawer({
   run,
   close,
   ordering,
+  step,
 }: {
   item: BoardCase;
   zone: string;
@@ -56,6 +58,8 @@ export function CaseDrawer({
   run: Submit;
   close: () => void;
   ordering: boolean;
+  /** Runs the case's next step: the same actions as the Needs you strip and the ready-by list. */
+  step: (kind: StepKind, item: BoardCase) => void;
 }) {
   const entry = requirements.find((row) => row.requirement.id === item.requirementId);
   return (
@@ -66,14 +70,15 @@ export function CaseDrawer({
           Close
         </button>
       </div>
-      <p>
+      <p className="case-patient">
         <Link to={`/patients/${item.patientId}`}>{item.patientName}</Link>
         {item.toothNumber ? ` · tooth ${toothLabel(item.toothNumber)}` : ''}
       </p>
-      <p>
+      <p className="case-stage">
         <span className={`stage-chip stage-${item.stage}`}>{stageText(item)}</span>
         {inProgress(item.stage) && <span className="muted"> {item.progress}% done</span>}
       </p>
+      <NextStep item={item} zone={zone} step={step} />
       {item.design && item.design !== 'None' && item.requirementId && (
         <DesignPanel item={item} run={run} />
       )}
@@ -98,7 +103,7 @@ export function CaseDrawer({
           close={close}
         />
       )}
-      <dl className="case-facts-list">
+      <dl className="case-facts-list case-facts-card">
         {item.printer && (
           <>
             <dt>Printer</dt>
@@ -140,18 +145,24 @@ export function CaseDrawer({
       </dl>
       {item.steps.length > 0 && (
         <>
-          <h3>Steps</h3>
+          <h3 className="case-subhead">Steps</h3>
           <ol className="case-steps">
             {item.steps.map((step) => (
               <li key={step.type} className={step.status === 'Completed' ? 'done' : undefined}>
-                <strong>{stepLabel[step.type] ?? step.type}</strong> · {step.staffName}
-                <br />
-                {whenLabel(step.start, zone)}
-                {step.status === 'Completed'
-                  ? ' · done'
-                  : step.status === 'InProgress'
-                    ? ' · in progress'
-                    : ''}
+                <span className="case-step-mark" aria-hidden="true">
+                  {step.status === 'Completed' ? '✓' : step.status === 'InProgress' ? '•' : ''}
+                </span>
+                <span>
+                  <strong>{stepLabel[step.type] ?? step.type}</strong> · {step.staffName}
+                  <span className="case-step-when">
+                    {whenLabel(step.start, zone)}
+                    {step.status === 'Completed'
+                      ? ' · done'
+                      : step.status === 'InProgress'
+                        ? ' · in progress'
+                        : ''}
+                  </span>
+                </span>
               </li>
             ))}
           </ol>
@@ -357,5 +368,61 @@ function DesignPanel({ item, run }: { item: BoardCase; run: Submit }) {
         </details>
       )}
     </section>
+  );
+}
+
+/** The one thing to do next for this case, as a button, or why it has to wait. */
+function NextStep({
+  item,
+  zone,
+  step,
+}: {
+  item: BoardCase;
+  zone: string;
+  step: (kind: StepKind, item: BoardCase) => void;
+}) {
+  const ready = nextStep(item);
+  // A job step that isn't possible yet still shows, with what it is waiting on.
+  const waiting = !ready && item.next && !item.next.ready ? item.next : null;
+  const done = item.stage === 'Ready' || item.stage === 'Fitted';
+  if (!ready && !waiting) {
+    if (!done) return null;
+    return (
+      <div className="case-next done">
+        <span>
+          {item.stage === 'Fitted'
+            ? 'Fitted. Nothing left to do.'
+            : 'Ready. It is marked fitted at the fitting visit.'}
+        </span>
+      </div>
+    );
+  }
+  const who = (ready ? item.next : waiting)?.staffName;
+  return (
+    <div className="case-next">
+      <div>
+        <span className="case-next-label">Next step</span>
+        <strong>{ready ? ready.label : waiting!.label}</strong>
+        {who && <span className="muted"> · {who}</span>}
+        {waiting && (
+          <span className="case-next-wait">
+            {waiting.waitingOn ?? 'Not yet'}
+            {waiting.until ? ` (${whenLabel(waiting.until, zone)})` : ''}
+          </span>
+        )}
+      </div>
+      {ready?.kind === 'design' ? (
+        <span className="muted">Approve or ask for changes below.</span>
+      ) : (
+        <button
+          type="button"
+          className="primary-button"
+          disabled={!ready}
+          onClick={() => ready && step(ready.kind, item)}
+        >
+          {ready ? ready.label : 'Waiting'}
+        </button>
+      )}
+    </div>
   );
 }

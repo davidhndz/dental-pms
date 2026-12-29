@@ -184,3 +184,29 @@ test("the printer timeline scrolls across days and the heading follows", async (
   await calendar.getByRole("button", { name: "Now" }).click();
   await expect(heading).toHaveText(first);
 });
+
+test("the job panel moves a job to its next step", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill(process.env.PMS_DEMO_PASSWORD ?? "DentalDemo!2026");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("link", { name: "Production", exact: true }).click();
+  const rows = page.locator(".ready-row");
+  await expect(rows.first()).toBeVisible();
+  const panel = page.getByRole("complementary", { name: "Appliance details" });
+  // Open cases until one has a step this person can do now.
+  const count = await rows.count();
+  let found = false;
+  for (let index = 0; index < Math.min(count, 25) && !found; index++) {
+    await rows.nth(index).locator(".case-title").click();
+    const button = panel.locator(".case-next .primary-button");
+    if ((await button.count()) && (await button.isEnabled())) {
+      const before = (await button.innerText()).trim();
+      page.once("dialog", (dialog) => void dialog.accept());
+      await button.click();
+      await expect(panel.locator(".case-next")).not.toContainText(before, { timeout: 15_000 });
+      found = true;
+    }
+  }
+  test.skip(!found, "No job has a step ready for the admin right now");
+});

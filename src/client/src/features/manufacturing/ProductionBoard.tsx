@@ -205,6 +205,7 @@ export function ProductionBoard({
           run={run}
           close={() => setSelectedId(undefined)}
           ordering={ordering}
+          step={doStep}
         />
       )}
     </div>

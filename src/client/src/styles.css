@@ -6203,3 +6203,122 @@ kbd {
   color: #1f3d33;
   border-left: 2px solid #9fb8ad;
 }
+
+/* Job panel on Production: header, who, status, the next step, facts, steps. */
+.case-drawer {
+  padding: 1.25rem 1.4rem 1.5rem;
+}
+.case-drawer > .section-heading {
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 0.4rem;
+}
+.case-drawer > .section-heading h2 {
+  font-size: 1.2rem;
+  line-height: 1.3;
+}
+.case-drawer > p {
+  margin: 0 0 0.6rem;
+}
+.case-drawer .case-patient {
+  font-size: 1rem;
+  margin-bottom: 0.7rem;
+}
+.case-drawer .case-stage {
+  margin-bottom: 0.9rem;
+}
+.case-drawer .case-alert {
+  margin: 0 0 0.9rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 8px;
+  background: #fbf3e2;
+}
+.case-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  margin: 0 0 1.1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #cfe0d6;
+  border-radius: 10px;
+  background: #fff;
+}
+.case-next > div {
+  min-width: 0;
+}
+.case-next-label {
+  display: block;
+  margin-bottom: 0.15rem;
+  color: #5b6b64;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.case-next-wait {
+  display: block;
+  margin-top: 0.2rem;
+  color: #8a5a00;
+  font-size: 0.85rem;
+}
+.case-next .primary-button {
+  flex-shrink: 0;
+}
+.case-next.done {
+  color: #2f5b49;
+  background: #eef6f1;
+  border-color: #d4e7dc;
+}
+.case-facts-card {
+  margin: 0 0 1.25rem;
+  padding: 0.9rem 1rem;
+  gap: 0.55rem 1rem;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #e1e9e4;
+}
+.case-facts-card dd {
+  overflow-wrap: anywhere;
+}
+.case-subhead {
+  margin: 0 0 0.6rem;
+  font-size: 1rem;
+}
+.case-drawer .case-steps {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  gap: 0.7rem;
+}
+.case-drawer .case-steps li {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr;
+  align-items: start;
+}
+.case-step-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.15rem;
+  border-radius: 50%;
+  border: 1.5px solid #9fb8ad;
+  font-size: 0.7rem;
+  color: #2f6b52;
+}
+.case-steps .done .case-step-mark {
+  background: #e3f1ea;
+  border-color: #6fa58c;
+}
+.case-step-when {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.85rem;
+  color: #5b6b64;
+}
+.case-drawer .case-advanced {
+  margin-top: 0.5rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #e1e9e4;
+}
